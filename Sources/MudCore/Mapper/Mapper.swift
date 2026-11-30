@@ -22,6 +22,9 @@ public actor Mapper {
         var from: String
         var dir: String
         var destination: String?
+        /// Set once a mapper walk starts while the cexit is pending; later
+        /// movement belongs to that walk, not to the custom exit.
+        var frozen = false
     }
 
     // `var` so the per-character overlay can be attached once the character is

@@ -161,6 +161,7 @@ extension Mapper {
             ]) + [Self.note("No route found to \(uid).")]
         }
         if path.isEmpty { return [Self.note("You are already in that room.")] }
+        freezePendingCexit()
         lastSpeedwalkTarget = uid
         let name = graph.rooms[uid]?.name ?? "room \(uid)"
         var effects = mapperBroadcastEffects(for: [

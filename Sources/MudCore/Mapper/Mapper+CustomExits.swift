@@ -47,13 +47,27 @@ extension Mapper {
         emitNote("Custom Exit CONFIRMED: \(pending.from) (\(pending.dir)) -> \(dest)")
     }
 
-    /// While a `mapper cexit` is armed, remember the first room change it
-    /// caused. The delayed finalizer uses this captured landing instead of the
-    /// current room at finalization time, because combat/search automation can
-    /// legitimately resume walking before the confirmation timer fires.
+    /// While a `mapper cexit` is armed, follow the room it leads to: the
+    /// latest room change wins, as in the reference (`custom_exit` samples
+    /// `current_room` after the delay), so a multi-step command — a maze helper
+    /// that probes wrong rooms first, a `run`/`buy` chain, a teleporting
+    /// mobprog — records where it ends, not where it first stepped. Once a
+    /// mapper walk starts during the wait (``freezePendingCexit()``), later
+    /// movement is that walk's and is ignored. Returning to the start room is
+    /// tracked too, so a cexit that ends where it began still FAILS.
     func capturePendingCexitDestination(_ uid: String) {
-        guard var pending = pendingCexit, pending.destination == nil, uid != pending.from else { return }
+        guard var pending = pendingCexit, !pending.frozen else { return }
         pending.destination = uid
+        pendingCexit = pending
+    }
+
+    /// A mapper walk is starting: pin the pending cexit's destination to the
+    /// room we are in now, so the walk's movement can't become the custom
+    /// exit's destination (automation resuming before the confirmation fires).
+    func freezePendingCexit() {
+        guard var pending = pendingCexit, !pending.frozen else { return }
+        pending.destination = pending.destination ?? currentRoomUID
+        pending.frozen = true
         pendingCexit = pending
     }
 
