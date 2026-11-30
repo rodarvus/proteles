@@ -60,12 +60,18 @@ public actor GMCPStateStore {
     /// are notified.
     @discardableResult
     public func apply(_ message: GMCPMessage) -> Bool {
-        // Aardwolf sends package names lowercased on the wire (char.vitals,
-        // char.maxstats, …); match case-insensitively. comm.tick is handled by
-        // the TickTimer plugin via setLastTick, not decoded here.
-        let changed = decodeModule(message.package.lowercased(), message)
+        let changed = state.apply(message)
         if changed { broadcast() }
         return changed
+    }
+
+    /// Apply one GMCP message and return the state as it now stands, changed
+    /// or not. The session hands this to the script engine, so the
+    /// actionable-state model names the store's own decode rather than
+    /// decoding the packet again (S0b item 3, D-129).
+    public func applyReturningState(_ message: GMCPMessage) -> GMCPState {
+        apply(message)
+        return state
     }
 
     /// Set (or clear) the witnessed-tick anchor and notify observers. Driven by
@@ -76,22 +82,6 @@ public actor GMCPStateStore {
         guard state.lastTick != date else { return }
         state.lastTick = date
         broadcast()
-    }
-
-    /// Decode a character/room/group module into its state slot. Returns
-    /// whether it updated the state (recognised package, clean decode).
-    private func decodeModule(_ package: String, _ message: GMCPMessage) -> Bool {
-        switch package {
-        case "char.vitals": set(\.vitals, from: message, as: CharVitals.self)
-        case "char.maxstats": set(\.maxStats, from: message, as: CharMaxStats.self)
-        case "char.stats": set(\.stats, from: message, as: CharStats.self)
-        case "char.status": set(\.status, from: message, as: CharStatus.self)
-        case "char.worth": set(\.worth, from: message, as: CharWorth.self)
-        case "char.base": set(\.base, from: message, as: CharBase.self)
-        case "room.info": set(\.room, from: message, as: RoomInfo.self)
-        case "group": setGroup(from: message)
-        default: false
-        }
     }
 
     /// Subscribe to state snapshots. The current snapshot is delivered
@@ -138,29 +128,6 @@ public actor GMCPStateStore {
     }
 
     // MARK: - Private
-
-    /// Decode the `group` module; on a decode that shows you grouped, drop any
-    /// pending invite from the new leader — accepting an invite produces no
-    /// explicit "invitation accepted" line, only the `group` GMCP, so this is
-    /// how an accepted invite leaves the pending list.
-    private func setGroup(from message: GMCPMessage) -> Bool {
-        guard let value = try? message.decode(GroupInfo.self) else { return false }
-        state.group = value
-        if value.isGrouped, let leader = value.leader, !leader.isEmpty {
-            removeInvite(from: leader)
-        }
-        return true
-    }
-
-    private func set<T: Decodable>(
-        _ keyPath: WritableKeyPath<GMCPState, T?>,
-        from message: GMCPMessage,
-        as type: T.Type
-    ) -> Bool {
-        guard let value = try? message.decode(type) else { return false }
-        state[keyPath: keyPath] = value
-        return true
-    }
 
     private func broadcast() {
         for continuation in subscribers.values {

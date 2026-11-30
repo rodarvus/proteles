@@ -13,8 +13,8 @@ struct ConsiderFeatureTests {
     private func playingFeature(_ auto: ConsiderAutoMode = .off) -> ConsiderFeature {
         var feature = ConsiderFeature()
         _ = feature.handleCommand("conw \(auto.rawValue)")
-        _ = feature.onGMCP(package: "char.status", json: #"{"level":100,"state":3,"align":500}"#)
-        _ = feature.onGMCP(package: "room.info", json: #"{"num":1,"name":"r","zone":"aylor","details":""}"#)
+        _ = feature.deliver(package: "char.status", json: #"{"level":100,"state":3,"align":500}"#)
+        _ = feature.deliver(package: "room.info", json: #"{"num":1,"name":"r","zone":"aylor","details":""}"#)
         // Close the consider that entering the room sent in auto mode.
         _ = feature.onLine(line(ConsiderFeature.endSentinel))
         return feature
@@ -25,7 +25,7 @@ struct ConsiderFeatureTests {
         room: Int,
         zone: String = "aylor"
     ) -> [ScriptEffect] {
-        feature.onGMCP(
+        feature.deliver(
             package: "room.info",
             json: #"{"num":\#(room),"name":"r","zone":"\#(zone)","details":""}"#
         )
@@ -73,7 +73,7 @@ struct ConsiderFeatureTests {
     @Test("auto-refresh is on by default: entering a room considers, then the tagged sentinel")
     func autoByDefault() {
         var feature = ConsiderFeature()
-        _ = feature.onGMCP(package: "char.status", json: #"{"level":100,"state":3}"#)
+        _ = feature.deliver(package: "char.status", json: #"{"level":100,"state":3}"#)
         let effects = enter(&feature, room: 2)
         #expect(effects.contains(considerAll))
         #expect(effects.contains(.sendNoEcho("echo " + ConsiderFeature.endSentinel)))
@@ -121,9 +121,9 @@ struct ConsiderFeatureTests {
     @Test("a room entered mid-combat is considered when combat ends")
     func defersDuringCombat() {
         var feature = playingFeature(.on)
-        _ = feature.onGMCP(package: "char.status", json: #"{"level":100,"state":8}"#)
+        _ = feature.deliver(package: "char.status", json: #"{"level":100,"state":8}"#)
         #expect(!enter(&feature, room: 2).contains(considerAll))
-        let ended = feature.onGMCP(package: "char.status", json: #"{"level":100,"state":3}"#)
+        let ended = feature.deliver(package: "char.status", json: #"{"level":100,"state":3}"#)
         #expect(ended.contains(considerAll))
     }
 
@@ -138,7 +138,7 @@ struct ConsiderFeatureTests {
         let ended = feature.onMapperBroadcast(id: 999, text: "ok_you_can_go_now")
         #expect(ended.filter { $0 == considerAll }.count == 1)
         // Nothing left owed: a later status change sends nothing.
-        let idle = feature.onGMCP(package: "char.status", json: #"{"level":100,"state":11}"#)
+        let idle = feature.deliver(package: "char.status", json: #"{"level":100,"state":11}"#)
         #expect(!idle.contains(considerAll))
     }
 
@@ -151,9 +151,9 @@ struct ConsiderFeatureTests {
         var fighting = playingFeature(.on)
         _ = fighting.onMapperBroadcast(id: 999, text: "kinda_busy")
         _ = enter(&fighting, room: 2)
-        _ = fighting.onGMCP(package: "char.status", json: #"{"level":100,"state":8}"#)
+        _ = fighting.deliver(package: "char.status", json: #"{"level":100,"state":8}"#)
         #expect(!fighting.onMapperBroadcast(id: 999, text: "ok_you_can_go_now").contains(considerAll))
-        let calm = fighting.onGMCP(package: "char.status", json: #"{"level":100,"state":3}"#)
+        let calm = fighting.deliver(package: "char.status", json: #"{"level":100,"state":3}"#)
         #expect(calm.contains(considerAll))
 
         var off = playingFeature(.off)
@@ -292,13 +292,13 @@ struct ConsiderFeatureTests {
         var feature = playingFeature(.on)
         _ = considered(&feature, ["A goblin should be a fair fight!"])
         let (fighting, standing) = (#"{"level":100,"state":8}"#, #"{"level":100,"state":3}"#)
-        _ = feature.onGMCP(package: "char.status", json: fighting)
+        _ = feature.deliver(package: "char.status", json: fighting)
         #expect(!feature.onLine(line("A troll warrior appears in the room.")).effects.contains(considerAll))
-        #expect(feature.onGMCP(package: "char.status", json: standing).contains(considerAll))
+        #expect(feature.deliver(package: "char.status", json: standing).contains(considerAll))
         // A fight with no arrival ends quietly.
         _ = feature.onLine(line(ConsiderFeature.endSentinel))
-        _ = feature.onGMCP(package: "char.status", json: fighting)
-        #expect(!feature.onGMCP(package: "char.status", json: standing).contains(considerAll))
+        _ = feature.deliver(package: "char.status", json: fighting)
+        #expect(!feature.deliver(package: "char.status", json: standing).contains(considerAll))
     }
 
     @Test("this area's repop refreshes the list; another area's doesn't")
@@ -319,5 +319,22 @@ struct ConsiderFeatureTests {
         #expect(effects.contains(considerAll))
         let list = try #require(snapshot(effects))
         #expect(list.mobs.first?.dead == true, "the dead goblin isn't revived")
+    }
+}
+
+extension ConsiderFeature {
+    /// A packet as the engine delivers it since S0b item 3: the state model
+    /// names `room.info` and `char.status`, and the feature hears the change
+    /// with the occupants and keywords it already holds. Other packages reach
+    /// ``onGMCP(package:json:)`` as before.
+    mutating func deliver(package: String, json: String) -> [ScriptEffect] {
+        var state = ActionableState()
+        state.occupants = occupants
+        state.keywords = book
+        guard state.gmcp.apply(GMCPMessage(package: package, json: json)) else {
+            return onGMCP(package: package, json: json)
+        }
+        let entity: ActionableState.Entity = package == "room.info" ? .room : .combat
+        return onStateChange(state, changed: [entity])
     }
 }

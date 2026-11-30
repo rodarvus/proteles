@@ -5,8 +5,10 @@ import Foundation
 /// (`vitals below 40`). Independent Swift implementation driven by GMCP;
 /// inspired by Fiendish's `aard_vital_shortcuts`.
 ///
-/// A value-type reducer on the native-plugin host: it caches the relevant
-/// GMCP packages in ``onGMCP(package:json:)`` and renders coloured output in
+/// A value-type reducer on the native-plugin host: it reads your vitals and
+/// state from the actionable-state model (``onStateChange(_:changed:)``, S0b
+/// item 3), caches the character and group packages in
+/// ``onGMCP(package:json:)``, and renders coloured output in
 /// ``handleCommand(_:)`` via the multi-colour ``ScriptEffect/colourNote(_:)``
 /// primitive. No miniwindows, no Lua — the whole thing is unit-testable.
 public struct VitalShortcuts: NativePlugin {
@@ -19,9 +21,10 @@ public struct VitalShortcuts: NativePlugin {
             + "(yours or a group member's)."
     )
 
-    // Cached GMCP snapshot, refreshed by onGMCP.
+    // Your vitals, from the state model.
     private var vitals: CharVitals?
     private var maxStats: CharMaxStats?
+    // Cached GMCP, refreshed by onGMCP.
     private var charName: String?
     private var group: GroupInfo?
     /// True while writing an in-game note (`char.status.state == 5`); the
@@ -49,16 +52,21 @@ public struct VitalShortcuts: NativePlugin {
 
     // MARK: - GMCP
 
-    private struct StatusState: Decodable { let state: Int? }
+    public mutating func onStateChange(
+        _ state: ActionableState, changed: Set<ActionableState.Entity>
+    ) -> [ScriptEffect] {
+        if changed.contains(.vitals) {
+            vitals = state.vitals?.current
+            maxStats = state.vitals?.max
+        }
+        if changed.contains(.combat) { noteMode = state.combat?.state == 5 }
+        return []
+    }
 
     public mutating func onGMCP(package: String, json: String) -> [ScriptEffect] {
         let data = Data(json.utf8)
         switch package.lowercased() {
-        case "char.vitals": vitals = try? JSONDecoder().decode(CharVitals.self, from: data)
-        case "char.maxstats": maxStats = try? JSONDecoder().decode(CharMaxStats.self, from: data)
         case "char.base": charName = (try? JSONDecoder().decode(CharBase.self, from: data))?.name
-        case "char.status":
-            noteMode = (try? JSONDecoder().decode(StatusState.self, from: data))?.state == 5
         case "group": group = try? JSONDecoder().decode(GroupInfo.self, from: data)
         default: break
         }

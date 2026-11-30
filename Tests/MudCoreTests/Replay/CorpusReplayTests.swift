@@ -129,7 +129,9 @@ struct CorpusReplayHarnessTests {
         #expect(clean.pin == StateRecorder.Pin(
             seen: ["roomchars", "exits", "room.info"],
             blocks: ["roomchars": 1],
-            occupants: .init(presenceChanges: 1)
+            occupants: .init(presenceChanges: 1),
+            // The `{exits}` line came before any room: not applied (item 3).
+            room: .init(exitLines: ["forAnotherRoom": 1])
         ))
         #expect(clean.arrivals == ["exits": 1, "room.info": 1])
         #expect(clean.independentArrivals == clean.arrivals)
@@ -148,7 +150,10 @@ struct CorpusReplayHarnessTests {
             Line(id: LineID(0), text: text)
         }
         var recorder = StateRecorder()
-        recorder.observe(gmcp: GMCPMessage(package: "room.info", json: #"{"num": 5, "zone": "aylor"}"#))
+        recorder.observe(gmcp: GMCPMessage(
+            package: "room.info",
+            json: #"{"num": 5, "name": "r", "zone": "aylor"}"#
+        ))
         let lines = [
             "{roomchars}", "(P)(F) Ya boi Tanto <3's ASCII.",
             "(R) A small, slate grey viper hides and waits.",
@@ -170,7 +175,10 @@ struct CorpusReplayHarnessTests {
             considerRuns: 1
         ))
         #expect(recorder.violations(session: "s").isEmpty)
-        recorder.observe(gmcp: GMCPMessage(package: "room.info", json: #"{"num": 6, "zone": "aylor"}"#))
+        recorder.observe(gmcp: GMCPMessage(
+            package: "room.info",
+            json: #"{"num": 6, "name": "r", "zone": "aylor"}"#
+        ))
         #expect(recorder.violations(session: "s").isEmpty, "leaving the room dropped the names")
     }
 

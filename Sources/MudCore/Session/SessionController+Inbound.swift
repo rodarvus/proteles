@@ -203,12 +203,14 @@ extension SessionController {
             updateRunningState(fromCharStatus: message.json) // speech quiet-while-running
             markInGameIfNeeded(message.json)
         }
-        await measureSessionPhase(
+        // The store's state after this packet: the state model names it
+        // rather than decoding the packet again (S0b item 3, D-129).
+        let gmcpAfter = await measureSessionPhase(
             "session.gmcp.state-apply",
             events: 1,
             thresholdMS: 50
         ) {
-            await gmcpState.apply(message)
+            await gmcpState.applyReturningState(message)
         }
         // In production the reference-ordered Communication Capture native
         // plugin owns chat intake (Text Substitution → capture → Chat Echo).
@@ -228,6 +230,10 @@ extension SessionController {
             await checkGMCPNotifications(package: message.package, json: message.json)
         }
         await dispatchGMCPToMapper(message)
+        var owned = OwnedState(gmcp: gmcpAfter)
+        if message.package.lowercased() == "room.info" {
+            owned.customExits = await mapper?.currentRoomCustomExits()
+        }
         // Each tick, refresh the group snapshot so member vitals stay current
         // (Aardwolf won't push `group` GMCP on its own).
         if message.package.lowercased() == "comm.tick" {
@@ -254,7 +260,7 @@ extension SessionController {
         // ``activatePluginsIfFirstInGame`` / ``dispatchGMCPToScripts``.
         let isCharStatus = message.package.lowercased() == "char.status"
         await activatePluginsIfFirstInGame(message, isCharStatus: isCharStatus)
-        await dispatchGMCPToScripts(message, hold: isCharStatus && !seenCharInGame)
+        await dispatchGMCPToScripts(message, hold: isCharStatus && !seenCharInGame, owned: owned)
         await dispatchGMCPToSearchAndDestroy(message)
         // Load the armed dinv once the character is active (its init keys off the
         // first char.base broadcast it sees while active — see D-32).
@@ -351,14 +357,14 @@ extension SessionController {
     /// then the raw subnegotiation (option 201) that dinv's config detection
     /// reads, then re-arm the timer loop for any one-shot a plugin scheduled.
     /// `hold` defers `char.status` until the character is in-game.
-    private func dispatchGMCPToScripts(_ message: GMCPMessage, hold: Bool) async {
+    private func dispatchGMCPToScripts(_ message: GMCPMessage, hold: Bool, owned: OwnedState) async {
         guard let scriptEngine, !hold else { return }
         let applyEffects = await measureSessionPhase(
             "session.gmcp.script-apply",
             events: 1,
             thresholdMS: 50
         ) {
-            await scriptEngine.applyGMCP(package: message.package, json: message.json)
+            await scriptEngine.applyGMCP(package: message.package, json: message.json, owned: owned)
         }
         await applyScriptEffects(applyEffects)
         // MUSHclient also hands the raw GMCP to OnPluginTelnetSubnegotiation

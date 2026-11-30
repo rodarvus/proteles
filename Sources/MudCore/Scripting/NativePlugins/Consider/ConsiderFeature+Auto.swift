@@ -32,19 +32,15 @@ extension ConsiderFeature {
 
     /// A refresh deferred while not playing (a room entered or a mob
     /// arriving mid-fight) fires once we're playing again.
-    mutating func onCharStatus(_ json: String) -> [ScriptEffect] {
-        guard let status = try? JSONDecoder().decode(CharStatus.self, from: Data(json.utf8))
-        else { return [] }
-        playerAlign = status.align
+    mutating func onCombat(_ combat: Combat) -> [ScriptEffect] {
         let previous = playerState
-        playerState = status.state
-        guard canRefresh, previous != status.state, pendingConsider else { return [] }
+        playerState = combat.state
+        guard canRefresh, previous != combat.state, pendingConsider else { return [] }
         pendingConsider = false
         return settings.auto == .off ? [] : autoConsider()
     }
 
-    mutating func onRoomInfo(_ json: String) -> [ScriptEffect] {
-        guard let room = try? JSONDecoder().decode(RoomInfo.self, from: Data(json.utf8)) else { return [] }
+    mutating func onRoom(_ room: RoomInfo) -> [ScriptEffect] {
         let movedRooms = room.num != currentRoom
         let previousZone = currentZone
         currentRoom = room.num

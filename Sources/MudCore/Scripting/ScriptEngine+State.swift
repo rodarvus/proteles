@@ -54,10 +54,11 @@ extension ScriptEngine {
         return stateEffects(for: change)
     }
 
-    /// Ingest one GMCP package, returning the effects of any change.
-    /// `room.info` also binds named occupants to the room (S0b item 2).
-    func ingestState(gmcpPackage package: String, json: String) -> [ScriptEffect] {
-        stateEffects(for: stateTracker.ingest(gmcpPackage: package, json: json))
+    /// Ingest one GMCP package with the owners' values (S0b item 3),
+    /// returning the effects of any change. `room.info` also binds named
+    /// occupants to the room (S0b item 2).
+    func ingestState(gmcpPackage package: String, json: String, owned: OwnedState?) -> [ScriptEffect] {
+        stateEffects(for: stateTracker.ingest(gmcpPackage: package, json: json, owned: owned))
     }
 
     /// Forget the state on a fresh connection; the UI hears that every feed
@@ -67,13 +68,15 @@ extension ScriptEngine {
         return stateEffects(for: stateTracker.setKeywordBook(keywordSources.loadBook()))
     }
 
+    /// Plugins hear every entity change; the UI hears a change when the
+    /// tracker publishes one (vitals and combat at most once a second).
     private func stateEffects(for change: ActionableStateTracker.Change) -> [ScriptEffect] {
-        guard change.state else { return [] }
+        guard change.state || !change.entities.isEmpty else { return [] }
         var effects: [ScriptEffect] = []
         if !change.entities.isEmpty {
             effects = nativePlugins.onStateChange(stateTracker.state, changed: change.entities)
         }
-        effects.append(.updateState(stateTracker.state))
+        if change.state { effects.append(.updateState(stateTracker.state)) }
         return effects
     }
 }

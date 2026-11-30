@@ -42,7 +42,10 @@ struct OccupantsEngineTests {
         let connect = await engine.connectNativePlugins()
         #expect(echoes(connect) == ["changed: keywords"])
 
-        _ = await engine.applyGMCP(package: "room.info", json: #"{ "num": 32418, "zone": "radiance" }"#)
+        _ = await engine.applyGMCP(
+            package: "room.info",
+            json: #"{ "num": 32418, "name": "r", "zone": "radiance" }"#
+        )
         await engine.noteRoomConsider()
         _ = await engine.process(line: "A male villager should be a fair fight!")
         let closed = await engine.process(line: "[60640/62217hp 21149/21149mn]>")
@@ -65,7 +68,7 @@ struct OccupantsEngineTests {
 
         let moved = await engine.applyGMCP(
             package: "room.info",
-            json: #"{ "num": 32419, "zone": "radiance" }"#
+            json: #"{ "num": 32419, "name": "r", "zone": "radiance" }"#
         )
         #expect(!echoes(moved).contains("changed: occupants"), "no names to drop after a reconnect")
     }

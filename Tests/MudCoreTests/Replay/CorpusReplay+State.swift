@@ -20,6 +20,15 @@ import Foundation
 /// the model's mobs (players are never mobs), and a named list always
 /// belongs to the room `room.info` last named. Consider windows open at the
 /// `.log`'s `SEND` times (`CorpusReplay+Sends.swift`).
+///
+/// Room, exits and combat (item 3) add three more, read here from the raw
+/// JSON and line text: the model's room is always the last `room.info`'s;
+/// an `{exits}` line the model applies matches its directions and closed
+/// doors, and one it sets aside doesn't fit the room's `room.info`; and
+/// the model is fighting exactly when the game names an enemy, which it does
+/// only in state 8 or asleep mid-fight (9). Each packet
+/// is decoded into a `GMCPState` by the store's own decoder and handed in,
+/// as the session does.
 struct StateRecorder {
     /// What is pinned per session.
     struct Pin: Codable, Equatable {
@@ -28,6 +37,20 @@ struct StateRecorder {
         /// Item 2. Optional so an item 1 baseline reads as "differs", for a
         /// deliberate re-pin.
         var occupants: OccupantPin?
+        /// Item 3, likewise.
+        var room: RoomPin?
+    }
+
+    struct RoomPin: Codable, Equatable {
+        /// `room.info` packets that named another room.
+        var roomChanges = 0
+        /// `{exits}` lines applied, set aside for a room already left, and
+        /// unreadable.
+        var exitLines: [String: Int] = [:]
+        /// Applied lines with a closed door.
+        var closedDoorLines = 0
+        /// `char.status` packets naming an enemy.
+        var fightingPackets = 0
     }
 
     struct OccupantPin: Codable, Equatable {
@@ -43,7 +66,12 @@ struct StateRecorder {
         var considerRuns = 0
     }
 
-    private var tracker = ActionableStateTracker()
+    var tracker = ActionableStateTracker()
+    private var gmcp = GMCPState()
+    var roomPin = RoomPin()
+    /// The last `room.info`'s exits, read independently; `nil` for -1.
+    var roomExits: Set<String>?
+    var roomViolations: [String] = []
     private var open: (feed: ActionableState.Feed, index: Int)?
     private var occupantPin = OccupantPin()
     private var roomcharsLines: [String] = []
@@ -64,6 +92,14 @@ struct StateRecorder {
         var occupants = occupantPin
         occupants.considerRuns = tracker.state.status(of: .consider).blocks
         pin.occupants = occupants
+        var room = roomPin
+        let counts = tracker.state.exitLines
+        room.exitLines = [
+            "applied": counts.applied,
+            "forAnotherRoom": counts.forAnotherRoom,
+            "unreadable": counts.unreadable
+        ].filter { $0.value > 0 }
+        pin.room = room
         return pin
     }
 
@@ -86,6 +122,7 @@ struct StateRecorder {
         let before = tracker.state
         let change = tracker.ingest(line)
         countIndependently(line.text, index: index)
+        if line.text.hasPrefix("{exits}") { checkExitsLine(line.text, before: before, index: index) }
         if change.entities.contains(.occupants) { checkOccupants(before: before.occupants, index: index) }
         for feed in ActionableState.Feed.allCases where feed.kind == .tagBlock {
             let was = before.status(of: feed).incompleteBlocks
@@ -97,8 +134,12 @@ struct StateRecorder {
     }
 
     mutating func observe(gmcp message: GMCPMessage) {
-        _ = tracker.ingest(gmcpPackage: message.package, json: message.json)
+        let roomBefore = tracker.state.room?.num
+        gmcp.apply(message)
+        _ = tracker.ingest(gmcpPackage: message.package, json: message.json, owned: OwnedState(gmcp: gmcp))
         checkRoom(message)
+        checkModelRoom(message, before: roomBefore)
+        checkCombat(message)
         let name = message.package.lowercased()
         if ActionableState.Feed.allCases.contains(where: { $0.kind == .gmcp && $0.rawValue == name }) {
             independentArrivals[name, default: 0] += 1
@@ -186,6 +227,7 @@ struct StateRecorder {
     func violations(session: String) -> [String] {
         var out = incomplete.map { "\(session) state: incomplete \($0)" }
         out += occupantViolations.map { "\(session) occupants: \($0)" }
+        out += roomViolations.map { "\(session) room: \($0)" }
         let mine = pin.blocks.filter { $0.value > 0 }
         if mine != independentBlocks {
             out.append("\(session) state: blocks \(mine.sorted { $0.key < $1.key }) "

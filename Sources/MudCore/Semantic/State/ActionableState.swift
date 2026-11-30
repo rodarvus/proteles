@@ -20,7 +20,10 @@ import Foundation
 /// ## Reference, don't copy
 ///
 /// Room, vitals and status stay owned by `GMCPState` and the Mapper
-/// (D-129); the model records only that their feeds were seen.
+/// (D-129). Item 3 names them: the owners hand their values in with each
+/// packet (``OwnedState``), the model keeps them as given, and its
+/// ``room``, ``exits``, ``vitals`` and ``combat`` are views over them
+/// (`docs/plans/S0B_ITEM3_PROPOSAL.md`).
 public struct ActionableState: Sendable, Equatable {
     /// The feeds S0b reads, as a closed list.
     public enum Feed: String, CaseIterable, Sendable {
@@ -68,6 +71,15 @@ public struct ActionableState: Sendable, Equatable {
         /// ``ActionableState/keywords``: loaded on connect, or an override
         /// set or cleared.
         case keywords
+        /// ``ActionableState/room``: another room, or the same room told
+        /// differently.
+        case room
+        /// ``ActionableState/exits``: any exit, its door or a source's say.
+        case exits
+        /// ``ActionableState/vitals``: current values or maxima.
+        case vitals
+        /// ``ActionableState/combat``: the state, the enemy or its health.
+        case combat
     }
 
     /// Whether, and how, a feed has been seen this connection.
@@ -104,6 +116,17 @@ public struct ActionableState: Sendable, Equatable {
     /// S&D's exceptions, then the guess. Loaded on connect; it survives a
     /// reset, since it isn't per-connection.
     public internal(set) var keywords = MobKeywordBook()
+
+    /// `GMCPStateStore`'s state after the latest packet, as the store handed
+    /// it in: never decoded or edited here. Read it through the named views;
+    /// it's public for the fields S0b doesn't name (alignment, say).
+    public internal(set) var gmcp = GMCPState()
+    /// The Mapper's custom exits for a room, handed in with its `room.info`.
+    var mapperExits: MapperExits?
+    /// The last `{exits}` line that fitted the room it arrived in.
+    var exitsLine: BoundExitsLine?
+    /// What became of the `{exits}` lines this connection.
+    public internal(set) var exitLines = ExitLineCounts()
 
     public init() {}
 

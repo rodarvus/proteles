@@ -90,17 +90,10 @@ public struct ConsiderFeature: NativePlugin {
 
     // MARK: - GMCP
 
+    /// The room and the player's state come from the state model
+    /// (``onStateChange(_:changed:)``, S0b item 3); only the repop is read here.
     public mutating func onGMCP(package: String, json: String) -> [ScriptEffect] {
-        switch package.lowercased() {
-        case "char.status":
-            onCharStatus(json)
-        case "room.info":
-            onRoomInfo(json)
-        case "comm.repop":
-            onRepop(json)
-        default:
-            []
-        }
+        package.lowercased() == "comm.repop" ? onRepop(json) : []
     }
 
     // MARK: - State model (S0b item 2)
@@ -110,16 +103,22 @@ public struct ConsiderFeature: NativePlugin {
     ) -> [ScriptEffect] {
         book = state.keywords
         occupants = state.occupants
+        playerAlign = state.gmcp.status?.align ?? playerAlign
         var changedList = false
         if changed.contains(.keywords) {
             let (book, zone) = (book, currentZone)
             model.rekey { book.resolve($0, area: zone) }
             changedList = true
         }
+        // Occupants before the room, as when the room came by `onGMCP`: a
+        // room change's dropped names are followed in the room being left.
         if changed.contains(.occupants), let occupants {
             changedList = follow(occupants) || changedList
         }
-        return changedList ? [publishEffect()] : []
+        var effects = changedList ? [publishEffect()] : []
+        if changed.contains(.room), let room = state.room { effects += onRoom(room) }
+        if changed.contains(.combat), let combat = state.combat { effects += onCombat(combat) }
+        return effects
     }
 
     /// Adopt a consider list someone else sent for this room, or clear the

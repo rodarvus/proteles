@@ -6,7 +6,8 @@ import SwiftUI
 /// actionable-state model, so the player can verify each S0b entity in play.
 /// A debugging surface, not a lens; it enables no feed (#87 owns that).
 /// Item 1 shows the feed table; each later item adds its entity's section
-/// (`docs/plans/S0B_ITEM1_PROPOSAL.md` §3.4): occupants from item 2.
+/// (`docs/plans/S0B_ITEM1_PROPOSAL.md` §3.4): occupants from item 2; room,
+/// exits, vitals and combat from item 3.
 public struct StateInspectorView: View {
     private let model: ActionableStateModel
 
@@ -40,6 +41,7 @@ public struct StateInspectorView: View {
                     .foregroundStyle(.secondary)
             }
             StateInspectorOccupantsSection(occupants: model.state.occupants)
+            StateInspectorRoomSections(state: model.state)
         }
         .formStyle(.grouped)
     }

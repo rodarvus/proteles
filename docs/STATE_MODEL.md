@@ -11,7 +11,9 @@ Two rules hold for every entity:
   connection is *unknown* (`nil`), never an empty list. S0b switches no
   feed on (D-123).
 - **Reference, don't copy.** The Mapper, `GMCPState`, `ChatStore` and S&D
-  keep owning their data (D-129).
+  keep owning their data (D-129). Where the model needs their values, the
+  owner hands them in (`OwnedState`, item 3): the model keeps them as given
+  and names them; it never decodes or edits them.
 
 Consumers hear about changes through `NativePlugin.onStateChange(_:changed:)`,
 which names the entities that changed. A feed-status change alone (a feed
@@ -27,7 +29,8 @@ first seen, a count) reaches only the UI.
 | `consider` | command output (no tags) | `ConsiderWindow`, opened by the session's `sendLine` |
 
 Design and measurements: `docs/plans/S0B_ITEM1_PROPOSAL.md` (the frame),
-`docs/plans/S0B_ITEM2_PROPOSAL.md` (occupants).
+`docs/plans/S0B_ITEM2_PROPOSAL.md` (occupants),
+`docs/plans/S0B_ITEM3_PROPOSAL.md` (room, exits, vitals and combat).
 
 ## Occupants (item 2)
 
@@ -56,3 +59,51 @@ Design and measurements: `docs/plans/S0B_ITEM1_PROPOSAL.md` (the frame),
 
 Names match **ignoring case**: `consider` capitalises every name ("Best run
 away from A deputy while you can!") while S&D stores names as written.
+
+## Room, exits, vitals and combat (item 3)
+
+The session passes `GMCPStateStore`'s state after each packet into
+`ScriptEngine.applyGMCP`, with the Mapper's custom exits for the room on
+`room.info`. `ActionableState.gmcp` is that value; the entities below are
+views over it. The UI hears a change to vitals or combat alone at most once
+a second; native plugins hear every one.
+
+| Entity | View | Feed | Handle | Unknown until |
+|---|---|---|---|---|
+| `.room` | `room: RoomInfo?` | `room.info` | `num` (-1: a room the game won't map) | `room.info` |
+| `.exits` | `exits: RoomExits?` | `room.info` + `{exits}` + the Mapper's custom exits | each exit's command | `room.info`; in an unmappable room, its `{exits}` line |
+| `.vitals` | `vitals: Vitals?` | `char.vitals` + `char.maxstats` | — | `char.vitals` |
+| `.combat` | `combat: Combat?` | `char.status` (state, enemy, enemy %); `fighting` is "an enemy is named", which includes being put to sleep mid-fight (state 9) | none: the enemy's name isn't a keyword | `char.status` |
+
+### Exits
+
+Each exit records what each source says (`listedBy`), and disagreements stay
+visible rather than resolved:
+
+| | `room.info` | `{exits}` | Mapper |
+|---|---|---|---|
+| Compass exits | yes, with destination; -1 is a **maze** exit (stable but unmappable, or reshuffled at reset) | yes | — |
+| Closed doors | listed as ordinary exits | `(east)` | — |
+| Unmappable room | none listed: "not told" | the only list | — |
+| Custom exits | — | `other`, never named | the mapped commands |
+
+**Which room a line belongs to.** `room.info` arrives ahead of the room's
+text, so after a run or a mobprog transport several packets precede any
+text. An `{exits}` line is applied only when its directions equal the
+current room's `room.info` exits (or the room is unmappable); otherwise it
+belonged to a room already left and is counted (`exitLines.forAnotherRoom`).
+Over 36 recordings that never lost the current room's own line, which
+follows in the same burst. A door's state is the room's last look: opening
+it changes nothing until the next.
+
+**Verified by:** `RoomExitsTests` (recorded lines),
+`OwnedStateSessionTests` (the session's hand-in, through the real store and
+Mapper), and the corpus replay: the model's room is always the last
+`room.info`'s; applied lines match the model and set-aside lines don't fit;
+fighting holds exactly when the game names an enemy (579 sessions, no
+violations).
+
+**Consumers:** `ConsiderFeature` (room and combat), `VitalShortcuts`
+(vitals and note mode). Rich Exits still reads `GMCPState` and the Mapper
+itself; moving it onto `exits` is a follow-up.
+

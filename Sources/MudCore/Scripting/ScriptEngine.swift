@@ -467,7 +467,7 @@ public actor ScriptEngine {
     /// Project a GMCP message into the live `proteles.gmcp` table, fire its
     /// `gmcp.*` events, and (with MUSHclient plugins loaded) synthesise the
     /// handler's `OnPluginBroadcast(1, id, "GMCP", package)`. Returns effects.
-    public func applyGMCP(package: String, json: String) async -> [ScriptEffect] {
+    public func applyGMCP(package: String, json: String, owned: OwnedState? = nil) async -> [ScriptEffect] {
         var effects = await runtime.applyGMCP(package: package, json: json)
         await effects.append(contentsOf: fireCallbackOnAll("OnPluginBroadcast", [
             .number(1),
@@ -475,7 +475,7 @@ public actor ScriptEngine {
             .string("GMCP"),
             .string(package)
         ]))
-        effects.append(contentsOf: ingestState(gmcpPackage: package, json: json))
+        effects.append(contentsOf: ingestState(gmcpPackage: package, json: json, owned: owned))
         effects.append(contentsOf: nativePlugins.onGMCP(package: package, json: json))
         return effects
     }

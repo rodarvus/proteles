@@ -97,7 +97,11 @@ struct ConsiderScenarioReplay {
             let parts = entry.body.split(separator: " ", maxSplits: 1).map(String.init)
             guard parts.count == 2 else { return }
             observeGMCP(parts[0].lowercased(), parts[1], at: entry.time)
-            notify(tracker.ingest(gmcpPackage: parts[0], json: parts[1], at: entry.date))
+            notify(
+                tracker.ingest(gmcpPackage: parts[0], json: parts[1], at: entry.date),
+                reason: parts[0].lowercased(),
+                at: entry.time
+            )
             observeList(list.onGMCP(package: parts[0], json: parts[1]), line: nil)
             observeAuto(
                 auto.onGMCP(package: parts[0], json: parts[1]),
@@ -112,7 +116,7 @@ struct ConsiderScenarioReplay {
             observeAuto(auto.onMapperBroadcast(id: 999, text: text), reason: "walk end", at: entry.time)
         case .recv:
             let line = Line(id: LineID(0), timestamp: entry.date, text: entry.body)
-            notify(tracker.ingest(line))
+            notify(tracker.ingest(line), reason: "line", at: entry.time)
             let before = result.audit.lastMobs
             observeList(list.onLine(line).effects, line: entry.body)
             result.audit.noteLine(entry.body, before: before, at: place)
@@ -143,11 +147,13 @@ struct ConsiderScenarioReplay {
         room = num
     }
 
-    private mutating func notify(_ change: ActionableStateTracker.Change) {
+    /// The room and the player's state reach both features here since S0b
+    /// item 3, so the what-if feature's sends are counted under `reason`.
+    private mutating func notify(_ change: ActionableStateTracker.Change, reason: String, at time: Double) {
         guard !change.entities.isEmpty else { return }
         checkArrivals()
         observeList(list.onStateChange(tracker.state, changed: change.entities), line: nil)
-        _ = auto.onStateChange(tracker.state, changed: change.entities)
+        observeAuto(auto.onStateChange(tracker.state, changed: change.entities), reason: reason, at: time)
     }
 
     /// A new consider list for this room settles the arrivals seen since.

@@ -8,11 +8,13 @@ struct VitalShortcutsTests {
     /// moves 100 out of 100 each).
     private func primed() -> VitalShortcuts {
         var plugin = VitalShortcuts()
-        _ = plugin.onGMCP(package: "char.base", json: #"{"name":"Tester"}"#)
-        _ = plugin.onGMCP(package: "char.vitals", json: #"{"hp":80,"mana":40,"moves":100}"#)
-        _ = plugin.onGMCP(
+        var tracker = ActionableStateTracker()
+        plugin.deliver(package: "char.base", json: #"{"name":"Tester"}"#, via: &tracker)
+        plugin.deliver(package: "char.vitals", json: #"{"hp":80,"mana":40,"moves":100}"#, via: &tracker)
+        plugin.deliver(
             package: "char.maxstats",
-            json: #"{"maxhp":100,"maxmana":100,"maxmoves":100}"#
+            json: #"{"maxhp":100,"maxmana":100,"maxmoves":100}"#,
+            via: &tracker
         )
         return plugin
     }
@@ -38,8 +40,13 @@ struct VitalShortcutsTests {
         let plugin = primed()
         #expect(segments(plugin.handleCommand("mn"))?[1].foreground == "#FFFF40") // 40% mana → yellow
         var low = VitalShortcuts()
-        _ = low.onGMCP(package: "char.vitals", json: #"{"hp":20,"mana":0,"moves":0}"#)
-        _ = low.onGMCP(package: "char.maxstats", json: #"{"maxhp":100,"maxmana":100,"maxmoves":100}"#)
+        var tracker = ActionableStateTracker()
+        low.deliver(package: "char.vitals", json: #"{"hp":20,"mana":0,"moves":0}"#, via: &tracker)
+        low.deliver(
+            package: "char.maxstats",
+            json: #"{"maxhp":100,"maxmana":100,"maxmoves":100}"#,
+            via: &tracker
+        )
         #expect(segments(low.handleCommand("hp"))?[1].foreground == "#FF4040") // 20% → red
     }
 
@@ -107,10 +114,11 @@ struct VitalShortcutsTests {
     @Test("During note-writing (state 5) the command passes through")
     func noteMode() {
         var plugin = primed()
-        _ = plugin.onGMCP(package: "char.status", json: #"{"state":5,"level":1}"#)
+        var tracker = ActionableStateTracker()
+        plugin.deliver(package: "char.status", json: #"{"state":5,"level":1}"#, via: &tracker)
         #expect(plugin.handleCommand("hp") == nil)
         // Leaving note mode restores handling.
-        _ = plugin.onGMCP(package: "char.status", json: #"{"state":3,"level":1}"#)
+        plugin.deliver(package: "char.status", json: #"{"state":3,"level":1}"#, via: &tracker)
         #expect(plugin.handleCommand("hp") != nil)
     }
 
@@ -126,5 +134,16 @@ struct VitalShortcutsTests {
         let plugin = VitalShortcuts() // nothing primed
         let segs = segments(plugin.handleCommand("hp"))
         #expect(segs?[0].text.contains("not available") == true)
+    }
+}
+
+extension VitalShortcuts {
+    /// A packet as the engine delivers it since S0b item 3: the state model
+    /// names vitals and the player's state, and the plugin hears the change;
+    /// every package also reaches ``onGMCP(package:json:)``.
+    mutating func deliver(package: String, json: String, via tracker: inout ActionableStateTracker) {
+        let change = tracker.ingest(gmcpPackage: package, json: json)
+        if !change.entities.isEmpty { _ = onStateChange(tracker.state, changed: change.entities) }
+        _ = onGMCP(package: package, json: json)
     }
 }
