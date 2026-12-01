@@ -52,6 +52,8 @@ extension ActionableStateTracker {
                 mobs.map { NamedMob(name: $0.name, flags: $0.flags) },
                 at: date
             )
+        case .invdata, .eqdata:
+            return ingestItemBlock(block, at: date)
         default:
             return .none
         }

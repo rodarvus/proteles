@@ -3,7 +3,7 @@ import Foundation
 /// Native port of Fiendish's `aard_inventory_serials`: when enabled, `inventory`
 /// (and abbreviations), `keyring list`, and `vault list` show item **serial
 /// numbers** + flag colours + grouped counts instead of the plain list.
-/// Independent reimplementation; the pure parse/group/render lives in
+/// Independent reimplementation; the pure group/render lives in
 /// ``InventorySerials``.
 ///
 /// Mechanism (no miniwindow): intercept the list command, send the
@@ -87,6 +87,11 @@ public struct InventorySerialsPlugin: NativePlugin {
     /// The list currently being captured (nil = not capturing).
     private var capturing: Source?
     private var buffer: [String] = []
+    /// A bare `{invdata}` block is open: the model's carried list will be
+    /// replaced when it closes (S0b item 4, #84).
+    private var awaitingCarried = false
+    /// The model's carried items as the block just listed them, and when.
+    private var listed: (items: [Item], at: Date)?
 
     public init() {}
 
@@ -137,17 +142,41 @@ public struct InventorySerialsPlugin: NativePlugin {
         )]
     }
 
+    /// The state model replaces its carried list as the block's closing
+    /// marker arrives, before ``onLine(_:)`` sees that marker (S0b item 1:
+    /// state first). Only kept while a block is open, so the model's storage
+    /// isn't held between lists.
+    public mutating func onStateChange(
+        _ state: ActionableState, changed: Set<ActionableState.Entity>
+    ) -> [ScriptEffect] {
+        guard awaitingCarried, changed.contains(.items), let carried = state.items.carried,
+              let at = carried.listedAt
+        else { return [] }
+        listed = (state.items.items(in: carried), at)
+        return []
+    }
+
     public mutating func onLine(_ line: Line) -> ScriptEngine.LineDisposition {
         guard let source = capturing else { return .init() }
         let text = line.text
         if text.hasPrefix(source.openPrefix), text.hasSuffix("}"), !text.hasPrefix("{/") {
             buffer = []
+            awaitingCarried = source == .inventory && text == "{invdata}"
+            listed = nil
             return .init(gag: true) // swallow the open marker
         }
         if text == source.closeTag {
             capturing = nil
-            let rendered = InventorySerials.render(rows: buffer, serialsColour: serialColour)
+            // The model's list when it took this very block (S0b item 4 Q4);
+            // the block's own lines otherwise (a bag's list, keyring, vault).
+            let rendered = if let listed, awaitingCarried, listed.at == line.timestamp {
+                InventorySerials.render(items: listed.items, serialsColour: serialColour)
+            } else {
+                InventorySerials.render(rows: buffer, serialsColour: serialColour)
+            }
             buffer = []
+            awaitingCarried = false
+            listed = nil
             var effects: [ScriptEffect] = [.echoAard(source.header)]
             effects.append(contentsOf: rendered.map { .echoAard($0) })
             return .init(gag: true, effects: effects)

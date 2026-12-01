@@ -39,6 +39,8 @@ struct StateRecorder {
         var occupants: OccupantPin?
         /// Item 3, likewise.
         var room: RoomPin?
+        /// Item 4, likewise (`CorpusReplay+Items.swift`).
+        var items: ItemPin?
     }
 
     struct RoomPin: Codable, Equatable {
@@ -82,6 +84,11 @@ struct StateRecorder {
     private(set) var independentBlocks: [String: Int] = [:]
     private(set) var independentArrivals: [String: Int] = [:]
     private(set) var incomplete: [String] = []
+    /// Item 4 (`CorpusReplay+Items.swift`).
+    var itemPin = ItemPin()
+    var itemViolations: [String] = []
+    /// The item list being read here a second time: its kind and rows.
+    var itemList: (kind: String, rows: [String])?
 
     var pin: Pin {
         var pin = Pin()
@@ -100,6 +107,7 @@ struct StateRecorder {
             "unreadable": counts.unreadable
         ].filter { $0.value > 0 }
         pin.room = room
+        pin.items = itemPin
         return pin
     }
 
@@ -123,6 +131,7 @@ struct StateRecorder {
         let change = tracker.ingest(line)
         countIndependently(line.text, index: index)
         if line.text.hasPrefix("{exits}") { checkExitsLine(line.text, before: before, index: index) }
+        checkItems(line.text, before: before.items, index: index)
         if change.entities.contains(.occupants) { checkOccupants(before: before.occupants, index: index) }
         for feed in ActionableState.Feed.allCases where feed.kind == .tagBlock {
             let was = before.status(of: feed).incompleteBlocks
@@ -228,6 +237,7 @@ struct StateRecorder {
         var out = incomplete.map { "\(session) state: incomplete \($0)" }
         out += occupantViolations.map { "\(session) occupants: \($0)" }
         out += roomViolations.map { "\(session) room: \($0)" }
+        out += itemViolations.map { "\(session) items: \($0)" }
         let mine = pin.blocks.filter { $0.value > 0 }
         if mine != independentBlocks {
             out.append("\(session) state: blocks \(mine.sorted { $0.key < $1.key }) "

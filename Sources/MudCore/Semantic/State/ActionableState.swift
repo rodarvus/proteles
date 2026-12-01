@@ -24,13 +24,18 @@ import Foundation
 /// packet (``OwnedState``), the model keeps them as given, and its
 /// ``room``, ``exits``, ``vitals`` and ``combat`` are views over them
 /// (`docs/plans/S0B_ITEM3_PROPOSAL.md`).
+///
+/// Item 4 adds ``items``: carried, worn and bag listings kept from the lists
+/// someone else asks for and the game's `{invmon}` and `{invitem}` lines
+/// (`docs/plans/S0B_ITEM4_PROPOSAL.md`).
 public struct ActionableState: Sendable, Equatable {
     /// The feeds S0b reads, as a closed list.
     public enum Feed: String, CaseIterable, Sendable {
         /// Tag blocks: `{x}` … `{/x}`.
         case roomchars, roomobjs, invdata, eqdata, spellheaders, scan
-        /// Single tagged lines.
-        case exits, invmon
+        /// Single tagged lines. `{invitem}` is item 4's addition: the row
+        /// of an item added to your inventory or changed in place.
+        case exits, invmon, invitem
         // GMCP packages (raw values are the lowercased wire names).
         case roomInfo = "room.info"
         case charVitals = "char.vitals"
@@ -49,7 +54,7 @@ public struct ActionableState: Sendable, Equatable {
         public var kind: Kind {
             switch self {
             case .roomchars, .roomobjs, .invdata, .eqdata, .spellheaders, .scan: .tagBlock
-            case .exits, .invmon: .tagLine
+            case .exits, .invmon, .invitem: .tagLine
             case .roomInfo, .charVitals, .charStatus: .gmcp
             case .consider: .solicited
             }
@@ -80,6 +85,8 @@ public struct ActionableState: Sendable, Equatable {
         case vitals
         /// ``ActionableState/combat``: the state, the enemy or its health.
         case combat
+        /// ``ActionableState/items``: a list, an item moved, or a row.
+        case items
     }
 
     /// Whether, and how, a feed has been seen this connection.
@@ -127,6 +134,10 @@ public struct ActionableState: Sendable, Equatable {
     var exitsLine: BoundExitsLine?
     /// What became of the `{exits}` lines this connection.
     public internal(set) var exitLines = ExitLineCounts()
+
+    /// Your items and where each is (item 4): each listing `nil` until a
+    /// list or `{invmon}` has spoken this connection.
+    public internal(set) var items = Items()
 
     public init() {}
 

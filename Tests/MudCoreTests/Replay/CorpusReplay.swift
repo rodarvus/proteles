@@ -408,6 +408,7 @@ final class CorpusReplayRun: @unchecked Sendable {
         var cueDiffReports: [String] = []
         var stateDiffReports: [String] = []
         var stateBlockTotals: [String: Int] = [:]
+        var stateItemTotals: [String: Int] = [:]
         var cueTotals: [String: Int] = [:]
         var elapsed: Duration = .zero
     }
@@ -458,6 +459,7 @@ final class CorpusReplayRun: @unchecked Sendable {
                 status += " STATE DIFF"
             }
             result.stateBlockTotals.merge(replayed.state.blocks, uniquingKeysWith: +)
+            result.stateItemTotals.merge(replayed.state.items?.checks ?? [:], uniquingKeysWith: +)
             result.sessions += 1
             result.lines += session.lines
             result.gmcp += session.gmcp
@@ -469,6 +471,11 @@ final class CorpusReplayRun: @unchecked Sendable {
                 + "events=\(session.events.count) violations=\(violations.count) \(status)")
         }
         result.elapsed = clock.now - start
+        Self.printTotals(result)
+        return result
+    }
+
+    private static func printTotals(_ result: Result) {
         print("replay: \(result.sessions) sessions, \(result.lines) lines, \(result.gmcp) gmcp, "
             + "\(result.pinned) pinned, \(result.withSpellupTags) with spellup tags, \(result.elapsed)")
         for (key, count) in result.totals.sorted(by: { $0.value > $1.value }) {
@@ -480,6 +487,8 @@ final class CorpusReplayRun: @unchecked Sendable {
         for (feed, count) in result.stateBlockTotals.sorted(by: { $0.value > $1.value }) {
             print("replay:   state {\(feed)} blocks \(count)")
         }
-        return result
+        for (check, count) in result.stateItemTotals.sorted(by: { $0.key < $1.key }) {
+            print("replay:   state items \(check) \(count)")
+        }
     }
 }

@@ -7,7 +7,7 @@ import SwiftUI
 /// A debugging surface, not a lens; it enables no feed (#87 owns that).
 /// Item 1 shows the feed table; each later item adds its entity's section
 /// (`docs/plans/S0B_ITEM1_PROPOSAL.md` §3.4): occupants from item 2; room,
-/// exits, vitals and combat from item 3.
+/// exits, vitals and combat from item 3; items from item 4.
 public struct StateInspectorView: View {
     private let model: ActionableStateModel
 
@@ -42,6 +42,7 @@ public struct StateInspectorView: View {
             }
             StateInspectorOccupantsSection(occupants: model.state.occupants)
             StateInspectorRoomSections(state: model.state)
+            StateInspectorItemsSection(items: model.state.items)
         }
         .formStyle(.grouped)
     }

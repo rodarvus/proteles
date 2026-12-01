@@ -4,24 +4,15 @@ import Testing
 
 @Suite("InventorySerials — parse + group + render invdata rows")
 struct InventorySerialsTests {
-    @Test("Parses a standard invdata row (id, flags, name, level)")
+    @Test("Rows parse through the model's ItemRow (keyring/vault rows may be indented)")
     func parseRow() {
-        let item = InventorySerials.parseRow("123456,MG,a glowing sword,150,0,0,0,0")
-        #expect(item == InventorySerials.Item(id: "123456", flags: "MG", name: "a glowing sword", level: 150))
-    }
-
-    @Test("Tolerates leading whitespace (keyring/vault rows) + empty flags")
-    func parseWhitespaceAndNoFlags() {
-        let item = InventorySerials.parseRow("   789,,a brass key,1,0,0,0,0")
-        #expect(item?.id == "789")
-        #expect(item?.flags.isEmpty == true)
-        #expect(item?.name == "a brass key")
-    }
-
-    @Test("A non-data line returns nil")
-    func parseNonRow() {
-        #expect(InventorySerials.parseRow("You are carrying:") == nil)
-        #expect(InventorySerials.parseRow("") == nil)
+        let item = ItemRow.parse("123456,MG,a glowing sword,150,0,0,0,0")
+        #expect(item?.objectID == 123_456)
+        #expect(item?.flags == "MG")
+        #expect(item?.name == "a glowing sword")
+        #expect(item?.level == 150)
+        #expect(ItemRow.parse("   789,,a brass key,1,0,0,0,0")?.objectID == 789)
+        #expect(ItemRow.parse("You are carrying:") == nil)
     }
 
     @Test("Identical items group, preserving order + collecting serials")
@@ -31,7 +22,7 @@ struct InventorySerialsTests {
             "2,M,a potion,10,0,0,0,0",
             "3,,a torch,5,0,0,0,0",
             "4,M,a potion,10,0,0,0,0"
-        ].compactMap(InventorySerials.parseRow)
+        ].compactMap { ItemRow.parse($0) }
         let groups = InventorySerials.group(rows)
         #expect(groups.count == 2)
         #expect(groups[0].name == "a potion")

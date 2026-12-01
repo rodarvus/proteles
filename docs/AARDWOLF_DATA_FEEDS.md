@@ -324,11 +324,49 @@ So `(M)(G)(H)(N)` = Magical, Glowing, Humming, Nolocate.
 **11 Container** · 12 Drink Container · 13 Key · 14 Food · 15 Boat ·
 16 Mob Corpse · 17 Player Corpse · 18 Fountain · 19 Pill · **20 Portal** ·
 21 Beacon · 22 Gift Card · 24 Raw Material · 25 Campfire · 26 Forge ·
-27 Runestone.
+27 Runestone. **23 is unlisted** (dinv: "unused"), yet it's the commonest
+`{invitem}` type in the recordings (feathers, tip pouches).
 
 Type 20 makes the **portal list** a filter over `invdata`, and type 11 plus
 `invdata <objectid>` makes **bag contents** a drill-down — two journeys served
 with no parsing and no dependency on dinv.
+
+**Invisible items.** `invdata` lists only what you can see now: in the
+recordings, every list that left out an item the model still held involved
+an item flagged `I`, once right after `canc`, with the item back after
+spelling up (`docs/plans/S0B_ITEM4_PROPOSAL.md` §2.3). A strong correlation,
+not a confirmed cause.
+
+**Wear slots** (field `wear-loc`; -1 when not worn), by dinv's table
+(`dinv_data.lua`): 0 light · 1 head · 2 eyes · 3 lear · 4 rear · 5 neck1 ·
+6 neck2 · 7 back · 8–11 medal1–4 · 12 torso · 13 body · 14 waist · 15 arms ·
+16 lwrist · 17 rwrist · 18 hands · 19 lfinger · 20 rfinger · 21 legs ·
+22 feet · 23 shield · 24 wielded · 25 second · 26 hold · 27 float ·
+30 above · **31 portal** · 32 sleeping · 33 ready.
+
+### `{invmon}` and `{invitem}` — keeping the item model current
+
+`{invmon}action,objectid,container,wear-loc` reports each item that moves,
+when the player's `invmon` setting is on:
+
+| Action | Meaning (dinv's names) | Container | Slot |
+|---|---|---|---|
+| 1 | removed from a slot, into inventory | -1 | the slot |
+| 2 | worn | -1 | the slot |
+| 3 | left your inventory (dropped, given, sold) | -1 | -1 |
+| 4 | added to your inventory | -1 | -1 |
+| 5 | taken out of a container | the bag | -1 |
+| 6 | put into a container | the bag | -1 |
+| 7 | consumed | -1 | -1 |
+| 9 / 10 | into / out of the vault (no recorded instances) | — | — |
+| 11 / 12 | onto / off the keyring | -1 | -1 |
+
+`{invmon}` names no item. `{invitem}` does, with the same eight fields as an
+`invdata` row: in the recordings every action-4 line is immediately preceded
+by an `{invitem}` for the same objectid, and an `{invitem}` also arrives
+alone when an item changes in place (`keep`). Taking an item out of a bag
+(5) or off the keyring (12) has none. A fresh login sends an action-2 line
+for each worn item; a reconnecting login sends none.
 
 ### `{roomchars}` — occupant line grammar, and a parsing hazard
 

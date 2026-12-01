@@ -131,7 +131,8 @@ struct CorpusReplayHarnessTests {
             blocks: ["roomchars": 1],
             occupants: .init(presenceChanges: 1),
             // The `{exits}` line came before any room: not applied (item 3).
-            room: .init(exitLines: ["forAnotherRoom": 1])
+            room: .init(exitLines: ["forAnotherRoom": 1]),
+            items: .init()
         ))
         #expect(clean.arrivals == ["exits": 1, "room.info": 1])
         #expect(clean.independentArrivals == clean.arrivals)
@@ -180,6 +181,27 @@ struct CorpusReplayHarnessTests {
             json: #"{"num": 6, "name": "r", "zone": "aylor"}"#
         ))
         #expect(recorder.violations(session: "s").isEmpty, "leaving the room dropped the names")
+    }
+
+    @Test("The item pass pins lists and invmon, and checks each list against the kept model")
+    func itemPassPinsAndChecks() {
+        var recorder = StateRecorder()
+        let lines = [
+            "{invdata}", "1,M,a potion,10,8,0,-1,-1", "{/invdata}",
+            "{invitem}2,,a feather,1,23,0,-1,-1", "{invmon}4,2,-1,-1", "{invmon}7,1,-1,-1",
+            "{invdata}", "2,,a feather,1,23,0,-1,-1", "{/invdata}",
+            "{invdata}", "{/invdata}"
+        ]
+        for (index, text) in lines.enumerated() {
+            recorder.observe(Line(id: LineID(0), text: text), index: index)
+        }
+        #expect(recorder.pin.items == .init(
+            lists: ["carried": 3],
+            invmon: ["4": 1, "7": 1],
+            invitem: 1,
+            checks: ["carried first": 1, "carried agree": 1, "carried disagree": 1]
+        ))
+        #expect(recorder.violations(session: "s").isEmpty)
     }
 
     @Test("Consider send times come from the log beside a recording")

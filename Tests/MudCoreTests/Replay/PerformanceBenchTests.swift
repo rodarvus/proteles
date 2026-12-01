@@ -187,6 +187,44 @@ struct StatePerformanceBenchTests {
     }
 }
 
+/// S0b item 4 (#84) — B8: replacing a whole listing, per block
+/// (`docs/plans/S0B_ITEM4_PROPOSAL.md` §8). Blocks are rare, so this guards
+/// against a pathological cost rather than a per-line one. The sizes are the
+/// corpus maxima: 387 carried rows, 535 in one bag.
+@Suite("PerformanceBench — S0b items (#84)", .serialized, .enabled(if: benchEnabled))
+struct ItemsPerformanceBenchTests {
+    private func block(_ open: String, rows: Int, base: Int) -> [Line] {
+        let body = (0..<rows).map { index in
+            "\(base + index),NKMGH,@Ra potion of @Wsomething \(index % 7)@w,\(index % 201),8,0,-1,-1"
+        }
+        return ([open] + body + ["{/invdata}"]).map { Line(id: LineID(0), text: $0) }
+    }
+
+    @Test("B8: replace a 387-row carried list and a 535-row bag list")
+    func b8ReplaceListing() {
+        let carried = block("{invdata}", rows: 387, base: 3_900_000_000)
+        let bag = block("{invdata 3629436877}", rows: 535, base: 3_800_000_000)
+        let bagRow = Line(id: LineID(0), text: "3629436877,NKGH,a @YBag of @RAardwolf@w,291,11,1,-1,-1")
+        var tracker = ActionableStateTracker()
+        for line in [carried[0], bagRow, carried[carried.count - 1]] {
+            _ = tracker.ingest(line)
+        }
+        let passes = 200
+        let clock = ContinuousClock()
+        for (name, lines) in [("carried", carried), ("bag", bag)] {
+            let elapsed = clock.measure {
+                for _ in 0..<passes {
+                    for line in lines {
+                        _ = tracker.ingest(line)
+                    }
+                }
+            }
+            print("BENCH B8: \(name) \(lines.count - 2) rows: \(elapsed / passes) per block, "
+                + "\(elapsed / (passes * lines.count)) per line")
+        }
+    }
+}
+
 /// Env gate so the normal suite (and CI) never pays for the bench.
 private var benchEnabled: Bool {
     ProcessInfo.processInfo.environment["PROTELES_BENCH"] != nil

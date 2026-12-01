@@ -24,13 +24,14 @@ first seen, a count) reaches only the UI.
 | Feed | Kind | Read by |
 |---|---|---|
 | `{roomchars}`, `{roomobjs}`, `{invdata}`, `{eqdata}`, `{spellheaders}`, `{scan}` | tag block | `TagBlockCollector` |
-| `{exits}`, `{invmon}` | tag line | `FeedMarker` |
+| `{exits}`, `{invmon}`, `{invitem}` | tag line | `FeedMarker` |
 | `room.info`, `char.vitals`, `char.status` | GMCP | the engine's GMCP seam |
 | `consider` | command output (no tags) | `ConsiderWindow`, opened by the session's `sendLine` |
 
 Design and measurements: `docs/plans/S0B_ITEM1_PROPOSAL.md` (the frame),
 `docs/plans/S0B_ITEM2_PROPOSAL.md` (occupants),
-`docs/plans/S0B_ITEM3_PROPOSAL.md` (room, exits, vitals and combat).
+`docs/plans/S0B_ITEM3_PROPOSAL.md` (room, exits, vitals and combat),
+`docs/plans/S0B_ITEM4_PROPOSAL.md` (items).
 
 ## Occupants (item 2)
 
@@ -106,4 +107,52 @@ violations).
 **Consumers:** `ConsiderFeature` (room and combat), `VitalShortcuts`
 (vitals and note mode). Rich Exits still reads `GMCPState` and the Mapper
 itself; moving it onto `exits` is a follow-up.
+
+## Items (item 4)
+
+Your items and where each one is: carried, worn in a slot, or inside a bag
+you carry. The handle is the **objectid**, which every command that takes an
+item accepts. The model sends nothing: it fills from the lists someone else
+asks for (Inventory Serials on `i`, dinv's refreshes, you) and keeps them
+current from the game's own `{invmon}` and `{invitem}` lines.
+
+| View | Source | Unknown until |
+|---|---|---|
+| `items.carried` | `{invdata}`, then `{invmon}` | a list or an `{invmon}` that moves something to or from it |
+| `items.worn` | `{eqdata}`, then `{invmon}` | the same; complete only after an `eqdata` (a reconnecting login sends no `{invmon}` for worn items) |
+| `items.contents(of:)` | `{invdata <bag>}`, then `{invmon}` 5 and 6 | that bag's list or an `{invmon}` naming it |
+| `items.containers` | carried items of type 11 | `items.carried` |
+| `items.portals` | type 20 anywhere, with where it is | any listing holding one |
+| `items.rows` | block rows and `{invitem}` | the item's list or its `{invitem}` |
+
+Each listing is **complete** (`listedAt` set: started from a full list, kept
+current since) or **partial** (only what `{invmon}` has named). An item whose
+row isn't known yet is still listed, by objectid.
+
+**Rules.**
+
+- A full list replaces its listing. An item it leaves out is forgotten,
+  invisible ones included: `invdata` lists only what you can see now
+  (proposal §2.3, Q2).
+- `{invmon}` moves an item by action (`InvmonLine.Action`, dinv's names):
+  1, 4, 5, 10, 12 to carried; 2 to its slot; 6 into its bag; 3, 7, 9, 11 out
+  of your inventory, taking a listed bag's contents with them. Vault actions
+  (9, 10) have no recorded instances: structural only.
+- `{invitem}` updates a located item's row in place (`keep`), or names the
+  item the next `{invmon}` adds; the game sends one before every addition.
+- Keyring and vault contents are not modelled.
+
+The UI hears an items change at most once a second (a login sends ~29
+`{invmon}` lines at once); native plugins hear every one.
+
+**Verified by:** `ItemRowTests`, `ItemsTests` (recorded lines, every
+action), `InventorySerialsPluginTests` (the plugin renders the model's list,
+through the engine), and the corpus replay: at each list, whether the model
+kept current since the last one agrees with it (pinned per session), and for
+every carried list, Inventory Serials rendering the model's list equals it
+rendering the block as it did before item 4.
+
+**Consumers:** Inventory Serials: at `{/invdata}` it renders the carried
+list the model has just taken from that block. Its keyring and vault lists,
+and a bag's list, still render from the block's own rows (`ItemRow`).
 
