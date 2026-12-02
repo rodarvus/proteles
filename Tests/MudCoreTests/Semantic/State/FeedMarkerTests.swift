@@ -29,11 +29,15 @@ struct FeedMarkerTests {
             == FeedMarker(feed: .invmon, isClosing: false, arguments: ""))
         #expect(FeedMarker.parse("{invitem}3917837331,NMGH,an opal feather,1,23,0,-1,-1")
             == FeedMarker(feed: .invitem, isClosing: false, arguments: ""))
+        #expect(FeedMarker.parse("{affon}250,585")
+            == FeedMarker(feed: .affon, isClosing: false, arguments: ""))
+        #expect(FeedMarker.parse("{recoveries hsp}")
+            == FeedMarker(feed: .recoveries, isClosing: false, arguments: "hsp"))
     }
 
     @Test("Other tags and plain lines are not feed markers")
     func rejectsOthers() {
-        let others = ["", "plain text", "{rdesc}A room.", "{coords}4,6,20", "{rname}Inside", "{affon}250,585"]
+        let others = ["", "plain text", "{rdesc}A room.", "{coords}4,6,20", "{rname}Inside", "{helpbody}"]
         for text in others {
             #expect(FeedMarker.parse(text) == nil, "\(text)")
         }

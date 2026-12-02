@@ -132,7 +132,8 @@ struct CorpusReplayHarnessTests {
             occupants: .init(presenceChanges: 1),
             // The `{exits}` line came before any room: not applied (item 3).
             room: .init(exitLines: ["forAnotherRoom": 1]),
-            items: .init()
+            items: .init(),
+            spells: .init()
         ))
         #expect(clean.arrivals == ["exits": 1, "room.info": 1])
         #expect(clean.independentArrivals == clean.arrivals)
@@ -200,6 +201,34 @@ struct CorpusReplayHarnessTests {
             invmon: ["4": 1, "7": 1],
             invitem: 1,
             checks: ["carried first": 1, "carried agree": 1, "carried disagree": 1]
+        ))
+        #expect(recorder.violations(session: "s").isEmpty)
+    }
+
+    @Test("The spell pass pins lists, tags and checks, and rejects the help text's block")
+    func spellPassPinsAndChecks() {
+        var recorder = StateRecorder()
+        let lines = [
+            "{spellheaders hsp}", "317,absorb,2,100,100,-1,1", "33,detect hidden,3,0,99,-1,1",
+            "{/spellheaders}",
+            "{recoveries hsp}", "50,Quickstab,268", "{/recoveries}",
+            "{affoff}317", "{affon}33,60", "{skillgain}33,100", "{recoff}50", "{sfail}58,0,2,-1",
+            "{spellheaders learned}", "33,detect hidden,3,50,100,-1,1", "{/spellheaders}",
+            "{spellheaders hsp}", "317,absorb,2,100,100,-1,1", "33,detect hidden,3,0,100,-1,1",
+            "{/spellheaders}",
+            "{recoveries hsp}", "50,Quickstab,0", "{/recoveries}",
+            "{recoveries}", "0,Augmentation,0", "...", "{/recoveries}"
+        ]
+        for (index, text) in lines.enumerated() {
+            recorder.observe(Line(id: LineID(0), text: text), index: index)
+        }
+        #expect(recorder.pin.spells == .init(
+            lists: ["full": 2, "learned": 1, "recoveries": 2, "rejected": 1],
+            tags: ["affoff": 1, "affon": 1, "skillgain": 1, "recoff": 1, "sfail": 1],
+            checks: [
+                "affects first": 1, "affects agree": 1, "affects disagree": 1,
+                "practiced confirmed": 1, "recoveries first": 1, "recoveries agree": 1
+            ]
         ))
         #expect(recorder.violations(session: "s").isEmpty)
     }

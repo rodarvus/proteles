@@ -86,6 +86,8 @@ public struct ActionableStateTracker: Sendable {
             switch marker.feed {
             case .exits: change.merge(ingestExitsLine(line.text))
             case .invmon, .invitem: change.merge(ingestItemLine(line.text, feed: marker.feed))
+            case .affon, .affoff, .recon, .recoff, .sfail, .skillgain:
+                change.merge(ingestSpellLine(line.text, feed: marker.feed, at: line.timestamp))
             default: break
             }
         }
@@ -183,6 +185,7 @@ public struct ActionableStateTracker: Sendable {
 
     /// Entities that change about once a second in combat.
     /// Items join them (S0b item 4 Q5): a login sends ~29 `{invmon}` lines
-    /// at once, and a `quaff` loop one per potion.
-    static let liveEntities: Set<ActionableState.Entity> = [.vitals, .combat, .items]
+    /// at once, and a `quaff` loop one per potion. Spells too (item 5 Q5):
+    /// a spellup run sends an `{affon}` per spell within seconds.
+    static let liveEntities: Set<ActionableState.Entity> = [.vitals, .combat, .items, .spells]
 }

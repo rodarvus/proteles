@@ -54,6 +54,8 @@ extension ActionableStateTracker {
             )
         case .invdata, .eqdata:
             return ingestItemBlock(block, at: date)
+        case .spellheaders, .recoveries:
+            return ingestSpellBlock(block, at: date)
         default:
             return .none
         }

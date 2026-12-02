@@ -104,7 +104,7 @@ struct ActionableStateTrackerTests {
     func plainLines() {
         var tracker = ActionableStateTracker()
         #expect(tracker.ingest(line("You are standing.")) == .none)
-        #expect(tracker.ingest(line("{affon}614,1200")) == .none)
+        #expect(tracker.ingest(line("{rdesc}A quiet room.")) == .none)
     }
 
     @Test("reset makes every feed unseen and forgets an open block")

@@ -225,6 +225,47 @@ struct ItemsPerformanceBenchTests {
     }
 }
 
+/// S0b item 5 (#84) — B9: replacing the spell book, per block
+/// (`docs/plans/S0B_ITEM5_PROPOSAL.md` §8). The sizes are the corpus's: a
+/// full list is always 619 rows with 57 recoveries after it, and a learned
+/// list at most 430.
+@Suite("PerformanceBench — S0b spells (#84)", .serialized, .enabled(if: benchEnabled))
+struct SpellsPerformanceBenchTests {
+    private func block(_ open: String, close: String, rows: [String]) -> [Line] {
+        ([open] + rows + [close]).map { Line(id: LineID(0), text: $0) }
+    }
+
+    @Test("B9: replace a 619-row full list with its recoveries, and a 430-row learned list")
+    func b9ReplaceBook() {
+        let spellRows = (0..<619).map { index in
+            let seconds = index % 3 == 0 ? 1200 : 0
+            return "\(index),spell number \(index % 97),\(index % 6),\(seconds),\(index % 101),-1,1"
+        }
+        let recoveryRows = (0..<57).map { "\($0),Recovery \($0),0" }
+        let full = block("{spellheaders hsp}", close: "{/spellheaders}", rows: spellRows)
+            + block("{recoveries hsp}", close: "{/recoveries}", rows: recoveryRows)
+        let learned = block(
+            "{spellheaders learned}",
+            close: "{/spellheaders}",
+            rows: Array(spellRows.prefix(430))
+        )
+        var tracker = ActionableStateTracker()
+        let passes = 200
+        let clock = ContinuousClock()
+        for (name, lines) in [("full + recoveries", full), ("learned", learned)] {
+            let elapsed = clock.measure {
+                for _ in 0..<passes {
+                    for line in lines {
+                        _ = tracker.ingest(line)
+                    }
+                }
+            }
+            print("BENCH B9: \(name) \(lines.count) lines: \(elapsed / passes) per list, "
+                + "\(elapsed / (passes * lines.count)) per line")
+        }
+    }
+}
+
 /// Env gate so the normal suite (and CI) never pays for the bench.
 private var benchEnabled: Bool {
     ProcessInfo.processInfo.environment["PROTELES_BENCH"] != nil

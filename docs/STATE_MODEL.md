@@ -23,15 +23,16 @@ first seen, a count) reaches only the UI.
 
 | Feed | Kind | Read by |
 |---|---|---|
-| `{roomchars}`, `{roomobjs}`, `{invdata}`, `{eqdata}`, `{spellheaders}`, `{scan}` | tag block | `TagBlockCollector` |
-| `{exits}`, `{invmon}`, `{invitem}` | tag line | `FeedMarker` |
+| `{roomchars}`, `{roomobjs}`, `{invdata}`, `{eqdata}`, `{spellheaders}`, `{recoveries}`, `{scan}` | tag block | `TagBlockCollector` |
+| `{exits}`, `{invmon}`, `{invitem}`, `{affon}`, `{affoff}`, `{recon}`, `{recoff}`, `{sfail}`, `{skillgain}` | tag line | `FeedMarker` |
 | `room.info`, `char.vitals`, `char.status` | GMCP | the engine's GMCP seam |
 | `consider` | command output (no tags) | `ConsiderWindow`, opened by the session's `sendLine` |
 
 Design and measurements: `docs/plans/S0B_ITEM1_PROPOSAL.md` (the frame),
 `docs/plans/S0B_ITEM2_PROPOSAL.md` (occupants),
 `docs/plans/S0B_ITEM3_PROPOSAL.md` (room, exits, vitals and combat),
-`docs/plans/S0B_ITEM4_PROPOSAL.md` (items).
+`docs/plans/S0B_ITEM4_PROPOSAL.md` (items),
+`docs/plans/S0B_ITEM5_PROPOSAL.md` (spells).
 
 ## Occupants (item 2)
 
@@ -156,3 +157,54 @@ rendering the block as it did before item 4.
 list the model has just taken from that block. Its keyring and vault lists,
 and a bag's list, still render from the block's own rows (`ItemRow`).
 
+## Spells (item 5)
+
+Your spell book and what is happening to it now. The handle is the **spell
+number** (`showskill`'s), which every spellup tag carries; the name is what
+`cast` takes. The model sends nothing: it fills from the `slist` lists
+someone else asks for (spellup plugins, you) and
+keeps them current from the game's spellup tags (`SPELLUPS`).
+
+| View | Source | Unknown until |
+|---|---|---|
+| `spells.book` | `{spellheaders}` lists, then `{skillgain}` | a list |
+| `spells.attacks`, `spells.spellups` | learned book rows of target 1 or 2 | `spells.book` |
+| `spells.affects` | list durations, then `{affon}`/`{affoff}` | a list or a tag |
+| `spells.recoveries`, `spells.recoveryNames` | `{recoveries}`, then `{recon}`/`{recoff}` | a list or a tag |
+| `spells.failures` | `{sfail}` | the spell's first failure |
+
+The book's **coverage** is `full` (a list with no filter word, or a label
+such as `hsp`: all 619 skills and spells, practiced or not) or `learned`
+(only `slist learned` lists so far). Affects and recoveries are **complete**
+(`listedAt` set: started from a whole list, kept current since) or
+**partial** (only what the tags have named). Each holds when it ends; the
+model doesn't tick, so an entry leaves on its `off` tag or a list.
+
+**Rules.**
+
+- A full list replaces the book and the affects. A `learned` list updates
+  the rows it names, marks every other known row 0%, and replaces affects
+  only for the spells it lists: it can't speak for a spell you haven't
+  learned (proposal Q4). `affected` and `recoveries` lists aren't read (no
+  recorded instances: structural only).
+- A `{recoveries}` list replaces the recoveries and their names.
+- A block holding any line that isn't a row is not a list: `help slist`
+  prints an example `{recoveries}` block with `...` lines in it.
+- `{affon}`/`{recon}` start an affect or recovery; `{affoff}`/`{recoff}`
+  end it. `{sfail}` replaces the spell's last failure, which is never
+  cleared (a successful attack sends no tag). `{skillgain}` moves a known
+  row's practiced percentage.
+
+The UI hears a spells change at most once a second (a spellup run sends an
+`{affon}` per spell within seconds); native plugins hear every one.
+
+**Verified by:** `SpellRowTests`, `SpellsTests` (recorded lines, every
+tag, both list kinds, the help text's block), and the corpus replay: at each
+list, whether the affects, running recoveries and `{skillgain}`ed
+percentages the model kept current agree with it (pinned per session); a
+full list leaves the book holding exactly its rows; a block with a stray
+line leaves spells unchanged.
+
+**Consumers:** none in Proteles yet: nothing parsed `slist` before item 5,
+and S0a's spellup events stay as they were. The State inspector's Spells
+section is the surface (D-129 (1)).

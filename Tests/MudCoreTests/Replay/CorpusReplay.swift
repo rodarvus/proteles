@@ -409,6 +409,7 @@ final class CorpusReplayRun: @unchecked Sendable {
         var stateDiffReports: [String] = []
         var stateBlockTotals: [String: Int] = [:]
         var stateItemTotals: [String: Int] = [:]
+        var stateSpellTotals: [String: Int] = [:]
         var cueTotals: [String: Int] = [:]
         var elapsed: Duration = .zero
     }
@@ -460,6 +461,10 @@ final class CorpusReplayRun: @unchecked Sendable {
             }
             result.stateBlockTotals.merge(replayed.state.blocks, uniquingKeysWith: +)
             result.stateItemTotals.merge(replayed.state.items?.checks ?? [:], uniquingKeysWith: +)
+            result.stateSpellTotals.merge(replayed.state.spells?.checks ?? [:], uniquingKeysWith: +)
+            result.stateSpellTotals.merge(
+                (replayed.state.spells?.lists ?? [:]).map { ("lists \($0.key)", $0.value) }
+            ) { $0 + $1 }
             result.sessions += 1
             result.lines += session.lines
             result.gmcp += session.gmcp
@@ -489,6 +494,9 @@ final class CorpusReplayRun: @unchecked Sendable {
         }
         for (check, count) in result.stateItemTotals.sorted(by: { $0.key < $1.key }) {
             print("replay:   state items \(check) \(count)")
+        }
+        for (check, count) in result.stateSpellTotals.sorted(by: { $0.key < $1.key }) {
+            print("replay:   state spells \(check) \(count)")
         }
     }
 }

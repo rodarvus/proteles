@@ -292,6 +292,27 @@ to be worth casting, and cooldown linkage. `slist learned` / `slist affected` /
 `slist recoveries` narrow it. This is the backbone of any cast/spellup surface —
 no line parsing required.
 
+**What the recordings add** (587 sessions to 2026-12-01; S0b item 5,
+`docs/plans/S0B_ITEM5_PROPOSAL.md` §2):
+
+- **The marker's word is a filter or a label.** `learned`, `affected` and
+  `recoveries` filter (`help slist`); any other word (`slist hsp`) is echoed
+  into the marker, `{spellheaders hsp}`, on a full list. Every full list in
+  the corpus is 619 rows, unpracticed skills included; a `learned` list never
+  holds a 0% row.
+- **A full list ends with `{recoveries}`**, one `recovery,Name,seconds` row
+  per recovery (57), seconds left or 0. It is what names the numbers in
+  `{recon}`/`{recoff}` and `{sfail}`.
+- **`help slist` prints an example `{recoveries}` block**, with `...` lines
+  between its rows. A parser that takes any `{recoveries}` block as a list
+  takes the help text too.
+- **The tags keep a list current.** Affects kept from `{affon}`/`{affoff}`
+  agree with the next list's durations 5,865 times in 5,876 (over the spells
+  the list covers). Nearly every disagreement is a spell the list shows on
+  you that no `{affon}` announced, which `help spelltags` warns of. Running recoveries
+  kept from `{recon}`/`{recoff}` agree 34 times in 34. `{affon}`'s seconds
+  and the list's duration agree within 3 s at p99.
+
 ### The item model — `invdata` / `eqdata` (`help invdata`, `help objectid`)
 
 Built for client scripts, and the structured counterpart to prose inventory:

@@ -28,14 +28,21 @@ import Foundation
 /// Item 4 adds ``items``: carried, worn and bag listings kept from the lists
 /// someone else asks for and the game's `{invmon}` and `{invitem}` lines
 /// (`docs/plans/S0B_ITEM4_PROPOSAL.md`).
+///
+/// Item 5 adds ``spells``: the spell book, affects, running recoveries and
+/// each spell's last failure, from the `slist` lists someone else asks for
+/// and the spellup tags (`docs/plans/S0B_ITEM5_PROPOSAL.md`).
 public struct ActionableState: Sendable, Equatable {
     /// The feeds S0b reads, as a closed list.
     public enum Feed: String, CaseIterable, Sendable {
         /// Tag blocks: `{x}` … `{/x}`.
-        case roomchars, roomobjs, invdata, eqdata, spellheaders, scan
+        /// `{recoveries}` is item 5's addition: the cooldown list `slist`
+        /// prints after a full `{spellheaders}` list.
+        case roomchars, roomobjs, invdata, eqdata, spellheaders, recoveries, scan
         /// Single tagged lines. `{invitem}` is item 4's addition: the row
-        /// of an item added to your inventory or changed in place.
-        case exits, invmon, invitem
+        /// of an item added to your inventory or changed in place. The
+        /// spellup tags are item 5's.
+        case exits, invmon, invitem, affon, affoff, recon, recoff, sfail, skillgain
         // GMCP packages (raw values are the lowercased wire names).
         case roomInfo = "room.info"
         case charVitals = "char.vitals"
@@ -53,8 +60,8 @@ public struct ActionableState: Sendable, Equatable {
 
         public var kind: Kind {
             switch self {
-            case .roomchars, .roomobjs, .invdata, .eqdata, .spellheaders, .scan: .tagBlock
-            case .exits, .invmon, .invitem: .tagLine
+            case .roomchars, .roomobjs, .invdata, .eqdata, .spellheaders, .recoveries, .scan: .tagBlock
+            case .exits, .invmon, .invitem, .affon, .affoff, .recon, .recoff, .sfail, .skillgain: .tagLine
             case .roomInfo, .charVitals, .charStatus: .gmcp
             case .consider: .solicited
             }
@@ -87,6 +94,9 @@ public struct ActionableState: Sendable, Equatable {
         case combat
         /// ``ActionableState/items``: a list, an item moved, or a row.
         case items
+        /// ``ActionableState/spells``: a list, an affect or recovery started
+        /// or ended, a failure, or a practiced percentage.
+        case spells
     }
 
     /// Whether, and how, a feed has been seen this connection.
@@ -138,6 +148,10 @@ public struct ActionableState: Sendable, Equatable {
     /// Your items and where each is (item 4): each listing `nil` until a
     /// list or `{invmon}` has spoken this connection.
     public internal(set) var items = Items()
+
+    /// Your spell book and what is happening to it (item 5): each part `nil`
+    /// until a list or a spellup tag has spoken this connection.
+    public internal(set) var spells = Spells()
 
     public init() {}
 

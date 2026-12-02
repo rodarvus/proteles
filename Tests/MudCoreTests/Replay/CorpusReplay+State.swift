@@ -41,6 +41,8 @@ struct StateRecorder {
         var room: RoomPin?
         /// Item 4, likewise (`CorpusReplay+Items.swift`).
         var items: ItemPin?
+        /// Item 5, likewise (`CorpusReplay+Spells.swift`).
+        var spells: SpellPin?
     }
 
     struct RoomPin: Codable, Equatable {
@@ -89,6 +91,12 @@ struct StateRecorder {
     var itemViolations: [String] = []
     /// The item list being read here a second time: its kind and rows.
     var itemList: (kind: String, rows: [String])?
+    /// Item 5 (`CorpusReplay+Spells.swift`).
+    var spellPin = SpellPin()
+    var spellViolations: [String] = []
+    var spellList: SpellList?
+    /// Spells a `{skillgain}` moved since the last list.
+    var gainedSinceList: Set<Int> = []
 
     var pin: Pin {
         var pin = Pin()
@@ -108,6 +116,7 @@ struct StateRecorder {
         ].filter { $0.value > 0 }
         pin.room = room
         pin.items = itemPin
+        pin.spells = spellPin
         return pin
     }
 
@@ -132,6 +141,7 @@ struct StateRecorder {
         countIndependently(line.text, index: index)
         if line.text.hasPrefix("{exits}") { checkExitsLine(line.text, before: before, index: index) }
         checkItems(line.text, before: before.items, index: index)
+        checkSpells(line.text, before: before.spells, index: index)
         if change.entities.contains(.occupants) { checkOccupants(before: before.occupants, index: index) }
         for feed in ActionableState.Feed.allCases where feed.kind == .tagBlock {
             let was = before.status(of: feed).incompleteBlocks
@@ -238,6 +248,7 @@ struct StateRecorder {
         out += occupantViolations.map { "\(session) occupants: \($0)" }
         out += roomViolations.map { "\(session) room: \($0)" }
         out += itemViolations.map { "\(session) items: \($0)" }
+        out += spellViolations.map { "\(session) spells: \($0)" }
         let mine = pin.blocks.filter { $0.value > 0 }
         if mine != independentBlocks {
             out.append("\(session) state: blocks \(mine.sorted { $0.key < $1.key }) "
