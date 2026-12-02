@@ -2,7 +2,9 @@
 
 What exists **now** in the game, and the handle each thing is acted on by
 (S0b, #84; D-121, D-129). The code is `Sources/MudCore/Semantic/State/`;
-the State inspector (Settings ▸ Development) shows it live. This document
+the State inspector (Tools ▸ State Inspector…) shows it live, one tab per
+group of entities (Room, Character, Items, Spells), each ending with the
+feeds it is built from, and a Feeds tab with all of them. This document
 grows with each S0b item.
 
 Two rules hold for every entity:

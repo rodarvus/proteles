@@ -13,7 +13,6 @@ struct DevelopmentSettingsView: View {
     let snd: SnDPanelModel
     let pluginDBs: PluginDatabasesModel
 
-    @Environment(\.openWindow) private var openWindow
     @AppStorage("autoRecordSessions") private var autoRecordSessions = true
     @AppStorage(PerformanceDiagnosticsDefaults.key)
     private var performanceDiagnosticsMode = PerformanceDiagnosticsDefaults.defaultMode
@@ -53,9 +52,8 @@ struct DevelopmentSettingsView: View {
             }
 
             Section("State Inspector") {
-                Button("Open State Inspector") { openWindow(id: ProtelesApp.stateInspectorWindowID) }
-                Text("What the game's structured feeds have told Proteles this connection — "
-                    + "for checking the actionable-state model while you play.")
+                Text("What the game's structured feeds have told Proteles this connection, for "
+                    + "checking the actionable-state model while you play, is in Tools ▸ State Inspector….")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

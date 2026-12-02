@@ -143,6 +143,10 @@ struct ProtelesCommands: Commands {
             }
             .keyboardShortcut("Y", modifiers: [.command, .shift])
 
+            Button("State Inspector…") {
+                openWindow(id: ProtelesApp.stateInspectorWindowID)
+            }
+
             Divider()
 
             Button("Levels") { openWindow(id: ProtelesApp.levelsWindowID) }

@@ -5,48 +5,94 @@ import SwiftUI
 /// The State inspector (S0b item 1, #84): a read-only view of the live
 /// actionable-state model, so the player can verify each S0b entity in play.
 /// A debugging surface, not a lens; it enables no feed (#87 owns that).
-/// Item 1 shows the feed table; each later item adds its entity's section
-/// (`docs/plans/S0B_ITEM1_PROPOSAL.md` §3.4): occupants from item 2; room,
-/// exits, vitals and combat from item 3; items from item 4; spells from
-/// item 5.
+/// One tab per group of entities (``StateInspectorTab``), each ending with
+/// the feeds it is built from, and a Feeds tab with every feed: occupants
+/// from item 2; room, exits, vitals and combat from item 3; items from item
+/// 4; spells from item 5.
 public struct StateInspectorView: View {
     private let model: ActionableStateModel
+    /// The tab last shown, so the window reopens where you left it.
+    @AppStorage("stateInspectorTab") private var selectedTab = StateInspectorTab.room
 
     public init(model: ActionableStateModel) {
         self.model = model
     }
 
     public var body: some View {
-        Form {
-            Section {
-                ForEach(StateInspectorFeedRow.rows(for: model.state), id: \.feed) { row in
-                    LabeledContent {
-                        VStack(alignment: .trailing) {
-                            Text(row.status)
-                                .foregroundStyle(row.isSeen ? .primary : .secondary)
-                            if let warning = row.warning {
-                                Text(warning).font(.caption).foregroundStyle(.orange)
-                            }
-                        }
-                    } label: {
-                        Text(row.name).font(.body.monospaced())
-                        Text(row.kind)
-                    }
+        TabView(selection: $selectedTab) {
+            ForEach(StateInspectorTab.allCases, id: \.self) { tab in
+                page(tab)
+                    .tabItem { Label(tab.title, systemImage: tab.systemImage) }
+                    .tag(tab)
+            }
+        }
+    }
+
+    private func page(_ tab: StateInspectorTab) -> some View {
+        let state = model.state
+        return Form {
+            switch tab {
+            case .room:
+                StateInspectorRoomSections(state: state)
+                StateInspectorOccupantsSection(occupants: state.occupants)
+            case .character:
+                StateInspectorVitalsSection(state: state)
+            case .items:
+                StateInspectorItemsSection(items: state.items)
+            case .spells:
+                StateInspectorSpellsSection(spells: state.spells)
+            case .feeds:
+                ForEach(StateInspectorTab.entityTabs, id: \.self) { group in
+                    StateInspectorFeedsSection(
+                        state: state,
+                        feeds: group.feeds,
+                        title: group.title,
+                        showsFooter: group == StateInspectorTab.entityTabs.last
+                    )
                 }
-            } header: {
-                Text("Feeds")
-            } footer: {
+            }
+            if tab != .feeds {
+                StateInspectorFeedsSection(state: state, feeds: tab.feeds, title: "Feeds")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// A list of feeds and what the game has sent on each this connection.
+struct StateInspectorFeedsSection: View {
+    let state: ActionableState
+    let feeds: [ActionableState.Feed]
+    let title: String
+    /// The Feeds tab explains once, under its last group.
+    var showsFooter = true
+
+    var body: some View {
+        Section {
+            ForEach(StateInspectorFeedRow.rows(for: state, feeds: feeds), id: \.feed) { row in
+                LabeledContent {
+                    VStack(alignment: .trailing) {
+                        Text(row.status)
+                            .foregroundStyle(row.isSeen ? .primary : .secondary)
+                        if let warning = row.warning {
+                            Text(warning).font(.caption).foregroundStyle(.orange)
+                        }
+                    }
+                } label: {
+                    Text(row.name).font(.body.monospaced())
+                    Text(row.kind)
+                }
+            }
+        } header: {
+            Text(title)
+        } footer: {
+            if showsFooter {
                 Text("What the game has sent this connection. A feed that is not seen leaves "
                     + "its entities unknown, never empty. Proteles doesn't switch feeds on here.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            StateInspectorOccupantsSection(occupants: model.state.occupants)
-            StateInspectorRoomSections(state: model.state)
-            StateInspectorItemsSection(items: model.state.items)
-            StateInspectorSpellsSection(spells: model.state.spells)
         }
-        .formStyle(.grouped)
     }
 }
 
@@ -65,9 +111,13 @@ public struct StateInspectorFeedRow: Sendable, Equatable {
     /// The most recent incomplete block, when there is one.
     public let warning: String?
 
-    /// The rows for every feed, in the model's order.
-    public static func rows(for state: ActionableState, timeZone: TimeZone = .current) -> [Self] {
-        ActionableState.Feed.allCases.map { feed in
+    /// The rows for `feeds` (every feed, in the model's order, by default).
+    public static func rows(
+        for state: ActionableState,
+        feeds: [ActionableState.Feed] = ActionableState.Feed.allCases,
+        timeZone: TimeZone = .current
+    ) -> [Self] {
+        feeds.map { feed in
             let status = state.status(of: feed)
             return Self(
                 feed: feed,

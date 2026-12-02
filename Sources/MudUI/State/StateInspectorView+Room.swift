@@ -2,9 +2,9 @@ import Foundation
 import MudCore
 import SwiftUI
 
-/// The State inspector's Room, Exits, Vitals and Combat sections (S0b item
-/// 3, #84): what the model names from `GMCPState` and the Mapper, with each
-/// exit's sources, so a disagreement between them shows.
+/// The State inspector's Room and Exits sections (S0b item 3, #84): what the
+/// model names from `GMCPState` and the Mapper, with each exit's sources, so
+/// a disagreement between them shows.
 struct StateInspectorRoomSections: View {
     let state: ActionableState
 
@@ -29,8 +29,17 @@ struct StateInspectorRoomSections: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
+    }
+}
+
+/// The State inspector's Vitals and combat section (S0b item 3, #84), on
+/// the Character tab.
+struct StateInspectorVitalsSection: View {
+    let state: ActionableState
+
+    var body: some View {
         Section("Vitals and combat") {
-            ForEach(summary.vitals, id: \.self) { text in
+            ForEach(StateInspectorRoom(state).vitals, id: \.self) { text in
                 Text(text).font(.body.monospaced())
             }
         }
