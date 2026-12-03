@@ -40,7 +40,10 @@ struct SearchAndDestroyCampaignTests {
         // cp_info_end (fired by the trailing blank line) sets current_activity
         // and publishes — the publish must survive (previously a nil `sendto`
         // in DoAfterSpecial threw and discarded it).
-        let hadPublish = published.contains { if case .publishModel = $0 { return true }; return false }
+        let hadPublish = published.contains {
+            if case .searchAndDestroyModel = $0 { return true }
+            return false
+        }
         #expect(hadPublish, "the cp_info_end scrape should publish a model")
 
         let model = await (host.model).flatMap(SearchAndDestroyModel.decode)

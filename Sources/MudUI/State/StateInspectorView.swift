@@ -8,7 +8,7 @@ import SwiftUI
 /// One tab per group of entities (``StateInspectorTab``), each ending with
 /// the feeds it is built from, and a Feeds tab with every feed: occupants
 /// from item 2; room, exits, vitals and combat from item 3; items from item
-/// 4; spells from item 5.
+/// 4; spells from item 5; targets from item 6.
 public struct StateInspectorView: View {
     private let model: ActionableStateModel
     /// The tab last shown, so the window reopens where you left it.
@@ -41,6 +41,8 @@ public struct StateInspectorView: View {
                 StateInspectorItemsSection(items: state.items)
             case .spells:
                 StateInspectorSpellsSection(spells: state.spells)
+            case .targets:
+                StateInspectorTargetsSections(targets: state.targets)
             case .feeds:
                 ForEach(StateInspectorTab.entityTabs, id: \.self) { group in
                     StateInspectorFeedsSection(
@@ -139,6 +141,7 @@ public struct StateInspectorFeedRow: Sendable, Equatable {
         case .tagLine: "Tag line"
         case .gmcp: "GMCP"
         case .solicited: "Command output"
+        case .plugin: "Plugin"
         }
     }
 
@@ -154,12 +157,13 @@ public struct StateInspectorFeedRow: Sendable, Equatable {
         case .tagLine: return "\(seen) · \(count(status.arrivals, "line"))"
         case .gmcp: return "\(seen) · \(count(status.arrivals, "packet"))"
         case .solicited: return "\(seen) · \(count(status.blocks, "run"))"
+        case .plugin: return "\(seen) · \(count(status.arrivals, "publish"))"
         }
     }
 
     /// "1 block", "1,234 lines".
     private static func count(_ value: Int, _ noun: String) -> String {
-        "\(value.formatted()) \(value == 1 ? noun : noun + "s")"
+        "\(value.formatted()) \(value == 1 ? noun : noun.hasSuffix("sh") ? noun + "es" : noun + "s")"
     }
 
     private static func time(_ date: Date, timeZone: TimeZone) -> String {

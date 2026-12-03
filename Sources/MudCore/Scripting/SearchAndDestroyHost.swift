@@ -443,13 +443,15 @@ public actor SearchAndDestroyHost {
 
     /// Apply S&D's host-internal enable/disable effects to the host's engines
     /// and capture the latest published model; return the remaining outward
-    /// effects (sends/echoes/publishModel) for the session to apply.
+    /// effects (sends/echoes/the model) for the session to apply. Its own
+    /// publish leaves as ``ScriptEffect/searchAndDestroyModel(_:)`` (S0b
+    /// item 6), so the session knows it is S&D's.
     private func consume(_ effects: [ScriptEffect]) -> [ScriptEffect] {
         var out: [ScriptEffect] = []
         for effect in effects {
             if case .publishModel(let json) = effect {
                 model = json
-                out.append(effect)
+                out.append(.searchAndDestroyModel(json))
             } else if !applyHostInternalEffect(effect) {
                 out.append(effect)
             }

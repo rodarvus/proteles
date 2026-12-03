@@ -107,8 +107,18 @@ public struct ActionableStateTracker: Sendable {
         owned: OwnedState? = nil,
         at date: Date = Date()
     ) -> Change {
+        let package = package.lowercased()
         var change = arrival(gmcpPackage: package, at: date)
-        change.merge(ingestOwned(package: package.lowercased(), json: json, owned: owned))
+        change.merge(ingestOwned(package: package, json: json, owned: owned))
+        if package == "comm.quest" { change.merge(ingestQuest(json: json, at: date)) }
+        return reported(change, at: date)
+    }
+
+    /// Feed one model Search-and-Destroy published (S0b item 6): its
+    /// campaign or GQ list. Every publish counts as an arrival.
+    public mutating func ingest(searchAndDestroy json: String, at date: Date = Date()) -> Change {
+        var change = Change(state: countArrival(.searchAndDestroy, at: date))
+        change.merge(ingestTargetList(json: json, at: date))
         return reported(change, at: date)
     }
 

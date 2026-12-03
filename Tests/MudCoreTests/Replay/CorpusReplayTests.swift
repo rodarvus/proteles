@@ -133,7 +133,8 @@ struct CorpusReplayHarnessTests {
             // The `{exits}` line came before any room: not applied (item 3).
             room: .init(exitLines: ["forAnotherRoom": 1]),
             items: .init(),
-            spells: .init()
+            spells: .init(),
+            quests: .init()
         ))
         #expect(clean.arrivals == ["exits": 1, "room.info": 1])
         #expect(clean.independentArrivals == clean.arrivals)
@@ -228,6 +229,34 @@ struct CorpusReplayHarnessTests {
             checks: [
                 "affects first": 1, "affects agree": 1, "affects disagree": 1,
                 "practiced confirmed": 1, "recoveries first": 1, "recoveries agree": 1
+            ]
+        ))
+        #expect(recorder.violations(session: "s").isEmpty)
+    }
+
+    @Test("The quest pass pins actions and checks each status answer against the model")
+    func questPassPinsAndChecks() {
+        var recorder = StateRecorder()
+        let packets: [(TimeInterval, String)] = [
+            (0, #"{ "action": "status", "status": "ready" }"#),
+            (10, #"{ "action": "start", "targ": "a jotun", "room": "R", "area": "A", "timer": 48 }"#),
+            (20, #"{ "action": "status", "targ": "a jotun", "room": "R", "area": "A", "timer": 48 }"#),
+            (30, #"{ "action": "killed", "time": 47 }"#),
+            (40, #"{ "action": "comp", "qp": 10, "wait": 30 }"#),
+            (100, #"{ "action": "status", "wait": 29 }"#),
+            (200, #"{ "action": "status", "targ": "someone else", "room": "R", "area": "A", "timer": 9 }"#)
+        ]
+        for (seconds, json) in packets {
+            recorder.observe(
+                gmcp: GMCPMessage(package: "comm.quest", json: json),
+                at: Date(timeIntervalSince1970: seconds)
+            )
+        }
+        #expect(recorder.pin.quests == .init(
+            actions: ["status": 4, "start": 1, "killed": 1, "comp": 1],
+            checks: [
+                "status ready first": 1, "status target agree": 1, "status wait agree": 1,
+                "status target disagree": 1
             ]
         ))
         #expect(recorder.violations(session: "s").isEmpty)

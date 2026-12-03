@@ -27,14 +27,16 @@ first seen, a count) reaches only the UI.
 |---|---|---|
 | `{roomchars}`, `{roomobjs}`, `{invdata}`, `{eqdata}`, `{spellheaders}`, `{recoveries}`, `{scan}` | tag block | `TagBlockCollector` |
 | `{exits}`, `{invmon}`, `{invitem}`, `{affon}`, `{affoff}`, `{recon}`, `{recoff}`, `{sfail}`, `{skillgain}` | tag line | `FeedMarker` |
-| `room.info`, `char.vitals`, `char.status` | GMCP | the engine's GMCP seam |
+| `room.info`, `char.vitals`, `char.status`, `comm.quest` | GMCP | the engine's GMCP seam |
 | `consider` | command output (no tags) | `ConsiderWindow`, opened by the session's `sendLine` |
+| `S&D targets` | a plugin's publish | the session, from the S&D host's `.searchAndDestroyModel` |
 
 Design and measurements: `docs/plans/S0B_ITEM1_PROPOSAL.md` (the frame),
 `docs/plans/S0B_ITEM2_PROPOSAL.md` (occupants),
 `docs/plans/S0B_ITEM3_PROPOSAL.md` (room, exits, vitals and combat),
 `docs/plans/S0B_ITEM4_PROPOSAL.md` (items),
-`docs/plans/S0B_ITEM5_PROPOSAL.md` (spells).
+`docs/plans/S0B_ITEM5_PROPOSAL.md` (spells),
+`docs/plans/S0B_ITEM6_PROPOSAL.md` (targets).
 
 ## Occupants (item 2)
 
@@ -210,3 +212,58 @@ line leaves spells unchanged.
 **Consumers:** none in Proteles yet: nothing parsed `slist` before item 5,
 and S0a's spellup events stay as they were. The State inspector's Spells
 section is the surface (D-129 (1)).
+
+## Targets (item 6)
+
+What you are sent to kill now: D-121's "quest targets", by the activity
+that sets them. The activities are independent (a quest and a campaign at
+once, or a campaign and a GQ), and the game tells the client about them in
+different ways:
+
+| Activity | View | Feed | Without S&D |
+|---|---|---|---|
+| Quest | `targets.quest: QuestState?` | `comm.quest` GMCP | known |
+| Campaign | `targets.list: TargetList?` | prose (`cp info`, `cp check`), parsed by Search-and-Destroy | unknown |
+| Global quest | the same list | prose (`gq info`, `gq check`), parsed by Search-and-Destroy | unknown |
+
+No GMCP package or tag family carries a campaign or a GQ.
+
+**The quest.** Each `comm.quest` packet moves it between hunting, target
+missing, killed, waiting and ready, following the reference package's
+reading of the fields (`timer` and `time`: minutes left on the quest;
+`wait`: minutes to the next one). The target (mob, room, full area name) is
+kept through `killed` and `missing`. `endsAt` and `availableAt` are to the
+minute. Proteles sends `request quest` at login, so the quest is known
+within seconds of connecting. Its handle is the mob name; the game gives no
+keyword.
+
+**The campaign or GQ list.** Search-and-Destroy owns it: the model holds
+S&D's last publish (from the `[Proteles bridge]` in its `xg_draw_window()`)
+and never builds or edits a list. Each target carries S&D's index (what
+`xcp <index>` takes) and the keyword S&D stored for it (`gmkw`, which
+guesses with `math.random`, so the bridge publishes the stored keyword and
+never derives a second one). S&D holds one list at a time: on both a
+campaign and a GQ, it is the list of whichever last changed, and a GQ
+ending empties it until the next `cp check`. The model mirrors that as
+S&D's behaviour. Only S&D's own publish reaches the model; another
+plugin's `proteles.publish` reaches the panel stream as before and nothing
+else. A publish that repeats the list (S&D redraws on every `xcp`) only
+moves `publishedAt`. The list survives a reconnect and a re-attach: the
+session seeds the model with the host's last publish, as S&D keeps it.
+
+Neither changes often, so targets reach the UI at once.
+
+**Verified by:** `TargetsTests` (recorded `comm.quest` packets for every
+action; S&D lists), `SearchAndDestroyTargetsTests` (the real plugin's
+campaign scrape: the publish carries S&D's stored keyword across redraws;
+the session feeds S&D's publish to the panel and the model and another
+plugin's to the panel only; attaching seeds the model), and the corpus
+replay: at each `status` packet, whether the quest the model kept agrees
+with the game's answer (the target, the wait, or "ready"), pinned per
+session; a `start` leaves the model hunting its target, `killed` leaves it
+killed, and `comp`/`fail`/`timeout` leave no quest open. S&D's lists
+aren't recorded, so the corpus can't replay them.
+
+**Consumers:** none in Proteles yet. The S&D panel keeps its own stream
+(proposal Q3): it shows S&D's UI state, which isn't a target. The State
+inspector's Targets tab is the surface (D-129 (1)).

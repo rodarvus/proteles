@@ -32,6 +32,10 @@ import Foundation
 /// Item 5 adds ``spells``: the spell book, affects, running recoveries and
 /// each spell's last failure, from the `slist` lists someone else asks for
 /// and the spellup tags (`docs/plans/S0B_ITEM5_PROPOSAL.md`).
+///
+/// Item 6 adds ``targets``: the quest's target from `comm.quest`, and the
+/// campaign or GQ list Search-and-Destroy publishes, which S&D owns
+/// (`docs/plans/S0B_ITEM6_PROPOSAL.md`).
 public struct ActionableState: Sendable, Equatable {
     /// The feeds S0b reads, as a closed list.
     public enum Feed: String, CaseIterable, Sendable {
@@ -47,8 +51,12 @@ public struct ActionableState: Sendable, Equatable {
         case roomInfo = "room.info"
         case charVitals = "char.vitals"
         case charStatus = "char.status"
+        /// Item 6: the quest's lifecycle.
+        case commQuest = "comm.quest"
         /// The output of whole-room `consider` commands, which have no tags.
         case consider
+        /// Item 6: the campaign or GQ list Search-and-Destroy publishes.
+        case searchAndDestroy = "S&D targets"
 
         /// How a feed arrives.
         public enum Kind: Sendable {
@@ -56,14 +64,18 @@ public struct ActionableState: Sendable, Equatable {
             /// Output of a command someone sent (``consider``), delimited by
             /// its own shape since it has no tags.
             case solicited
+            /// What a plugin publishes (``searchAndDestroy``): it owns the
+            /// data, and the model mirrors its last publish.
+            case plugin
         }
 
         public var kind: Kind {
             switch self {
             case .roomchars, .roomobjs, .invdata, .eqdata, .spellheaders, .recoveries, .scan: .tagBlock
             case .exits, .invmon, .invitem, .affon, .affoff, .recon, .recoff, .sfail, .skillgain: .tagLine
-            case .roomInfo, .charVitals, .charStatus: .gmcp
+            case .roomInfo, .charVitals, .charStatus, .commQuest: .gmcp
             case .consider: .solicited
+            case .searchAndDestroy: .plugin
             }
         }
 
@@ -97,6 +109,8 @@ public struct ActionableState: Sendable, Equatable {
         /// ``ActionableState/spells``: a list, an affect or recovery started
         /// or ended, a failure, or a practiced percentage.
         case spells
+        /// ``ActionableState/targets``: the quest, or S&D's list.
+        case targets
     }
 
     /// Whether, and how, a feed has been seen this connection.
@@ -110,8 +124,8 @@ public struct ActionableState: Sendable, Equatable {
         public var incompleteBlocks = 0
         /// The most recent incomplete block, if any.
         public var lastIncomplete: TagBlockCollector.Drop?
-        /// Lines or packets received this connection (tag-line and GMCP
-        /// feeds only). The UI hears a new count at most every
+        /// Lines, packets or publishes received this connection (tag-line,
+        /// GMCP and plugin feeds only). The UI hears a new count at most every
         /// ``ActionableStateTracker/countRefresh``.
         public var arrivals = 0
 
@@ -152,6 +166,10 @@ public struct ActionableState: Sendable, Equatable {
     /// Your spell book and what is happening to it (item 5): each part `nil`
     /// until a list or a spellup tag has spoken this connection.
     public internal(set) var spells = Spells()
+
+    /// What you are sent to kill (item 6): the quest's target and S&D's
+    /// campaign or GQ list, each `nil` until its feed has spoken.
+    public internal(set) var targets = Targets()
 
     public init() {}
 

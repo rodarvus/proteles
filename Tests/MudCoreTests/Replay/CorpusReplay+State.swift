@@ -43,6 +43,8 @@ struct StateRecorder {
         var items: ItemPin?
         /// Item 5, likewise (`CorpusReplay+Spells.swift`).
         var spells: SpellPin?
+        /// Item 6, likewise (`CorpusReplay+Quests.swift`).
+        var quests: QuestPin?
     }
 
     struct RoomPin: Codable, Equatable {
@@ -97,6 +99,9 @@ struct StateRecorder {
     var spellList: SpellList?
     /// Spells a `{skillgain}` moved since the last list.
     var gainedSinceList: Set<Int> = []
+    /// Item 6 (`CorpusReplay+Quests.swift`).
+    var questPin = QuestPin()
+    var questViolations: [String] = []
 
     var pin: Pin {
         var pin = Pin()
@@ -117,6 +122,7 @@ struct StateRecorder {
         pin.room = room
         pin.items = itemPin
         pin.spells = spellPin
+        pin.quests = questPin
         return pin
     }
 
@@ -152,10 +158,18 @@ struct StateRecorder {
         }
     }
 
-    mutating func observe(gmcp message: GMCPMessage) {
+    /// One GMCP message, at the time its bytes arrived in the recording.
+    mutating func observe(gmcp message: GMCPMessage, at date: Date = Date(), index: Int = 0) {
         let roomBefore = tracker.state.room?.num
+        let questBefore = tracker.state.targets.quest
         gmcp.apply(message)
-        _ = tracker.ingest(gmcpPackage: message.package, json: message.json, owned: OwnedState(gmcp: gmcp))
+        _ = tracker.ingest(
+            gmcpPackage: message.package,
+            json: message.json,
+            owned: OwnedState(gmcp: gmcp),
+            at: date
+        )
+        checkQuest(message, before: questBefore, at: date, index: index)
         checkRoom(message)
         checkModelRoom(message, before: roomBefore)
         checkCombat(message)
@@ -249,6 +263,7 @@ struct StateRecorder {
         out += roomViolations.map { "\(session) room: \($0)" }
         out += itemViolations.map { "\(session) items: \($0)" }
         out += spellViolations.map { "\(session) spells: \($0)" }
+        out += questViolations.map { "\(session) quests: \($0)" }
         let mine = pin.blocks.filter { $0.value > 0 }
         if mine != independentBlocks {
             out.append("\(session) state: blocks \(mine.sorted { $0.key < $1.key }) "

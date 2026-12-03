@@ -13,6 +13,8 @@ public enum StateInspectorTab: String, CaseIterable, Sendable {
     case items
     /// The book, affects, recoveries and failures.
     case spells
+    /// The quest, and S&D's campaign or GQ list.
+    case targets
     /// Every feed, grouped by the tab it feeds.
     case feeds
 
@@ -22,6 +24,7 @@ public enum StateInspectorTab: String, CaseIterable, Sendable {
         case .character: "Character"
         case .items: "Items"
         case .spells: "Spells"
+        case .targets: "Targets"
         case .feeds: "Feeds"
         }
     }
@@ -32,6 +35,7 @@ public enum StateInspectorTab: String, CaseIterable, Sendable {
         case .character: "heart.text.square"
         case .items: "bag"
         case .spells: "sparkles"
+        case .targets: "scope"
         case .feeds: "antenna.radiowaves.left.and.right"
         }
     }
@@ -47,12 +51,13 @@ public enum StateInspectorTab: String, CaseIterable, Sendable {
         case .charVitals, .charStatus: .character
         case .invdata, .eqdata, .invmon, .invitem: .items
         case .spellheaders, .recoveries, .affon, .affoff, .recon, .recoff, .sfail, .skillgain: .spells
+        case .commQuest, .searchAndDestroy: .targets
         }
     }
 
     /// The feeds this tab lists: its own on an entity tab, all on Feeds.
-    /// GMCP first, then tag blocks, tag lines and command output, each in
-    /// the model's order (a stable sort).
+    /// GMCP first, then tag blocks, tag lines, command output and plugin
+    /// publishes, each in the model's order (a stable sort).
     public var feeds: [ActionableState.Feed] {
         let own = self == .feeds ? ActionableState.Feed.allCases : ActionableState.Feed.allCases.filter {
             Self.tab(for: $0) == self
@@ -68,6 +73,7 @@ public enum StateInspectorTab: String, CaseIterable, Sendable {
         case .tagBlock: 1
         case .tagLine: 2
         case .solicited: 3
+        case .plugin: 4
         }
     }
 }

@@ -12,7 +12,7 @@ struct StateInspectorTabTests {
         let placed = StateInspectorTab.entityTabs.flatMap(\.feeds)
         #expect(placed.count == ActionableState.Feed.allCases.count)
         #expect(Set(placed) == Set(ActionableState.Feed.allCases))
-        #expect(StateInspectorTab.entityTabs == [.room, .character, .items, .spells])
+        #expect(StateInspectorTab.entityTabs == [.room, .character, .items, .spells, .targets])
     }
 
     @Test("the Feeds tab lists every feed")
@@ -29,6 +29,7 @@ struct StateInspectorTabTests {
         #expect(StateInspectorTab.spells.feeds == [
             .spellheaders, .recoveries, .affon, .affoff, .recon, .recoff, .sfail, .skillgain
         ])
+        #expect(StateInspectorTab.targets.feeds == [.commQuest, .searchAndDestroy])
     }
 
     @Test("a tab's feed rows are its own feeds, in its order")

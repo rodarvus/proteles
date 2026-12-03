@@ -53,6 +53,9 @@ public extension SessionController {
         // values — a world reload rebuilds the shim runtime, and waiting for
         // the next state *change* would leave reads answering nil until then.
         await applyScriptEffects([host.shimStateEffect()])
+        // The state model mirrors S&D (S0b item 6 Q5): seed it with the
+        // host's last publish rather than wait for its next redraw.
+        await seedSearchAndDestroyState()
         // The connect-time state handler only fires on a transition, so a host
         // attached mid-session must be told it's connected + given the current
         // GMCP snapshot, or its first xcp sits in an "unknown state".
@@ -85,5 +88,29 @@ public extension SessionController {
         await applyScriptEffects(searchAndDestroy.scanForActivity())
         await rearmTimerLoopIfSnDScheduled()
         await persistVariablesIfDirty()
+    }
+}
+
+extension SessionController {
+    /// Feed the state model a model S&D published (S0b item 6).
+    func ingestSearchAndDestroyState(_ json: String) async {
+        guard let effects = await scriptEngine?.ingestState(searchAndDestroy: json), !effects.isEmpty
+        else { return }
+        await applyScriptEffects(effects)
+    }
+
+    /// Hand the state model the S&D host's last publish, if it has one: the
+    /// model mirrors S&D, which keeps its list across a reconnect or a
+    /// re-attach (S0b item 6 Q5).
+    func seedSearchAndDestroyState() async {
+        let effects = await searchAndDestroySeedEffects()
+        if !effects.isEmpty { await applyScriptEffects(effects) }
+    }
+
+    /// The effects of handing the state model the host's last publish, for a
+    /// caller that applies them in order with its own.
+    func searchAndDestroySeedEffects() async -> [ScriptEffect] {
+        guard let json = await searchAndDestroy?.model else { return [] }
+        return await scriptEngine?.ingestState(searchAndDestroy: json) ?? []
     }
 }

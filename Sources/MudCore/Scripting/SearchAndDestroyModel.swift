@@ -6,7 +6,9 @@ import Foundation
 /// decodes.
 public struct SearchAndDestroyModel: Sendable, Equatable, Codable {
     public var version: String?
-    public var activity: String? // "cp" | "gq" | "quest" | "none" | "init"
+    /// S&D's `current_activity`: "cp", "gq", "none" or "init". The quest is
+    /// never an activity; it lives apart, in ``quest``.
+    public var activity: String?
     public var playerOnCP: Bool
     public var playerOnGQ: Bool
     public var targetCount: Int
@@ -30,11 +32,13 @@ public struct SearchAndDestroyModel: Sendable, Equatable, Codable {
         public var area: String? // area keyword (arid)
         public var areaName: String?
         public var room: String?
+        /// The keyword S&D attacks it with (`gmkw`; S0b item 6).
+        public var keyword: String?
         /// The quest target has been killed — return to complete (`qstat == "3"`).
         public var killed: Bool
 
         enum CodingKeys: String, CodingKey {
-            case status, mob, area, room, killed
+            case status, mob, area, room, keyword, killed
             case areaName = "area_name"
         }
     }
@@ -42,6 +46,8 @@ public struct SearchAndDestroyModel: Sendable, Equatable, Codable {
     public struct Target: Sendable, Equatable, Codable, Identifiable {
         public var index: Int
         public var mob: String?
+        /// The keyword S&D attacks it with (`gmkw`; S0b item 6).
+        public var keyword: String?
         public var room: String?
         public var area: String?
         public var location: String?
@@ -59,7 +65,7 @@ public struct SearchAndDestroyModel: Sendable, Equatable, Codable {
         }
 
         enum CodingKeys: String, CodingKey {
-            case index, mob, room, area, location
+            case index, mob, keyword, room, area, location
             case linkType = "link_type"
             case qty, duplicates
             case dupIndex = "dup_index"
@@ -123,6 +129,7 @@ public extension SearchAndDestroyModel.Quest {
         area = try container.decodeIfPresent(String.self, forKey: .area)
         areaName = try container.decodeIfPresent(String.self, forKey: .areaName)
         room = try container.decodeIfPresent(String.self, forKey: .room)
+        keyword = try container.decodeIfPresent(String.self, forKey: .keyword)
         killed = try container.decodeIfPresent(Bool.self, forKey: .killed) ?? false
     }
 }
@@ -132,6 +139,7 @@ public extension SearchAndDestroyModel.Target {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         index = try container.decodeIfPresent(Int.self, forKey: .index) ?? 0
         mob = try container.decodeIfPresent(String.self, forKey: .mob)
+        keyword = try container.decodeIfPresent(String.self, forKey: .keyword)
         room = try container.decodeIfPresent(String.self, forKey: .room)
         area = try container.decodeIfPresent(String.self, forKey: .area)
         location = try container.decodeIfPresent(String.self, forKey: .location)

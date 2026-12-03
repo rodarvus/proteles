@@ -61,6 +61,12 @@ extension ScriptEngine {
         stateEffects(for: stateTracker.ingest(gmcpPackage: package, json: json, owned: owned))
     }
 
+    /// Ingest a model Search-and-Destroy published (S0b item 6), returning
+    /// the effects of any change.
+    func ingestState(searchAndDestroy json: String) -> [ScriptEffect] {
+        stateEffects(for: stateTracker.ingest(searchAndDestroy: json))
+    }
+
     /// Forget the state on a fresh connection; the UI hears that every feed
     /// is unseen again. The keyword book is (re)loaded from disk here.
     func resetActionableState() -> [ScriptEffect] {

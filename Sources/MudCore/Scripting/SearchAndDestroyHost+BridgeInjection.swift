@@ -47,6 +47,10 @@ extension SearchAndDestroyHost {
                     targets[#targets + 1] = {
                         index = i,
                         mob = t.mob or t.name,
+                        -- [Proteles bridge] the keyword S&D stored for this target
+                        -- (S0b item 6). Never re-derived: gmkw guesses with
+                        -- math.random, so a second call can disagree.
+                        keyword = t.kw,
                         room = t.room_name or t.roomName or t.room,
                         area = t.arid or t.area,
                         location = t.location,
@@ -72,6 +76,7 @@ extension SearchAndDestroyHost {
                     area = quest_target.arid,
                     area_name = quest_target.areaName,
                     room = quest_target.room,
+                    keyword = quest_target.keyword,
                     killed = (quest_target.qstat == "3"),
                 }
             end

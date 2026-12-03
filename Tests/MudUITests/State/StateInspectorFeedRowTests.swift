@@ -19,7 +19,7 @@ struct StateInspectorFeedRowTests {
         #expect(rows
             .allSatisfy { !$0.isSeen && $0.status == "Not seen this connection" && $0.warning == nil })
         #expect(rows.first?.name == "{roomchars}")
-        #expect(rows.last?.name == "consider")
+        #expect(rows.last?.name == "S&D targets")
     }
 
     @Test("a seen feed shows its time and its blocks, lines or packets")

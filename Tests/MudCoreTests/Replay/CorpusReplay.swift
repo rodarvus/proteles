@@ -111,7 +111,7 @@ enum CorpusReplay {
             for message in output.gmcp {
                 gmcp.append(message)
                 cues.observe(gmcp: message)
-                state.observe(gmcp: message)
+                state.observe(gmcp: message, at: chunk.timestamp, index: texts.count)
                 for event in SemanticClassifier.events(forGMCP: message.package, json: message.json) {
                     events.append(Event(
                         index: texts.count,
@@ -410,6 +410,7 @@ final class CorpusReplayRun: @unchecked Sendable {
         var stateBlockTotals: [String: Int] = [:]
         var stateItemTotals: [String: Int] = [:]
         var stateSpellTotals: [String: Int] = [:]
+        var stateQuestTotals: [String: Int] = [:]
         var cueTotals: [String: Int] = [:]
         var elapsed: Duration = .zero
     }
@@ -465,6 +466,10 @@ final class CorpusReplayRun: @unchecked Sendable {
             result.stateSpellTotals.merge(
                 (replayed.state.spells?.lists ?? [:]).map { ("lists \($0.key)", $0.value) }
             ) { $0 + $1 }
+            result.stateQuestTotals.merge(replayed.state.quests?.checks ?? [:], uniquingKeysWith: +)
+            result.stateQuestTotals.merge(
+                (replayed.state.quests?.actions ?? [:]).map { ("action \($0.key)", $0.value) }
+            ) { $0 + $1 }
             result.sessions += 1
             result.lines += session.lines
             result.gmcp += session.gmcp
@@ -497,6 +502,9 @@ final class CorpusReplayRun: @unchecked Sendable {
         }
         for (check, count) in result.stateSpellTotals.sorted(by: { $0.key < $1.key }) {
             print("replay:   state spells \(check) \(count)")
+        }
+        for (check, count) in result.stateQuestTotals.sorted(by: { $0.key < $1.key }) {
+            print("replay:   state quests \(check) \(count)")
         }
     }
 }

@@ -208,10 +208,30 @@ universal ratio.
 | `config` | 1,459 | server-side config echo |
 | `comm.channel` | 1,076 | channel messages |
 | `char.maxstats` | 936 | maxima |
-| `comm.quest` | 113 | quest lifecycle |
+| `comm.quest` | 113 | quest lifecycle (shapes below) |
 | `char.base` | 105 | identity |
 | `comm.repop` | 99 | zone repop |
 | `room.wrongdir` | ~27 | **a move failed** — *not currently handled by us* |
+
+`comm.quest` shapes, across 594 recordings to 2026-12-02 (S0b item 6 reads
+them; field meanings follow the reference package's
+`aard_vi_review_buffers.xml`):
+
+| `action` | Count | Fields |
+|---|---|---|
+| `start` | 1,884 | `targ`, `room`, `area` (the full name, not the keyword), `timer` (minutes left) |
+| `status` | 2,538 | `status: "ready"` (1,646), `wait` (830), or the open quest as in `start` (62); once `targ: "missing"` with empty room and area |
+| `killed` | 1,722 | `time` (minutes left) |
+| `comp` | 1,716 | rewards, `wait` (minutes to the next quest) |
+| `ready` | 1,854 | none |
+| `warning` | 159 | `time` |
+| `fail` / `timeout` | 138 / 25 | `wait` |
+| `reset` | 22 | `timer`: the new wait after `quest reset` ("roughly one minute") |
+
+The reference also reads `status` with `target: "killed"`; no recording has
+it. Campaigns and global quests have no GMCP package and no tag family:
+their targets are prose (`cp check`, `gq check`), which Search-and-Destroy
+parses.
 
 ### Tag families observed
 

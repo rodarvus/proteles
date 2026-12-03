@@ -38,6 +38,10 @@ extension SessionController {
                     // this connect (and infotype 13 elapsed is from now).
                     await scriptEngine.resetOutputBuffer(connectedAt: Date())
                     await effects.append(contentsOf: scriptEngine.connectNativePlugins())
+                    // The reset forgot S&D's list; S&D didn't (S0b item 6 Q5).
+                    // Batched after the reset's own effects, so the UI's last
+                    // snapshot is the seeded one.
+                    await effects.append(contentsOf: self?.searchAndDestroySeedEffects() ?? [])
                     await self?.schedulePluginActivationFallback()
                 }
                 if !effects.isEmpty { await self?.applyScriptEffects(effects) }

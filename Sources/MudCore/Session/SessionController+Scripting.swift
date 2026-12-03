@@ -177,6 +177,10 @@ public extension SessionController {
         switch effect {
         case .publishModel(let json):
             publishedModelsContinuation.yield(json)
+        case .searchAndDestroyModel(let json):
+            // The panel as before, then the state model (S0b item 6).
+            publishedModelsContinuation.yield(json)
+            await ingestSearchAndDestroyState(json)
         case .deleteOutputLines(let count):
             await scrollbackStore.removeLast(count)
         default:
