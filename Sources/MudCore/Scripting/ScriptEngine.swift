@@ -27,6 +27,8 @@ public actor ScriptEngine {
     /// in `ScriptEngine+State.swift`; its keyword book loads from `keywordSources`.
     var stateTracker = ActionableStateTracker()
     var keywordSources = MobKeywordSources.standard()
+    /// Where the floor-item keyword book loads from (S0b item 7).
+    var floorKeywordStore = FloorKeywordOverrideStore.standard()
     /// When true, automations are paused: typed input is sent verbatim,
     /// incoming lines pass through, and timers don't fire (Note mode).
     /// Internal (not private): the accessors live in `ScriptEngine+Console`

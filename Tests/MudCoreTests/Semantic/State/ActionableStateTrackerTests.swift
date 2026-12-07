@@ -80,11 +80,11 @@ struct ActionableStateTrackerTests {
 
     @Test("a feed-status change names no entity")
     func feedChangeNamesNoEntity() {
-        // `{roomobjs}` has no entity until item 7; `{roomchars}` now does
-        // (occupants, item 2).
+        // A `{scan}` with no `Right here` section names no one, so only its
+        // feed status changes (`{roomobjs}` played this part until item 7).
         var tracker = ActionableStateTracker()
-        _ = tracker.ingest(line("{roomobjs}"))
-        let change = tracker.ingest(line("{/roomobjs}"))
+        _ = tracker.ingest(line("{scan}"))
+        let change = tracker.ingest(line("{/scan}"))
         #expect(change.state)
         #expect(change.entities.isEmpty)
     }

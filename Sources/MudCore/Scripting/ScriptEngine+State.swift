@@ -38,6 +38,28 @@ public extension ScriptEngine {
     func setKeywordSources(_ sources: MobKeywordSources) {
         keywordSources = sources
     }
+
+    /// Set (or, with `nil`, clear) the player's keyword for the floor item
+    /// described as `description` in `area` (S0b item 7): saved to the
+    /// store, then applied to the model. What a lens's custom field calls.
+    func setFloorKeywordOverride(
+        _ keyword: String?,
+        for description: String,
+        area: String
+    ) -> [ScriptEffect] {
+        do {
+            try floorKeywordStore?.save(keyword, for: description, area: area)
+        } catch {
+            return [.echo("Couldn't save the keyword for \(description): \(error.localizedDescription)")]
+        }
+        return stateEffects(for: stateTracker.setFloorKeywordOverride(keyword, for: description, area: area))
+    }
+
+    /// Where the floor keyword book loads from (tests point it at a
+    /// temporary file, or `nil` for none).
+    func setFloorKeywordStore(_ store: FloorKeywordOverrideStore?) {
+        floorKeywordStore = store
+    }
 }
 
 extension ScriptEngine {
@@ -68,10 +90,13 @@ extension ScriptEngine {
     }
 
     /// Forget the state on a fresh connection; the UI hears that every feed
-    /// is unseen again. The keyword book is (re)loaded from disk here.
+    /// is unseen again. The keyword books are (re)loaded from disk here.
     func resetActionableState() -> [ScriptEffect] {
         stateTracker.reset()
-        return stateEffects(for: stateTracker.setKeywordBook(keywordSources.loadBook()))
+        var change = stateTracker.setKeywordBook(keywordSources.loadBook())
+        let floorBook = FloorKeywordBook(overrides: floorKeywordStore?.load() ?? [:])
+        change.merge(stateTracker.setFloorKeywordBook(floorBook))
+        return stateEffects(for: change)
     }
 
     /// Plugins hear every entity change; the UI hears a change when the

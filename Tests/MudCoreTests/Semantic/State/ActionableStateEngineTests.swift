@@ -71,8 +71,8 @@ struct ActionableStateEngineTests {
     func noPluginCallForFeedStatus() async throws {
         let engine = try ScriptEngine()
         await engine.registerNativePlugin(Spy())
-        _ = await engine.process(line: "{roomobjs}")
-        let closing = await engine.process(line: "{/roomobjs}")
+        _ = await engine.process(line: "{scan}")
+        let closing = await engine.process(line: "{/scan}")
         let vitals = await engine.applyGMCP(package: "char.vitals", json: "{}")
         #expect(!(closing.effects + vitals).contains(.echo("state changed")))
         #expect(!states(closing.effects).isEmpty, "the UI still hears it")

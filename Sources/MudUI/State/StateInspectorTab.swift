@@ -5,7 +5,7 @@ import MudCore
 /// an unknown entity and the feed it waits for are on the same page. Pure,
 /// so the placement of every feed is tested without a view.
 public enum StateInspectorTab: String, CaseIterable, Sendable {
-    /// The room, its exits and its occupants (floor items join in item 7).
+    /// The room, its exits, its occupants and its floor items.
     case room
     /// Vitals and combat.
     case character

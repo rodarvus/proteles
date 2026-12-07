@@ -8,7 +8,7 @@ import SwiftUI
 /// One tab per group of entities (``StateInspectorTab``), each ending with
 /// the feeds it is built from, and a Feeds tab with every feed: occupants
 /// from item 2; room, exits, vitals and combat from item 3; items from item
-/// 4; spells from item 5; targets from item 6.
+/// 4; spells from item 5; targets from item 6; floor items from item 7.
 public struct StateInspectorView: View {
     private let model: ActionableStateModel
     /// The tab last shown, so the window reopens where you left it.
@@ -35,6 +35,7 @@ public struct StateInspectorView: View {
             case .room:
                 StateInspectorRoomSections(state: state)
                 StateInspectorOccupantsSection(occupants: state.occupants)
+                StateInspectorFloorSection(floor: state.floorItems)
             case .character:
                 StateInspectorVitalsSection(state: state)
             case .items:

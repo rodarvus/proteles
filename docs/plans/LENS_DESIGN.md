@@ -177,11 +177,12 @@ parsing damage numbers.
 
 ## 6. Open items
 
-1. **Floor-item handles.** `{roomobjs}` gives prose (`A nondescript key lies here
-   on the ground.`) with no objectid. `get key` works by keyword, so a derivation
-   like `ConsiderKeyword`'s is the likely answer — but whether the mob heuristic
-   transfers to objects is **unverified**. Do not assume it; check against
-   recordings before designing.
+1. **Floor-item handles.** *Closed by S0b item 7 (2026-12-04,
+   `docs/plans/S0B_ITEM7_PROPOSAL.md`).* The mob heuristic does **not** transfer
+   (0 of 10 proven keywords), and no single derived word is reliable. The model
+   gives each floor item ordered keyword candidates (the first is right for 15 of
+   17 proven cases), `corpse` for corpses, and the player's saved name. The lens
+   tries the first, offers the rest, then a custom name that is saved (#92).
 2. **Which lenses ship.** Explicitly the user's call, and deliberately deferred
    until real play informs it — plan v0.1's instinct, reasserted by D-120.
 3. **Player-authored lenses.** Out of scope. Unproven that players want to author

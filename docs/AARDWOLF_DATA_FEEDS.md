@@ -360,6 +360,19 @@ here and *not* in `help object flags`:
 
 So `(M)(G)(H)(N)` = Magical, Glowing, Humming, Nolocate.
 
+**The same letters lead `{roomobjs}` lines** (floor items, S0b item 7). In 87,741
+recorded lines, only the short form appears: `M` 51,693, `I` 11,416, `H` 9,445,
+`G` 7,955, `N` 5,719, `C` 1,175, `K` 1. A count may come first (`( 2)`, `(27)`),
+and some parenthesised words after the flags are part of the item's name, not
+flags: `(Polished)`, `(Enhanced)`, `(Burnished)`, `(Shiny)`, `(Sparkling)`,
+`(Gleaming)`, `(Vibrant)`, `(Dazzling)`. A floor line is the item's long
+description, never its short name, and carries no objectid. Corpses read
+`The [adjectives] corpse of <mob> <tail>.`, with varying adjectives
+(`suffocated`, `charred`, `frazzled`, `shunned, strange-looking`) and tails
+(`is lying here`, `lies here`, `is here decaying`); their keyword is always
+`corpse`. The block isn't re-sent after a `get` or `sacrifice`. A `get` miss
+reads `You did not find that.`; an `examine` miss, `You don't see that here.`
+
 **Item types** (field `type`), 1–27: 1 Light · 2 Scroll · 3 Wand · 4 Stave ·
 5 Weapon · 6 Treasure · 7 Armor · 8 Potion · 9 Furniture · 10 Trash ·
 **11 Container** · 12 Drink Container · 13 Key · 14 Food · 15 Boat ·

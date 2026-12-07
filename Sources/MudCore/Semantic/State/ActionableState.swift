@@ -36,6 +36,10 @@ import Foundation
 /// Item 6 adds ``targets``: the quest's target from `comm.quest`, and the
 /// campaign or GQ list Search-and-Destroy publishes, which S&D owns
 /// (`docs/plans/S0B_ITEM6_PROPOSAL.md`).
+///
+/// Item 7 adds ``floorItems``: what lies on the floor, from `{roomobjs}`,
+/// each item with ordered keyword candidates and the keyword
+/// ``floorKeywords`` resolves it to (`docs/plans/S0B_ITEM7_PROPOSAL.md`).
 public struct ActionableState: Sendable, Equatable {
     /// The feeds S0b reads, as a closed list.
     public enum Feed: String, CaseIterable, Sendable {
@@ -92,8 +96,8 @@ public struct ActionableState: Sendable, Equatable {
     public enum Entity: Hashable, Sendable {
         /// ``ActionableState/occupants``: presence, names or their keywords.
         case occupants
-        /// ``ActionableState/keywords``: loaded on connect, or an override
-        /// set or cleared.
+        /// ``ActionableState/keywords`` or ``ActionableState/floorKeywords``:
+        /// loaded on connect, or an override set or cleared.
         case keywords
         /// ``ActionableState/room``: another room, or the same room told
         /// differently.
@@ -111,6 +115,9 @@ public struct ActionableState: Sendable, Equatable {
         case spells
         /// ``ActionableState/targets``: the quest, or S&D's list.
         case targets
+        /// ``ActionableState/floorItems``: another list, or an item's
+        /// resolved keyword.
+        case floorItems
     }
 
     /// Whether, and how, a feed has been seen this connection.
@@ -170,6 +177,15 @@ public struct ActionableState: Sendable, Equatable {
     /// What you are sent to kill (item 6): the quest's target and S&D's
     /// campaign or GQ list, each `nil` until its feed has spoken.
     public internal(set) var targets = Targets()
+
+    /// What lies on the floor (item 7); `nil` until a `{roomobjs}` block has
+    /// arrived this connection (unknown, not empty).
+    public internal(set) var floorItems: FloorItems?
+
+    /// The keywords floor items resolve to: the player's names, then
+    /// `corpse`, then the first candidate. Loaded on connect; it survives a
+    /// reset, since it isn't per-connection.
+    public internal(set) var floorKeywords = FloorKeywordBook()
 
     public init() {}
 

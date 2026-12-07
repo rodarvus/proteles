@@ -266,6 +266,53 @@ struct SpellsPerformanceBenchTests {
     }
 }
 
+/// S0b item 7 (#84) — B10: a `{roomobjs}` block, per block
+/// (`docs/plans/S0B_ITEM7_PROPOSAL.md` §7). A new list is parsed and every
+/// item's candidates derived; the heartbeat's identical block is recognised
+/// by its lines and skipped. Sizes: a typical 3-line floor and a 46-line one
+/// (the largest recorded beside a floor `get`).
+@Suite("PerformanceBench — S0b floor (#84)", .serialized, .enabled(if: benchEnabled))
+struct FloorPerformanceBenchTests {
+    private static let shapes = [
+        "(M)(G)(H)(N) A bough of the great forest heart lies here.",
+        "( 2) (M) The corpse of a minotaur guard is lying here.",
+        "A dusty key is hidden here among many items.",
+        "(Polished) Your life's cord, silvery blue, attaches itself to your wrist."
+    ]
+
+    private func block(_ size: Int, variant: Int) -> [Line] {
+        let body = (0..<size).map { "\(Self.shapes[$0 % Self.shapes.count]) \(variant)-\($0)" }
+        return (["{roomobjs}"] + body + ["{/roomobjs}"]).map { Line(id: LineID(0), text: $0) }
+    }
+
+    @Test("B10: a changed floor list of 3 and 46 lines, and a repeated one")
+    func b10FloorBlock() {
+        let passes = 2000
+        let clock = ContinuousClock()
+        for size in [3, 46] {
+            let blocks = [block(size, variant: 0), block(size, variant: 1)]
+            var tracker = ActionableStateTracker()
+            _ = tracker.ingest(room: 1, area: "aylor")
+            let changed = clock.measure {
+                for pass in 0..<passes {
+                    for line in blocks[pass % 2] {
+                        _ = tracker.ingest(line)
+                    }
+                }
+            }
+            let repeated = clock.measure {
+                for _ in 0..<passes {
+                    for line in blocks[0] {
+                        _ = tracker.ingest(line)
+                    }
+                }
+            }
+            print("BENCH B10: \(size) lines: \(changed / passes) per changed block, "
+                + "\(repeated / passes) per repeated block")
+        }
+    }
+}
+
 /// Env gate so the normal suite (and CI) never pays for the bench.
 private var benchEnabled: Bool {
     ProcessInfo.processInfo.environment["PROTELES_BENCH"] != nil

@@ -244,7 +244,11 @@ public enum ScriptEffect: Sendable, Equatable {
     /// state to its floating panel (the inverse of `consider all` parsing).
     case updateConsider(ConsiderSnapshot)
     /// Publish the actionable state (S0b, #84) to the State inspector.
-    case updateState(ActionableState)
+    /// Indirect: the state is over 1 KB, and held inline it made every
+    /// `ScriptEffect` that size (1,329 bytes against 145), a cost every
+    /// effect on the line path paid (S0b item 7's B6,
+    /// `docs/plans/S0B_ITEM7_PROPOSAL.md` §9).
+    indirect case updateState(ActionableState)
     /// Set (or, with a nil keyword, clear) the player's keyword for a mob
     /// name in an area (S0b item 2, Q4); the engine saves and applies it.
     case setMobKeyword(name: String, area: String, keyword: String?)

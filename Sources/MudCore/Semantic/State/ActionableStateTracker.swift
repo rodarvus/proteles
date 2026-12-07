@@ -152,11 +152,13 @@ public struct ActionableStateTracker: Sendable {
     }
 
     /// Forget everything (a fresh connection): every feed reads unseen. The
-    /// keyword book stays: it isn't per-connection.
+    /// keyword books stay: they aren't per-connection.
     public mutating func reset() {
         let keywords = state.keywords
+        let floorKeywords = state.floorKeywords
         state = ActionableState()
         state.keywords = keywords
+        state.floorKeywords = floorKeywords
         collector.reset()
         considerWindow.reset()
         room = (nil, nil)

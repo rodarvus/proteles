@@ -29,6 +29,9 @@ import Foundation
 /// only in state 8 or asleep mid-fight (9). Each packet
 /// is decoded into a `GMCPState` by the store's own decoder and handed in,
 /// as the session does.
+///
+/// Floor items (item 7) add two invariants and a pin
+/// (`CorpusReplay+Floor.swift`).
 struct StateRecorder {
     /// What is pinned per session.
     struct Pin: Codable, Equatable {
@@ -45,6 +48,8 @@ struct StateRecorder {
         var spells: SpellPin?
         /// Item 6, likewise (`CorpusReplay+Quests.swift`).
         var quests: QuestPin?
+        /// Item 7, likewise (`CorpusReplay+Floor.swift`).
+        var floor: FloorPin?
     }
 
     struct RoomPin: Codable, Equatable {
@@ -81,7 +86,7 @@ struct StateRecorder {
     private var open: (feed: ActionableState.Feed, index: Int)?
     private var occupantPin = OccupantPin()
     private var roomcharsLines: [String] = []
-    private var room: Int?
+    private(set) var room: Int?
     private(set) var occupantViolations: [String] = []
     /// Whole-room consider send times still to come (`CorpusReplay+Sends.swift`).
     var considerSends: ArraySlice<Date> = []
@@ -102,6 +107,11 @@ struct StateRecorder {
     /// Item 6 (`CorpusReplay+Quests.swift`).
     var questPin = QuestPin()
     var questViolations: [String] = []
+    /// Item 7 (`CorpusReplay+Floor.swift`).
+    var floorPin = FloorPin()
+    var floorViolations: [String] = []
+    /// The `{roomobjs}` block being read here a second time.
+    var roomobjsLines: [String] = []
 
     var pin: Pin {
         var pin = Pin()
@@ -123,6 +133,7 @@ struct StateRecorder {
         pin.items = itemPin
         pin.spells = spellPin
         pin.quests = questPin
+        pin.floor = floorPin
         return pin
     }
 
@@ -149,6 +160,7 @@ struct StateRecorder {
         checkItems(line.text, before: before.items, index: index)
         checkSpells(line.text, before: before.spells, index: index)
         if change.entities.contains(.occupants) { checkOccupants(before: before.occupants, index: index) }
+        if change.entities.contains(.floorItems) { countFloor() }
         for feed in ActionableState.Feed.allCases where feed.kind == .tagBlock {
             let was = before.status(of: feed).incompleteBlocks
             if tracker.state.status(of: feed).incompleteBlocks > was {
@@ -192,8 +204,7 @@ struct StateRecorder {
     /// The second recogniser: `{family}` / `{family args}` opens, `{/family}`
     /// closes, and a pair counts only when nothing interrupts it.
     private mutating func countIndependently(_ text: String, index: Int) {
-        if open?.feed == .roomchars, !text.hasPrefix("{") { roomcharsLines.append(text) }
-        guard text.hasPrefix("{") else { return }
+        guard text.hasPrefix("{") else { return collectBlockLine(text) }
         for feed in ActionableState.Feed.allCases where feed.kind == .tagLine {
             if text.hasPrefix("{\(feed.rawValue)}") || text.hasPrefix("{\(feed.rawValue) ") {
                 independentArrivals[feed.rawValue, default: 0] += 1
@@ -205,7 +216,7 @@ struct StateRecorder {
             if text.hasPrefix("{/\(name)}") {
                 if open?.feed == feed {
                     independentBlocks[name, default: 0] += 1
-                    if feed == .roomchars { checkMobCount(index: index) }
+                    checkClosedBlock(feed, index: index)
                 }
                 open = nil
                 return
@@ -213,8 +224,27 @@ struct StateRecorder {
             if text.hasPrefix("{\(name)}") || text.hasPrefix("{\(name) ") {
                 open = (feed, index)
                 roomcharsLines = []
+                roomobjsLines = []
                 return
             }
+        }
+    }
+
+    /// A line inside an open `{roomchars}` or `{roomobjs}` block.
+    private mutating func collectBlockLine(_ text: String) {
+        switch open?.feed {
+        case .roomchars: roomcharsLines.append(text)
+        case .roomobjs: roomobjsLines.append(text)
+        default: break
+        }
+    }
+
+    /// A block closed cleanly: hold the model against the lines read here.
+    private mutating func checkClosedBlock(_ feed: ActionableState.Feed, index: Int) {
+        switch feed {
+        case .roomchars: checkMobCount(index: index)
+        case .roomobjs: checkFloor(index: index)
+        default: break
         }
     }
 
@@ -264,6 +294,7 @@ struct StateRecorder {
         out += itemViolations.map { "\(session) items: \($0)" }
         out += spellViolations.map { "\(session) spells: \($0)" }
         out += questViolations.map { "\(session) quests: \($0)" }
+        out += floorViolations.map { "\(session) floor: \($0)" }
         let mine = pin.blocks.filter { $0.value > 0 }
         if mine != independentBlocks {
             out.append("\(session) state: blocks \(mine.sorted { $0.key < $1.key }) "

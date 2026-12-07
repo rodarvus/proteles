@@ -267,3 +267,19 @@ aren't recorded, so the corpus can't replay them.
 **Consumers:** none in Proteles yet. The S&D panel keeps its own stream
 (proposal Q3): it shows S&D's UI state, which isn't a target. The State
 inspector's Targets tab is the surface (D-129 (1)).
+
+## Floor items (item 7)
+
+`ActionableState.floorItems: FloorItems?`. Entity: `.floorItems`.
+(`docs/plans/S0B_ITEM7_PROPOSAL.md`.)
+
+| | |
+|---|---|
+| **Feed** | `{roomobjs}`: one line per item, as its **long (room) description**, with an optional count `( 2)` and the `Item.Flag` letters `(M)(G)(H)…`. No short name and no objectid. A name quality such as `(Polished)` is part of the description. |
+| **Room** | Each block replaces the list, bound to the room `room.info` last named (it arrives first in 681 of 689 recorded cases). The heartbeat's identical blocks are recognised by their lines and change nothing. A seen empty block is `[]`; no block this connection is `nil`. |
+| **Candidates** | No keyword is in the feed, and no single word derived from it is reliable (the mob rule found none of 10 proven keywords). Each item gets ordered **candidates** instead (`FloorKeyword`): the subject's head noun, the word before an `of`, the rest of the subject right to left, then the other words. The subject ends at a listed verb or an unlisted `-s` verb followed by a pronoun, `here`, an article or an `-ly` adverb (`This soft touch awaits you.`); an aside between commas before the verb is skipped (`A longsword, rosewood cross hilt gleaming, lies here.`); plain numbers (a donation room's levels) are never candidates. On the 17 descriptions whose keywords the recordings prove, the first candidate is right for 15, the top three hold 16, and one has none (`A strange contraption`, keyword `trap`). |
+| **Corpses** | `The [adjectives] corpse of …`, an NPC's or a player's: the keyword is always `corpse` (confirmed in game). |
+| **Handle** | The keyword from `FloorKeywordBook`: the player's saved name (`FloorKeywordOverrideStore`, `Databases/FloorKeywords.db`, keyed by area and description), then `corpse`, then the first candidate. Each carries its source (`player`, `corpse`, `guess`). `isAmbiguous` marks an item whose keyword another line's candidates could also answer to (two keys): acting on it may take the wrong item. |
+| **Not here** | Acting on an item, telling a miss from a refusal, and learning from what worked are a lens's (#92). The floor isn't re-sent after a `get` or `sacrifice` (none of 89 recorded), so the list is stale until the next `look` or move. |
+| **Verified by** | `FloorItemsTests` (recorded lines; the proven keywords' ranks; the book; the store; the tracker), `FloorItemsEngineTests`, and the corpus replay: each block's non-blank lines, counted separately, equal the model's items, and every list belongs to the room `room.info` last named. List changes, items, corpses, ambiguous items and items without a candidate are pinned per session. |
+| **Consumer** | None yet: the floor-item lens (#92). The State inspector's Room tab shows the Floor section. |

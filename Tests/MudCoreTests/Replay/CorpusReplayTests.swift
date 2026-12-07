@@ -134,7 +134,8 @@ struct CorpusReplayHarnessTests {
             room: .init(exitLines: ["forAnotherRoom": 1]),
             items: .init(),
             spells: .init(),
-            quests: .init()
+            quests: .init(),
+            floor: .init()
         ))
         #expect(clean.arrivals == ["exits": 1, "room.info": 1])
         #expect(clean.independentArrivals == clean.arrivals)
@@ -183,6 +184,32 @@ struct CorpusReplayHarnessTests {
             json: #"{"num": 6, "name": "r", "zone": "aylor"}"#
         ))
         #expect(recorder.violations(session: "s").isEmpty, "leaving the room dropped the names")
+    }
+
+    @Test("The floor pass pins list changes and holds each block against its own count")
+    func floorPass() {
+        var recorder = StateRecorder()
+        recorder.observe(gmcp: GMCPMessage(
+            package: "room.info",
+            json: #"{"num": 5, "name": "r", "zone": "aylor"}"#
+        ))
+        let block = [
+            "{roomobjs}", "A golden key lies here.", "A dusty key is hidden here among many items.",
+            "( 2) (M) The corpse of a minotaur guard is lying here.",
+            "........................................",
+            "{/roomobjs}"
+        ]
+        for (index, text) in (block + block + ["{roomobjs}", "{/roomobjs}"]).enumerated() {
+            recorder.observe(Line(id: LineID(0), text: text), index: index)
+        }
+        #expect(recorder.pin.floor == .init(
+            listChanges: 2,
+            items: 4,
+            corpses: 1,
+            ambiguous: 2,
+            noCandidates: 1
+        ))
+        #expect(recorder.violations(session: "s").isEmpty)
     }
 
     @Test("The item pass pins lists and invmon, and checks each list against the kept model")
