@@ -1,4 +1,4 @@
-# Proteles on iOS — port plan (v0.5 — build started)
+# Proteles on iOS — port plan (v0.6 — Semantic Core arc complete)
 
 > **Status: build started 2026-08-21, after the `0.8.8` release.** This is the
 > iOS port plan: what the research found, the product shape, and a
@@ -23,6 +23,18 @@
 > **D-128** (tag-sourced events publish regardless of display) are folded in;
 > and §4a S2 restores D-122's announcement-queue seam, which v0.4 had called
 > moot.
+>
+> **v0.6 changes (2026-12-07):** the Semantic Core arc is complete (S0b
+> closed 2026-12-07, §4a). The 2026-12-02 arc review's answers are recorded as
+> **D-130** and folded in:
+> - #87's first-use tag flow moves to the I0b/I1 boundary (§4, §4b);
+> - macOS 1.0 runs in parallel and gates nothing (§4);
+> - plain telnet is the 1.0 transport, which closes §6's transport question;
+> - `TriggerEngine` joins the layer later, and §1.5 now names the matchers
+>   still outside it.
+>
+> I3 opens with an explicit `MudOutputCore` extraction step, and each iOS phase
+> and design constraint now has an issue (#94–#107).
 >
 > Remaining contested calls are marked **⚖︎** and collected in §6.
 
@@ -287,6 +299,18 @@ sound alone still justifies building it early — but v0.1's instinct, that the
 taxonomy should be shaped by a real consumer rather than invented up front,
 returns as a live design constraint on S0 (§4a).
 
+**Where the three matchers stand after the arc (2026-12, D-130).** The
+consolidation is partly done, and the plan says which parts are not:
+
+- `SoundEventClassifier` is now the built-in vocabulary pack behind the layer.
+- `NotificationMatcher` emits the layer's events (S0a).
+- `TriggerEngine` still matches on its own. Its `sound` action emits an event
+  (S1 step 4), but its matching is outside the layer. D-130 makes moving it
+  post-S0b work with its own proposal (`TRIGGER_LAYER_PROPOSAL.md`, #107).
+- `SpeechFilter`, which drives the app's speech, still re-runs
+  `SoundEventClassifier` plus its own tell check. It stays outside the layer
+  with the rest of the deferred speech work (D-126).
+
 ### 1.6 Accessibility deprioritized (2026-08-21)
 
 The blind player whose review drove D-118's accessibility half stopped playing
@@ -484,8 +508,15 @@ iOS arc `I0…I10` (§4b). Hard ordering constraints — and the only ones:
 - **S0b before I6**: the lens UI consumes state (D-121).
 - **I0's package/CI slice runs first**, independent of the S-arc (done).
 - **Before `MudOutputView_iOS`:** it exposes a per-line accessibility element
-  tree from its first commit (D-120), and the announcement-queue seam is
-  designed first (D-122). See §4a S2.
+  tree from its first commit (D-120, #105), and the announcement-queue seam
+  is designed first (D-122, #106). See §4a S2.
+- **#87 before I1:** the first-use flow that offers to switch on the tag
+  families the state model reads lands at the I0b/I1 boundary, because a
+  fresh iOS install is the player with none on (D-130).
+
+**macOS 1.0 runs in parallel** with this whole arc. It ships when its UX
+polish against `DESIGN.md` is ready, and it neither gates nor waits for any
+iOS phase (D-130).
 
 S0b and S1 do not depend on each other and may run in parallel (D-121). Each phase is independently shippable
 (macOS release / TestFlight build), ends with a **manual test script** for
@@ -641,14 +672,14 @@ D-120's derive-from-a-named-consumer rule guards against speculative
   expose a **real per-line accessibility element tree** from its first commit,
   rather than presenting as an opaque text blob. This costs about a day while
   writing a view we are writing regardless; retrofitting it later is precisely
-  the multi-year Mudlet mistake §1.5 describes.
+  the multi-year Mudlet mistake §1.5 describes. Tracked as #105.
 
   **A second constraint, restored by D-122:** the **announcement-queue seam**
   — a send→confirm→next abstraction that `MudOutputView_iOS` can implement
   closed-loop where the platform supports it — is *designed* before
   `MudOutputView_iOS` is architected. It is not implemented on macOS. (v0.4
   called D-118's VO-queue ordering constraint moot; D-122 kept the seam as
-  framework while dropping the queue as a feature.)
+  framework while dropping the queue as a feature.) Tracked as #106.
 
   If a VI player appears, S2 re-opens as written in v0.3 — the research behind it
   (§1.4) remains valid and is deliberately left intact.
@@ -682,45 +713,56 @@ the script → feedback issues filed → next phase.
     green on the iOS simulator in CI — which puts the iOS regression net in place
     **before** S0 lands the largest new MudCore subsystem in months, so every S0
     commit is checked against iOS from day one. macOS gates unchanged.
-  - **I0b — the app-shell slice, deferred until I1 needs it.** App target,
+  - **I0b — the app-shell slice, deferred until I1 needs it** (#94). App target,
     `ProtelesPaths` abstraction, TestFlight pipeline (certificates, App Store
     Connect record, internal tester). Deliberately *not* built during the S-arc:
     it has no consumer until I1 and would only rot. *Exit:* an installable
     "empty shell" build on the user's devices.
+  - **At the I0b/I1 boundary: the tag-family first-use flow (#87, D-130).** It
+    offers once to switch on the tag families the state model reads, and
+    states that the game's paging goes off with them. It's a wholesale
+    recommendation (D-122). It's built in MudCore and MudUI, so macOS
+    players get it too.
 
-- **I1 — Connect & read (iPhone-first).**
+- **I1 — Connect & read (iPhone-first)** (#95).
   World list (reusing `WorldsModel`), telnet via `NetworkConnection`, Keychain
   autologin, a first-milestone `MudOutputView_iOS` (append-only, ANSI-styled,
   bounded), a plain text field to send commands. Crude by design.
   *Exit:* log in and play a real session, ugly but correct.
 
-- **I2 — Session lifecycle.**
+- **I2 — Session lifecycle** (#96).
   scenePhase state machine, background grace, disconnect detection, fast
   reconnect + autologin + one-batch resume refill, "you were away" UX, local
   notification on disconnect, copyover safety re-verified on iOS.
   *Exit:* switching apps and returning feels sane; nothing is lost.
 
-- **I3 — Output view parity.**
-  Port the `RenderCoordinator` behaviors over `MudOutputCore`: render
+- **I3 — Output view parity** (#97). Two steps:
+  1. **Extract `MudOutputCore`** (§3 item 2) from the macOS output view: the
+     SGR, `@` and HTML encoders, `AttributedStringBuilder`, the style
+     attributes, and `RenderCoordinator`'s eviction, anchoring and coalescing
+     algorithms. The macOS view then runs on it with no change in behaviour.
+     This is the macOS render hot path, so it needs a measurement plan against
+     a same-day Release control before it starts.
+  2. **Port the behaviours** over `MudOutputCore`: render
   coalescing, eviction-bounded storage, scroll anchoring, selection +
   copy-with-color, tappable links, pinch/manual font sizing.
   *Exit:* a combat burst scrolls smoothly on the user's actual phone;
   scrollback is trustworthy.
 
-- **I4 — Command input & touch controls.**
+- **I4 — Command input & touch controls** (#98).
   The real command field (history recall, completion, ghost hint — engines
   reused), keyboard accessory row (history/complete/arrows/common commands),
   the command-button bar ported as touch button pages (D-97 model + the
   BlowTorch lesson), iPad hardware-keyboard shortcuts.
   *Exit:* comfortably playable with thumbs; iPad playable at a desk.
 
-- **I5 — Aardwolf surface & the two layouts.**
+- **I5 — Aardwolf surface & the two layouts** (#99).
   Six-bar HUD, chat panels, group panel, room info; the iPhone stream-first
   layout (swipeable/sheet panels) and the iPad panel-dock layout (continuously
   resizable panes, Stage-Manager-safe); layout persistence per world.
   *Exit:* daily-drivable on iPad; iPhone good for a commute session.
 
-- **I6 — Lenses (the semantic-stream UI experiment).**
+- **I6 — Lenses (the semantic-stream UI experiment)** (#100).
   *Re-scoped by D-118:* the engine already exists (S0a events, S0b state —
   D-121 makes S0b a prerequisite) — this phase is the **lens UI** on the
   iPhone layout: lens configuration model, chips/cards over
@@ -728,14 +770,14 @@ the script → feedback issues filed → next phase.
   ships behind a toggle, iterated live.
   *Exit:* the user can play a CP through lenses and judge the idea.
 
-- **I7 — Mapper.**
+- **I7 — Mapper** (#101).
   Canvas map on touch (pan/zoom/tap-to-walk), texture cache via
   `CGImage`/`UIImage`, mapper command surface; **first cut of the iCloud/Files
   DB import** (shared `Aardwolf.db` + per-character overlay, D-111) so the real
   map arrives from the Mac. *Exit:* goto/walkto from the device works live on
   the user's own map.
 
-- **I8 — Scripting, plugins & Mac transfer.**
+- **I8 — Scripting, plugins & Mac transfer** (#102).
   Scripts editors (portable forms) sized to each device; bundled native
   ports + dinv/leveldb verified on iOS; S&D per the ⚖︎ decision; Files-based
   plugin import with in-app source viewing; the full "Bring over from Mac"
@@ -743,7 +785,7 @@ the script → feedback issues filed → next phase.
   state, user plugins, S&D/dinv DBs.
   *Exit:* the user's real Mac setup runs on the iPad.
 
-- **I9 — Audio, iOS-native.**
+- **I9 — Audio, iOS-native** (#103).
   *Re-scoped again by D-120 — the accessibility half is deferred (§1.6).* What
   remains is `AVAudioSession` citizenship: interruptions (calls, other apps),
   the silent switch, `.mixWithOthers`, and honoring VoiceOver's system Audio
@@ -760,7 +802,7 @@ the script → feedback issues filed → next phase.
   AppleVis-recruited beta. The research behind these (§1.4) is deliberately left
   intact rather than deleted.
 
-- **I10 — App Store release engineering.**
+- **I10 — App Store release engineering** (#104).
   External TestFlight round (forces an early Beta App Review look), review
   posture for the Lua surface (reviewer notes, 4.7 index if needed, fallback
   bundled-only build), screenshots per device class, privacy label, launch.
@@ -865,19 +907,24 @@ the script → feedback issues filed → next phase.
   three small, enumerated fixes. I0 is split accordingly into I0a (do now) and
   I0b (defer to I1).
 
+**Resolved (2026-12-02, D-130, the arc review):**
+- ~~Transport for 1.0~~ → **plain telnet (`NetworkConnection`)**, with no wss
+  spike. Whether Aardwolf's wss endpoint (`play.aardwolf.com:6200`) carries
+  full GMCP and MCCP waits for the session-proxy work after iOS 1.0 (§4b,
+  "Later").
+- ~~When does #87 land?~~ → **at the I0b/I1 boundary**, not I6.
+- ~~Where does macOS 1.0 sit?~~ → **in parallel**; it gates nothing.
+- ~~Does `TriggerEngine` join the layer?~~ → **yes, later**: post-S0b work with
+  its own proposal and issue (§1.5).
+
 **Still open (⚖︎):**
-1. **Transport for 1.0**: plain telnet (`NetworkConnection`) as planned, or
-   flip the existing `WebSocketConnection` on earlier via `TransportSelector`
-   for its friendlier lifecycle — does Aardwolf's wss endpoint
-   (`play.aardwolf.com:6200`) carry full GMCP/MCCP parity? (Verify against a
-   recording before relying on it — no guessing.)
-2. **iCloud mechanism**: iCloud Drive app folder (proposed v1) vs CloudKit
+1. **iCloud mechanism**: iCloud Drive app folder (proposed v1) vs CloudKit
    sync (later-phase material) — settled by the I7 prototype.
-3. **S&D distribution detail**: bundle (needs the author's blessing?) vs
+2. **S&D distribution detail**: bundle (needs the author's blessing?) vs
    Files-import vs download-on-request with in-app source viewing under 4.7.
-4. **Location-keepalive** (Blink precedent): offer as an opt-in power feature
+3. **Location-keepalive** (Blink precedent): offer as an opt-in power feature
    pre-proxy, or skip entirely? (Proposed: skip for 1.0.)
-5. **Naming/versioning**: does iOS ship as "Proteles" v1.0 on its own version
+4. **Naming/versioning**: does iOS ship as "Proteles" v1.0 on its own version
    line, or track the macOS marketing version?
 
 ---
