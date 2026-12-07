@@ -545,7 +545,7 @@ D-120's derive-from-a-named-consumer rule guards against speculative
   recorded sessions classified with zero invariant violations; item 6 (the
   plugin event bus) deferred to post-v1 by **D-124** (#89).
 
-- **S0b — Actionable state** (#84, **in progress**; scope and checklist
+- **S0b — Actionable state** (#84, **complete 2026-12-07**; scope and checklist
   settled by **D-129**, `S0B_SCOPE_PROPOSAL.md`). The durable, replaceable
   entity state the lens journeys act on — occupants, exits, floor items,
   inventory/worn/bags/portals, spells and cooldowns, quest targets, vitals —
@@ -559,6 +559,28 @@ D-120's derive-from-a-named-consumer rule guards against speculative
   order: the frame (with a read-only State inspector), occupants, room/exits/
   vitals, items, spells and cooldowns, quest targets, floor items, and
   `docs/STATE_MODEL.md`. `{scan}` and `room.wrongdir` are deferred to #91.
+
+  *Exit:* a documented state model with each entity traced to a verified
+  feed, consumed by at least one real surface, and validated against
+  recorded sessions. *Met 2026-12-07:*
+  - the ten entities are documented in `docs/STATE_MODEL.md`, each with its
+    handle, feeds, tests and consumer;
+  - each entity is consumed by its promoted consumer (`ConsiderFeature`,
+    `VitalShortcuts`, Inventory Serials) or, where none existed before S0b,
+    shown in the State inspector (D-129 (1));
+  - the corpus replay runs 618 sessions with zero invariant violations.
+
+  Items, in order:
+  1. the frame and the State inspector, `c21c041a`;
+  2. occupants, `fc88160a`;
+  3. room, exits, vitals and combat, `243e998c`;
+  4. items, `5d81c9f7`;
+  5. spells, `dbd1499f`, then the tabbed inspector, `d916f745`;
+  6. targets, `aaf2e96a`;
+  7. floor items, `54d2c7f4`;
+  8. the documented model and the lens-journey walk (`LENS_DESIGN.md` §8),
+     whose gaps went to #92 (floor containers and portals) and #93 (players
+     as targets).
 
 - **S1 — Sound as a real feature. Complete (2026-10-27; #83 closed).** Event→cue map as data (per-event +
   per-category volumes under a master, pan, variants); a `sound` action on GUI
@@ -832,7 +854,7 @@ the script → feedback issues filed → next phase.
 **Resolved (2026-08-25 → 2026-10-28, D-121–D-129):**
 - ~~Is S0 one phase?~~ → **no: S0a (events) and S0b (actionable state)**
   (D-121); S0a complete 2026-10-19, S1 complete 2026-10-27, S0b scoped
-  2026-10-28 (D-129). S2/S3 features dropped
+  2026-10-28 (D-129) and complete 2026-12-07. S2/S3 features dropped
   but their framework pieces kept (D-122). Tag families only for data GMCP
   does not carry (D-123). The plugin event bus deferred to post-v1 (D-124).
   iOS floor raised to 26 (D-125). Speech on the layer deferred with the

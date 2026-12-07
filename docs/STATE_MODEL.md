@@ -3,30 +3,93 @@
 What exists **now** in the game, and the handle each thing is acted on by
 (S0b, #84; D-121, D-129). The code is `Sources/MudCore/Semantic/State/`;
 the State inspector (Tools ▸ State Inspector…) shows it live, one tab per
-group of entities (Room, Character, Items, Spells), each ending with the
-feeds it is built from, and a Feeds tab with all of them. This document
-grows with each S0b item.
+group of entities (Room, Character, Items, Spells, Targets), each ending
+with the feeds it is built from, and a Feeds tab with all of them.
 
-Two rules hold for every entity:
+Lenses are the model's consumer from I6 on. `docs/plans/LENS_DESIGN.md` §8
+walks each lens journey against the handles below.
+
+## At a glance
+
+One row per `ActionableState.Entity`. Each links to its section.
+
+| Entity | View | Handle | Feeds | Verified by | Consumer |
+|---|---|---|---|---|---|
+| [`.occupants`](#occupants-item-2) | `occupants` | a named mob's keyword (below); a presence line has none | `{roomchars}`, `consider`, `{scan}` | `OccupantsTests`, `OccupantsEngineTests`, replay | `ConsiderFeature` |
+| [`.keywords`](#keywords-item-2-q4) | `keywords`, `floorKeywords` | the targeting keyword, with its source | the player's stores, `SnDdb.db`, the guesses | `MobKeywordBookTests`, `FloorItemsTests` | `ConsiderFeature` (`conw kw`) |
+| [`.room`](#room-exits-vitals-and-combat-item-3) | `room` | room number | `room.info` | `OwnedStateSessionTests`, replay | `ConsiderFeature` |
+| [`.exits`](#exits) | `exits` | each exit's command; its destination room | `room.info`, `{exits}`, the Mapper | `RoomExitsTests`, `OwnedStateSessionTests`, replay | the State inspector |
+| [`.vitals`](#room-exits-vitals-and-combat-item-3) | `vitals` | — | `char.vitals`, `char.maxstats` | `RoomExitsTests`, `OwnedStateSessionTests`, `VitalShortcutsTests` | `VitalShortcuts` |
+| [`.combat`](#room-exits-vitals-and-combat-item-3) | `combat` | none: the enemy is a name | `char.status` | `RoomExitsTests`, replay | `ConsiderFeature` |
+| [`.items`](#items-item-4) | `items` | objectid | `{invdata}`, `{eqdata}`, `{invmon}`, `{invitem}` | `ItemRowTests`, `ItemsTests`, `InventorySerialsPluginTests`, replay | Inventory Serials |
+| [`.spells`](#spells-item-5) | `spells` | spell number; the name for `cast` | `{spellheaders}`, `{recoveries}`, `{affon}`/`{affoff}`, `{recon}`/`{recoff}`, `{sfail}`, `{skillgain}` | `SpellRowTests`, `SpellsTests`, replay | the State inspector |
+| [`.targets`](#targets-item-6) | `targets` | quest: the mob's name; campaign/GQ: S&D's index and stored keyword | `comm.quest`, S&D's publish | `TargetsTests`, `SearchAndDestroyTargetsTests`, replay (quest) | the State inspector |
+| [`.floorItems`](#floor-items-item-7) | `floorItems` | keyword, with ordered candidates | `{roomobjs}`, `FloorKeywords.db` | `FloorItemsTests`, `FloorItemsEngineTests`, replay | the State inspector; the floor-item lens (#92) |
+
+"The State inspector" as consumer is D-129 (1): an entity with no private
+consumer before S0b is verified live there, and its first real consumer is
+a lens.
+
+## The frame (item 1)
+
+Rules every entity follows:
 
 - **Feed absent is not empty.** An entity whose feed hasn't arrived this
   connection is *unknown* (`nil`), never an empty list. S0b switches no
-  feed on (D-123).
+  feed on (D-123; #87 owns that).
 - **Reference, don't copy.** The Mapper, `GMCPState`, `ChatStore` and S&D
   keep owning their data (D-129). Where the model needs their values, the
   owner hands them in (`OwnedState`, item 3): the model keeps them as given
   and names them; it never decodes or edits them.
+- **One value, no hop.** `ActionableState` is a pure value held by
+  `ActionableStateTracker` inside `ScriptEngine`, fed by passes already
+  running there (`process(_:)` for lines, `applyGMCP` for packets), so
+  state costs no actor hop per line.
+- **Reset on connect.** `connectNativePlugins()` resets the model and
+  reloads the keyword books, so nothing outlives a connection except what
+  its owner keeps (S&D's last list, item 6).
 
-Consumers hear about changes through `NativePlugin.onStateChange(_:changed:)`,
-which names the entities that changed. A feed-status change alone (a feed
-first seen, a count) reaches only the UI.
+**How a change is heard.** Each update returns a `Change`: whether anything
+shown changed, and which entities did. It rides the line's or packet's own
+effects, displayed and gagged alike:
+
+- native plugins hear every entity change through
+  `NativePlugin.onStateChange(_:changed:)`;
+- the UI hears any change through `.updateState`, feed status included,
+  except that a change to vitals, combat, items or spells alone reaches it
+  at most once a second (`liveRefresh`), and a count-only change at most
+  every five seconds (`countRefresh`).
+
+**Derived views read empty while unknown.** A view computed from a list
+(`items.containers`, `items.portals`, `spells.attacks`, `spells.spellups`,
+`spells.failures`) returns `[]` while its source is `nil`. To tell
+"unknown" from "none", check the source (`items.carried`, `spells.book`).
+
+**Feed status.** `ActionableState.status(of:)` gives each feed when it was
+first seen and its counts (blocks, incomplete blocks, arrivals), which is
+how the inspector tells "absent" from "empty".
+
+**Replay.** The corpus replay
+(`Tests/MudCoreTests/Replay/CorpusReplay+State.swift` and its siblings)
+runs the production tracker over every recorded session. Each item's
+section names its invariants, which are checked by recognisers written a
+second time in the test, and its pinned counts. It is opt-in and skipped on
+CI:
+
+```sh
+PROTELES_REPLAY=1 swift test --filter CorpusReplay
+```
+
+`PROTELES_REPLAY_PIN=1` re-pins the baselines under
+`~/Documents/Proteles/Diagnostics/` (`replay-state-baseline`, beside the
+event and cue baselines), and only after a reviewed change.
 
 ## Feeds
 
 | Feed | Kind | Read by |
 |---|---|---|
 | `{roomchars}`, `{roomobjs}`, `{invdata}`, `{eqdata}`, `{spellheaders}`, `{recoveries}`, `{scan}` | tag block | `TagBlockCollector` |
-| `{exits}`, `{invmon}`, `{invitem}`, `{affon}`, `{affoff}`, `{recon}`, `{recoff}`, `{sfail}`, `{skillgain}` | tag line | `FeedMarker` |
+| `{exits}`, `{invmon}`, `{invitem}`, `{affon}`, `{affoff}`, `{recon}`, `{recoff}`, `{sfail}`, `{skillgain}` | tag line | `FeedMarker` recognises it; the tracker applies it |
 | `room.info`, `char.vitals`, `char.status`, `comm.quest` | GMCP | the engine's GMCP seam |
 | `consider` | command output (no tags) | `ConsiderWindow`, opened by the session's `sendLine` |
 | `S&D targets` | a plugin's publish | the session, from the S&D host's `.searchAndDestroyModel` |
@@ -36,7 +99,9 @@ Design and measurements: `docs/plans/S0B_ITEM1_PROPOSAL.md` (the frame),
 `docs/plans/S0B_ITEM3_PROPOSAL.md` (room, exits, vitals and combat),
 `docs/plans/S0B_ITEM4_PROPOSAL.md` (items),
 `docs/plans/S0B_ITEM5_PROPOSAL.md` (spells),
-`docs/plans/S0B_ITEM6_PROPOSAL.md` (targets).
+`docs/plans/S0B_ITEM6_PROPOSAL.md` (targets),
+`docs/plans/S0B_ITEM7_PROPOSAL.md` (floor items),
+`docs/plans/S0B_ITEM8_PROPOSAL.md` (this document and the journey walk).
 
 ## Occupants (item 2)
 
@@ -115,6 +180,8 @@ itself; moving it onto `exits` is a follow-up.
 
 ## Items (item 4)
 
+`ActionableState.items`. Entity: `.items`.
+
 Your items and where each one is: carried, worn in a slot, or inside a bag
 you carry. The handle is the **objectid**, which every command that takes an
 item accepts. The model sends nothing: it fills from the lists someone else
@@ -125,7 +192,7 @@ current from the game's own `{invmon}` and `{invitem}` lines.
 |---|---|---|
 | `items.carried` | `{invdata}`, then `{invmon}` | a list or an `{invmon}` that moves something to or from it |
 | `items.worn` | `{eqdata}`, then `{invmon}` | the same; complete only after an `eqdata` (a reconnecting login sends no `{invmon}` for worn items) |
-| `items.contents(of:)` | `{invdata <bag>}`, then `{invmon}` 5 and 6 | that bag's list or an `{invmon}` naming it |
+| `items.contents(of:)` | `{invdata <bag>}`, then `{invmon}` 6 (in), 5 (out) and the leaving actions | that bag's list or an `{invmon}` 6 into it |
 | `items.containers` | carried items of type 11 | `items.carried` |
 | `items.portals` | type 20 anywhere, with where it is | any listing holding one |
 | `items.rows` | block rows and `{invitem}` | the item's list or its `{invitem}` |
@@ -147,8 +214,9 @@ row isn't known yet is still listed, by objectid.
   item the next `{invmon}` adds; the game sends one before every addition.
 - Keyring and vault contents are not modelled.
 
-The UI hears an items change at most once a second (a login sends ~29
-`{invmon}` lines at once); native plugins hear every one.
+The UI hears a change from `{invmon}` or `{invitem}` alone at most once a
+second (a login sends ~29 `{invmon}` lines at once); a full list reaches it
+at once. Native plugins hear every change.
 
 **Verified by:** `ItemRowTests`, `ItemsTests` (recorded lines, every
 action), `InventorySerialsPluginTests` (the plugin renders the model's list,
@@ -163,11 +231,14 @@ and a bag's list, still render from the block's own rows (`ItemRow`).
 
 ## Spells (item 5)
 
+`ActionableState.spells`. Entity: `.spells`.
+
 Your spell book and what is happening to it now. The handle is the **spell
 number** (`showskill`'s), which every spellup tag carries; the name is what
 `cast` takes. The model sends nothing: it fills from the `slist` lists
 someone else asks for (spellup plugins, you) and
-keeps them current from the game's spellup tags (`SPELLUPS`).
+keeps them current from the game's spellup and skill-gain tags (`SPELLUPS`,
+`SKILLGAINS`).
 
 | View | Source | Unknown until |
 |---|---|---|
@@ -186,10 +257,12 @@ model doesn't tick, so an entry leaves on its `off` tag or a list.
 
 **Rules.**
 
-- A full list replaces the book and the affects. A `learned` list updates
-  the rows it names, marks every other known row 0%, and replaces affects
+- A full list replaces the book and the affects. After a full list, a
+  `learned` list updates the rows it names, marks every other known row 0%,
+  and replaces affects
   only for the spells it lists: it can't speak for a spell you haven't
-  learned (proposal Q4). `affected` and `recoveries` lists aren't read (no
+  learned (proposal Q4). Before any full list, a `learned` list *is* the
+  book (coverage `learned`). `affected` and `recoveries` lists aren't read (no
   recorded instances: structural only).
 - A `{recoveries}` list replaces the recoveries and their names.
 - A block holding any line that isn't a row is not a list: `help slist`
@@ -199,21 +272,25 @@ model doesn't tick, so an entry leaves on its `off` tag or a list.
   cleared (a successful attack sends no tag). `{skillgain}` moves a known
   row's practiced percentage.
 
-The UI hears a spells change at most once a second (a spellup run sends an
-`{affon}` per spell within seconds); native plugins hear every one.
+The UI hears a change from the tags alone at most once a second (a spellup
+run sends an `{affon}` per spell within seconds); a list reaches it at
+once. Native plugins hear every change.
 
 **Verified by:** `SpellRowTests`, `SpellsTests` (recorded lines, every
 tag, both list kinds, the help text's block), and the corpus replay: at each
 list, whether the affects, running recoveries and `{skillgain}`ed
 percentages the model kept current agree with it (pinned per session); a
-full list leaves the book holding exactly its rows; a block with a stray
-line leaves spells unchanged.
+full list leaves the book holding exactly its rows; a `{recoveries}` list
+leaves exactly its names; a block with a stray line leaves spells
+unchanged.
 
 **Consumers:** none in Proteles yet: nothing parsed `slist` before item 5,
 and S0a's spellup events stay as they were. The State inspector's Spells
-section is the surface (D-129 (1)).
+tab is the surface (D-129 (1)).
 
 ## Targets (item 6)
+
+`ActionableState.targets`. Entity: `.targets`.
 
 What you are sent to kill now: D-121's "quest targets", by the activity
 that sets them. The activities are independent (a quest and a campaign at
@@ -276,10 +353,21 @@ inspector's Targets tab is the surface (D-129 (1)).
 | | |
 |---|---|
 | **Feed** | `{roomobjs}`: one line per item, as its **long (room) description**, with an optional count `( 2)` and the `Item.Flag` letters `(M)(G)(H)…`. No short name and no objectid. A name quality such as `(Polished)` is part of the description. |
-| **Room** | Each block replaces the list, bound to the room `room.info` last named (it arrives first in 681 of 689 recorded cases). The heartbeat's identical blocks are recognised by their lines and change nothing. A seen empty block is `[]`; no block this connection is `nil`. |
-| **Candidates** | No keyword is in the feed, and no single word derived from it is reliable (the mob rule found none of 10 proven keywords). Each item gets ordered **candidates** instead (`FloorKeyword`): the subject's head noun, the word before an `of`, the rest of the subject right to left, then the other words. The subject ends at a listed verb or an unlisted `-s` verb followed by a pronoun, `here`, an article or an `-ly` adverb (`This soft touch awaits you.`); an aside between commas before the verb is skipped (`A longsword, rosewood cross hilt gleaming, lies here.`); plain numbers (a donation room's levels) are never candidates. On the 17 descriptions whose keywords the recordings prove, the first candidate is right for 15, the top three hold 16, and one has none (`A strange contraption`, keyword `trap`). |
+| **Room** | Each block replaces the list, bound to the room `room.info` last named (it arrives first in 681 of 689 recorded cases). The heartbeat's identical blocks are recognised by their lines and change no entity (they still count in the feed's status). A seen empty block is `[]`; no block this connection is `nil`. |
+| **Candidates** | No keyword is in the feed, and no single word derived from it is reliable (the mob rule found none of 10 proven keywords). Each item gets ordered **candidates** instead (`FloorKeyword`): the subject's head noun, the word before an `of`, the rest of the subject right to left, then the other words. The subject ends at a listed verb or an unlisted `-s` verb followed by a pronoun, `here`, an article or an `-ly` adverb (`This soft touch awaits you.`; the full rule, with its particles and length limits, is `FloorKeyword`'s doc); an aside between commas before the verb is skipped (`A longsword, rosewood cross hilt gleaming, lies here.`); plain numbers (a donation room's levels) are never candidates; an adverb at the head moves to the end. On the 17 descriptions whose keywords the recordings prove, the first candidate is right for 15, the top three hold 16, and one has none (`A strange contraption`, keyword `trap`). |
 | **Corpses** | `The [adjectives] corpse of …`, an NPC's or a player's: the keyword is always `corpse` (confirmed in game). |
-| **Handle** | The keyword from `FloorKeywordBook`: the player's saved name (`FloorKeywordOverrideStore`, `Databases/FloorKeywords.db`, keyed by area and description), then `corpse`, then the first candidate. Each carries its source (`player`, `corpse`, `guess`). `isAmbiguous` marks an item whose keyword another line's candidates could also answer to (two keys): acting on it may take the wrong item. |
+| **Handle** | The keyword from `FloorKeywordBook`: the player's saved name (`FloorKeywordOverrideStore`, `Databases/FloorKeywords.db`, keyed by area and description), then `corpse`, then the first candidate. Each carries its source (`player`, `corpse`, `guess`). `isAmbiguous` marks an item whose keyword another line's candidates could also answer to (two keys): acting on it may take the wrong item. The book is `ActionableState.floorKeywords`; changing it reports `.keywords`, and `.floorItems` too when the floor's keywords change. Nothing sets a saved name yet except tests: `ScriptEngine.setFloorKeywordOverride` waits for the lens (#92). |
 | **Not here** | Acting on an item, telling a miss from a refusal, and learning from what worked are a lens's (#92). The floor isn't re-sent after a `get` or `sacrifice` (none of 89 recorded), so the list is stale until the next `look` or move. |
 | **Verified by** | `FloorItemsTests` (recorded lines; the proven keywords' ranks; the book; the store; the tracker), `FloorItemsEngineTests`, and the corpus replay: each block's non-blank lines, counted separately, equal the model's items, and every list belongs to the room `room.info` last named. List changes, items, corpses, ambiguous items and items without a candidate are pinned per session. |
 | **Consumer** | None yet: the floor-item lens (#92). The State inspector's Room tab shows the Floor section. |
+
+## What S0b leaves out
+
+| Not modelled | Why | Where |
+|---|---|---|
+| Adjacent-room occupants (`{scan}` beyond `Right here you see:`) and failed moves (`room.wrongdir`) | not in D-121's entity list (D-129 (2)) | #91 |
+| Switching feeds on | S0b listens only (D-123) | #87 |
+| Players' names | pretitles make them unparseable (`AARDWOLF_DATA_FEEDS.md` §4); players are counted, never named or targeted | #93 |
+| Keyring and vault contents | not in D-121's list; Inventory Serials' `keyring list` and `vault list` read their own blocks | — |
+| What is inside a floor container, and which floor items are containers or portals | `{roomobjs}` has no item type, and `look in` has no tag | #92 |
+| Acting on an item and recognising the outcome | a lens's job | #92 (floor items), I6 |

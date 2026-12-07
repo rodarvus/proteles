@@ -44,6 +44,9 @@ it in its own phase.
 Verified feed column uses AARDWOLF_DATA_FEEDS.md §4/§6. "Trapped" = parsed today
 but private to one consumer.
 
+> These tables are the 2026-08 snapshot D-121 was decided on, and stay as
+> written. §8 walks the same journeys against the model S0b built.
+
 ### Navigating
 
 | Entity | Actions | Feed | Status |
@@ -202,3 +205,121 @@ events, plus what the existing soundpack vocabulary already fires, plus the
 *transitions* that update entities (`{affon}`/`{affoff}`, `{invmon}`,
 `comm.repop`, `comm.quest`). That is a much smaller and more defensible surface
 than "classify the stream", and it is exactly the guard D-120 asked for.
+
+## 8. The journeys against the finished model
+
+*S0b item 8 (#84, `docs/plans/S0B_ITEM8_PROPOSAL.md`), 2026-12-07.* S0b's
+lens is five phases away (I6), so this paper check is the only test of the
+model's *usefulness* before then. It takes each verb in §3 and asks
+whether the model holds the handle that verb needs. Entity and field
+names are in `docs/STATE_MODEL.md`.
+
+Each verb gets one of four verdicts:
+
+- **Model:** the handle is in the model.
+- **Join:** both halves are in the model, and a lens links them (by name,
+  say).
+- **Owner:** by design, another owner holds it (D-129: the Mapper,
+  `ChatStore`, S&D), and a lens asks that owner.
+- **Gap:** nothing holds it; filed, not built.
+
+A handle that appears only after a list the player or a feature asks for
+(`consider`, `invdata`, `slist`) still counts as Model, because S0b
+switches nothing on (D-123). Whether a fresh install sees the feeds at all
+is #87.
+
+### Navigating
+
+| Verb | Handle | In the model | Verdict |
+|---|---|---|---|
+| walk an exit | direction or custom command | `exits.exits[].command` | Model |
+| open a closed door | direction | `Exit.closed` (the last look) | Model |
+| use a custom exit | its command | `Exit.command` with `isCustom`; the Mapper's list | Model |
+| goto a neighbouring room | room id | `Exit.destination` (`.room`, or the Mapper's `.mapped` uid) | Model |
+| goto any room | room id | the Mapper's database | Owner |
+| target or consider a mob | targeting keyword | `occupants.named.mobs[].keyword`, once someone has considered (the Consider feature does it on room entry by default) | Model |
+| get or open a floor item | keyword | `floorItems.items[].keyword`, with the other `candidates` | Model |
+| get from a floor container | the container's keyword, and what is inside it | the keyword is there; `{roomobjs}` gives no item type, so the model can't tell a container is one, and its contents aren't modelled | **Gap** (§8.1, #92) |
+| enter a portal on the floor | keyword | the same as any floor item: a keyword, but nothing marks it as a portal | **Gap** (§8.1, #92) |
+| use a portal you carry | objectid and where it is | `items.portals` (item and location) | Model |
+| told a move failed | — | `room.wrongdir` | Out of S0b: #91 |
+
+### Quests, campaigns and global quests
+
+| Verb | Handle | In the model | Verdict |
+|---|---|---|---|
+| see the quest | — | `targets.quest` (state, mob, room, area, times) | Model |
+| attack the quest mob | targeting keyword | `comm.quest` names the mob only; a lens finds that name among `occupants.named` and takes its keyword | Join |
+| go to the quest mob's room | room id | the quest gives a room *name* and area; S&D's `go` or the Mapper resolves it | Owner |
+| attack the next campaign or GQ target | S&D's index | `targets.list.targets[].index` (`xcp <index>`) | Model |
+| attack it here | targeting keyword | `targets.list.targets[].keyword`, as S&D stored it | Model |
+| S&D's commands (`go`, `nx`, `qw`) | — | plain strings | Owner (S&D) |
+
+### Combat
+
+| Verb | Handle | In the model | Verdict |
+|---|---|---|---|
+| see the enemy and its health | — | `combat.enemy`, `combat.enemyPercent`, `combat.fighting` | Model |
+| aim at the current enemy | targeting keyword | `char.status` names the enemy only; joined to `occupants.named` like the quest mob | Join |
+| attack a mob here | targeting keyword | `occupants.named.mobs[].keyword`; never a player, never an unattackable mob | Model |
+| scout the next room | — | `{scan}` | Out of S0b: #91 |
+| flee or retreat | direction | `exits` | Model |
+| cast a spell | name (or number) | `spells.book`; `attacks` and `spellups` split it | Model |
+| cast at a mob | name and keyword | `spells` plus the occupant's keyword | Join |
+| pick another after a failure | the failure's reason | `spells.failures[number]` | Model |
+| wait out a recovery | the recovery's end | `spells.recoveries` | Model |
+| see vitals | — | `vitals` | Model |
+| see the fight happen | — | S0a's combat events, not state | S0a |
+
+### Inventory
+
+| Verb | Handle | In the model | Verdict |
+|---|---|---|---|
+| remove a worn item | objectid | `items.worn` | Model |
+| switch a worn item | objectids | `items.worn` and `items.carried` | Model |
+| wear or drop a carried item | objectid | `items.carried` | Model |
+| give an item to a player | objectid and the player's name | the item is in the model; the player isn't, because players are counted and never named | **Gap** (§8.2, #93) |
+| list a bag's contents | the bag's objectid | `items.containers`, `items.contents(of:)`, once that bag has been listed | Model |
+| see items change | — | `{invmon}`, through `onStateChange` | Model |
+
+### Comms
+
+| Verb | Handle | In the model | Verdict |
+|---|---|---|---|
+| filter or mute a channel | channel name | `ChatStore` | Owner |
+| see a message or a tell | — | `comm.channel` through `ChatStore` | Owner |
+| reply to a tell | the sender's name | `comm.channel` names the sender | Owner |
+
+### What the walk found
+
+Every verb in §3 has a handle, except the two gaps below and the two
+deferred feeds already in #91. Two shapes recur, and a lens should know
+them:
+
+- **The join by name.** `comm.quest` and `char.status` name a mob but
+  give no keyword. The model's named occupants carry both a name and a
+  keyword, so a lens matches the two, ignoring case, as `consider` and
+  S&D disagree on capitals. When the mob isn't in the room or nobody has
+  considered it, there's nothing to match against, and the lens falls back
+  to S&D's own commands.
+- **A handle known only after a list.** A mob's keyword waits for a
+  `consider`, and a bag's contents wait for its `invdata`. The model never
+  asks. On macOS the Consider feature already considers on room entry; a
+  lens that needs a list asks for it, as an action like any other.
+
+#### 8.1 Floor containers and portals
+
+`{roomobjs}` is a long description with no item type, so a container or
+portal on the floor looks like any other item. `get all <keyword>` and
+`enter <keyword>` still work through the keyword, but the lens can't know
+to offer them, and a container's contents aren't modelled (`look in` has
+no tag). This belongs to the floor-item lens: recorded on #92.
+
+#### 8.2 Players as targets
+
+`give`, and any other verb that takes a player, has no handle. The model
+counts players in the room but never names them (pretitles make
+`{roomchars}` names unparseable, `AARDWOLF_DATA_FEEDS.md` §4). The likely
+sources are GMCP: `group` for group members and `comm.channel` senders.
+Neither is in D-121's entity list, so this is filed as its own issue (#93)
+rather than widening S0b.
