@@ -8,7 +8,7 @@ struct ProtelesPathsIsolationTests {
     func homeSandboxed() throws {
         let home = try ProtelesPaths.home()
         if let realDocs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
-            #expect(home.path != realDocs.appendingPathComponent("Proteles").path)
+            #expect(home.path != ProtelesPaths.dataHome(inDocuments: realDocs).path)
         }
         // Confirms the XCTestConfigurationFilePath detection fires in this runner.
         #expect(home.path.hasPrefix(FileManager.default.temporaryDirectory.path))
@@ -19,5 +19,17 @@ struct ProtelesPathsIsolationTests {
         let url = try ProtelesPaths.pluginDatabaseURL(character: "Tester", fileName: "x.db")
         #expect(url.path.hasPrefix(FileManager.default.temporaryDirectory.path))
         #expect(url.lastPathComponent == "x.db")
+    }
+
+    @Test("the data home is Documents/Proteles on macOS, Documents itself on iOS")
+    func dataHomePerPlatform() {
+        let documents = URL(fileURLWithPath: "/tmp/SomeContainer/Documents", isDirectory: true)
+        let home = ProtelesPaths.dataHome(inDocuments: documents)
+        #if os(iOS)
+            #expect(home.standardizedFileURL == documents.standardizedFileURL)
+        #else
+            let expected = documents.appendingPathComponent("Proteles", isDirectory: true)
+            #expect(home.standardizedFileURL == expected.standardizedFileURL)
+        #endif
     }
 }

@@ -234,6 +234,27 @@ jobs:
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "Using simulator: $NAME"
 
+      # The iOS app target (I0b, #94) is XcodeGen-generated, so neither the
+      # scheme above nor `swift build` covers it. A step here rather than its own
+      # job, so a push still asks for no more macOS runners. Built before the
+      # tests so a test failure can't hide an app break. No signing on CI.
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project + build app (iOS simulator)
+        run: |
+          set -euo pipefail
+          cd apps/ProtelesApp_iOS
+          xcodegen generate
+          xcodebuild \
+            -project ProtelesApp_iOS.xcodeproj \
+            -scheme ProtelesApp_iOS \
+            -configuration Debug \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$RUNNER_TEMP/ios-app-dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" \
+            build
+
       # Same wall-clock flake class the macOS job works around (#26), and worse
       # here: a simulator on a few-core runner is slower than native, so the
       # SessionController timer tests and the unreachable-host timeout starve

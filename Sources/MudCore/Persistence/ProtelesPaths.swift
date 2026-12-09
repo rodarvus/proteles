@@ -13,14 +13,17 @@ import Foundation
 ///   Databases/    global, world-wide DBs (mapper Aardwolf.db, S&D SnDdb.db)
 /// ```
 ///
-/// The app is not sandboxed, so `~/Documents` is freely writable. Each accessor
-/// creates the directory on demand.
+/// The macOS app is not sandboxed, so `~/Documents` is freely writable. On iOS
+/// the home is the app container's own `Documents/`, shown in the Files app
+/// (see ``dataHome(inDocuments:)``). Each accessor creates the directory on
+/// demand.
 public enum ProtelesPaths {
     public enum PathError: Error, Equatable {
         case noDocumentsDirectory
     }
 
-    /// `~/Documents/Proteles/` — the data home. Created if missing.
+    /// `~/Documents/Proteles/` on macOS, the container's `Documents/` on iOS —
+    /// the data home. Created if missing.
     ///
     /// Under a test runner this redirects to a temp sandbox so tests never touch
     /// the user's real `~/Documents` (#45). Detection keys on signals present
@@ -35,9 +38,28 @@ public enum ProtelesPaths {
         } else {
             guard let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first
             else { throw PathError.noDocumentsDirectory }
-            base = documents
+            return try ensure(dataHome(inDocuments: documents), fileManager)
         }
         return try ensure(base.appendingPathComponent("Proteles", isDirectory: true), fileManager)
+    }
+
+    /// Where the data home sits inside the user's Documents folder.
+    ///
+    /// - **macOS:** `~/Documents/Proteles/` — the shared `~/Documents` holds
+    ///   other apps' files, so Proteles gets its own folder.
+    /// - **iOS:** the app container's `Documents/` itself. The app exposes it
+    ///   in the Files app (`UIFileSharingEnabled` +
+    ///   `LSSupportsOpeningDocumentsInPlace`), where it already shows as
+    ///   "Proteles"; a `Proteles/` subfolder would read Proteles ▸ Proteles.
+    ///
+    /// Everything below the home (Plugins, Databases, Settings, Recordings, …)
+    /// has the same layout on both. D-134 / I0b step C.
+    public static func dataHome(inDocuments documents: URL) -> URL {
+        #if os(iOS)
+            documents
+        #else
+            documents.appendingPathComponent("Proteles", isDirectory: true)
+        #endif
     }
 
     /// Whether the process is a test runner (never true in the shipped app).

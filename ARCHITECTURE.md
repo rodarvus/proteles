@@ -148,8 +148,10 @@ corpus.
 - **MudOutputView_macOS** — the AppKit/TextKit 2 output view, over MudOutputCore.
 - **C targets:** `CLua` (vendored Lua 5.1.5), `CZlib` (MCCP2), `CLSQLite3`
   (vendored lsqlite3 + a shim avoiding a `lua.h` leak).
-- **App:** `apps/ProtelesApp_macOS/` — XcodeGen-generated (`project.yml`;
-  regenerate with `xcodegen generate`).
+- **Apps:** `apps/ProtelesApp_macOS/` and `apps/ProtelesApp_iOS/` — both
+  XcodeGen-generated (`project.yml`; regenerate with `xcodegen generate`). The
+  iOS app is a diagnostic shell over `AppSession` until I1 (I0b, #94); its data
+  home is the app's own `Documents/`, shown in the Files app.
 
 External deps: `swift-log`, `swift-collections`, `swift-algorithms`, `GRDB`.
 

@@ -1,0 +1,92 @@
+name: ProtelesApp_iOS
+# The iOS app (I0b, #94). For now a diagnostic shell over the shared
+# `AppSession` (MudAppCore): it proves the session stack starts inside the
+# iOS sandbox, before I1 gives it a real UI. See
+# docs/plans/I0B_APP_SHELL_PROPOSAL.md and D-131/D-132/D-134.
+options:
+  bundleIdPrefix: com.proteles
+  deploymentTarget:
+    iOS: "26.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+
+packages:
+  Proteles:
+    path: ../..
+
+targets:
+  ProtelesApp_iOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    # Stamp git provenance into the built Info.plist (BuildInfo), as the macOS
+    # app does, so an iOS recording can say which build produced it.
+    # Best-effort: a source drop with no .git still builds.
+    postCompileScripts:
+      - name: Stamp git provenance
+        basedOnDependencyAnalysis: false
+        script: |
+          set -u
+          PLIST="${TARGET_BUILD_DIR}/${INFOPLIST_PATH}"
+          [ -f "$PLIST" ] || exit 0
+          SHA=$(git -C "${SRCROOT}" rev-parse --short HEAD 2>/dev/null || echo "")
+          if [ -n "$SHA" ]; then
+            if git -C "${SRCROOT}" diff --quiet HEAD 2>/dev/null; then DIRTY=0; else DIRTY=1; fi
+            /usr/libexec/PlistBuddy -c "Add :ProtelesGitCommit string $SHA" "$PLIST" 2>/dev/null \
+              || /usr/libexec/PlistBuddy -c "Set :ProtelesGitCommit $SHA" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Add :ProtelesGitDirty string $DIRTY" "$PLIST" 2>/dev/null \
+              || /usr/libexec/PlistBuddy -c "Set :ProtelesGitDirty $DIRTY" "$PLIST"
+          fi
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Proteles
+        CFBundleName: Proteles
+        # One marketing version across platforms, separate build numbers (D-132).
+        CFBundleShortVersionString: "0.9.0"
+        CFBundleVersion: "1"
+        # Show the app's Documents/ — the data home on iOS (ProtelesPaths,
+        # I0b step C) — in the Files app under On My iPhone/iPad ▸ Proteles,
+        # so plugins and databases can be added and recordings taken off.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UILaunchScreen: {}
+        # iPad: hardware keyboard and pointer events go to the app.
+        UIApplicationSupportsIndirectInputEvents: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    dependencies:
+      - package: Proteles
+        product: MudCore
+      - package: Proteles
+        product: MudUI
+      - package: Proteles
+        product: MudAppCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.proteles.ProtelesApp
+        PRODUCT_NAME: Proteles
+        MARKETING_VERSION: "0.9.0"
+        CURRENT_PROJECT_VERSION: "1"
+        # Universal: iPhone and iPad.
+        TARGETED_DEVICE_FAMILY: "1,2"
+        IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+        # Automatic signing. Simulator builds need no team; device builds get
+        # one from the signing config added in I0b step E′ (D-134).
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
