@@ -60,6 +60,15 @@ struct SplitContainer: View {
         }
     }
 
+    /// The divider's resting hairline: the platform's separator colour.
+    private static var hairlineColor: Color {
+        #if os(macOS)
+            Color(.separatorColor)
+        #else
+            Color(.separator)
+        #endif
+    }
+
     private func divider(index: Int, total: CGFloat) -> some View {
         let active = activeDivider == index
         // A hairline at rest, thickening + accenting on hover/drag, centred in a
@@ -67,7 +76,7 @@ struct SplitContainer: View {
         return ZStack {
             Rectangle().fill(.clear)
             Rectangle()
-                .fill(active ? Color.accentColor : Color(.separatorColor))
+                .fill(active ? Color.accentColor : Self.hairlineColor)
                 .frame(
                     width: axis == .horizontal ? (active ? 2 : 1) : nil,
                     height: axis == .vertical ? (active ? 2 : 1) : nil

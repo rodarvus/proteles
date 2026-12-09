@@ -1,4 +1,4 @@
-# Proteles on iOS — port plan (v0.7 — the iOS phase order)
+# Proteles on iOS — port plan (v0.8 — store presence as its own step)
 
 > **Status: build started 2026-08-21, after the `0.8.8` release.** This is the
 > iOS port plan: what the research found, the product shape, and a
@@ -48,6 +48,12 @@
 > - the tail runs I7 → I8 → I6 → I9 → I10, because I6 needs S&D and the
 >   player's map.
 >
+> **v0.8 changes (2026-12-09, D-134):** TestFlight and the App Store leave
+> I0b and become their own step, placed before I8; the external round moves
+> there from after I1. Until then, builds reach the user by development
+> signing: the Simulator, and the iPad by an Xcode install. I0b's exit is the
+> shell running in the Simulator and installed on the iPad.
+>
 > Remaining contested calls are marked **⚖︎** and collected in §6.
 
 ---
@@ -55,8 +61,8 @@
 ## 0. Summary
 
 Port Proteles to iPhone + iPad as a native SwiftUI/UIKit app over the existing
-`MudCore`, delivered incrementally in small phases, each ending in a TestFlight
-build the user manually tests. The macOS app is untouched and its build stays
+`MudCore`, delivered incrementally in small phases, each ending in a build the user
+manually tests (development-signed until the store step before I8, D-134). The macOS app is untouched and its build stays
 fully independent (sibling app target; conditional package products).
 
 The research (three tracks: codebase audit, mobile-MUD landscape, platform
@@ -717,8 +723,9 @@ S0a commit was checked against iOS.
 ### 4b. The iOS arc
 
 Numbering `I0…I10`, mirroring the macOS build-out's shape. Delivery cadence
-per phase: build → TestFlight internal → user live-tests on device against
-the script → feedback issues filed → next phase.
+per phase: build → install (the Simulator, or the iPad by development
+signing; TestFlight from the store step before I8, D-134) → user live-tests
+against the script → feedback issues filed → next phase.
 
 The list below is in running order, which since D-131 differs from the
 numbering: I7 and I8 run before I6. The numbers stay because the issues
@@ -743,14 +750,15 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
     **before** S0 lands the largest new MudCore subsystem in months, so every S0
     commit is checked against iOS from day one. macOS gates unchanged.
   - **I0b — the app-shell slice, deferred until I1 needs it** (#94). App target,
-    `ProtelesPaths` abstraction, TestFlight pipeline (certificates, App Store
-    Connect record, internal tester), named and versioned per D-132.
+    `ProtelesPaths` abstraction, named and versioned per D-132. (The
+    TestFlight pipeline moved to its own step before I8, D-134.)
     It also moves the session glue iOS needs out of the macOS app target:
     the session wiring in `ContentView`, resume, `NotificationController`,
     the cue and speech controllers, and the completion caches, with no
     change in behaviour on macOS (D-131). Deliberately *not* built during
-    the S-arc: it has no consumer until I1 and would only rot. *Exit:* an installable
-    "empty shell" build on the user's devices.
+    the S-arc: it has no consumer until I1 and would only rot. *Exit:* the
+    "empty shell" runs in the Simulator and installs on the user's iPad by
+    development signing (D-134).
   - **At the I0b/I1 boundary: the tag-family first-use flow (#87, D-130).** It
     offers once to switch on the tag families the state model reads, and
     states that the game's paging goes off with them. It's a wholesale
@@ -765,10 +773,6 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   autologin, a first-milestone `MudOutputView_iOS` on `MudOutputCore`
   (append-only, ANSI-styled, bounded), a plain text field to send commands. Crude by design.
   *Exit:* log in and play a real session, ugly but correct.
-
-- **After I1: the first external TestFlight round (D-131).** The Lua runtime
-  and the bundled plugins run from I1, so Beta App Review sees the surface
-  it will judge before I8 designs plugin import.
 
 - **I2 — Session lifecycle** (#96).
   scenePhase state machine, background grace, disconnect detection, fast
@@ -809,6 +813,12 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   map arrives from the Mac. *Exit:* goto/walkto from the device works live on
   the user's own map.
 
+- **Before I8: store presence and the first external TestFlight round
+  (D-134, amending D-131).** The App Store Connect record and store-name
+  check, distribution signing, an upload script, internal TestFlight, then an
+  external round, so Beta App Review sees the Lua surface it will judge
+  before I8 designs plugin import.
+
 - **I8 — Scripting, plugins & Mac transfer** (#102).
   Scripts editors (portable forms) sized to each device; bundled native
   ports + dinv/leveldb verified on iOS; S&D per the ⚖︎ decision; Files-based
@@ -844,8 +854,8 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   intact rather than deleted.
 
 - **I10 — App Store release engineering** (#104).
-  Review posture for the Lua surface (informed by the external round after
-  I1, D-131) (reviewer notes, 4.7 index if needed, fallback
+  Review posture for the Lua surface (informed by the external round before
+  I8, D-134) (reviewer notes, 4.7 index if needed, fallback
   bundled-only build), screenshots per device class, privacy label, launch.
   *Exit:* Proteles on the App Store.
 
@@ -873,8 +883,9 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   today: reproduce → fail without the fix). The S-arc lands on `main` under
   the normal four macOS gates and is live-verified in daily play before the
   iOS UI phases consume it.
-- Per-phase **manual test scripts** for the user's device testing (TestFlight
-  internal — instant, no beta review), mirroring the macOS live-debugging
+- Per-phase **manual test scripts** for the user's testing (the Simulator and
+  development-signed iPad installs; TestFlight internal from the store step,
+  D-134), mirroring the macOS live-debugging
   loop: recordings stay on (`SessionTranscript` works as-is on iOS), and live
   divergence is diagnosed from transcripts, not assumptions.
 - **Device reality (D-117):** the physical device is an iPad Pro 14″; iPhone
@@ -960,8 +971,9 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
 
 **Resolved (2026-12-09, D-131, the phase review):**
 - ~~What order do the iOS phases run in?~~ → `MudOutputCore` extraction,
-  I0b, #87, I1, external TestFlight, I2, I3, the iOS design north-star, I4,
-  I5, I7, I8, I6, I9, I10 (§4, §4b).
+  I0b, #87, I1, I2, I3, the iOS design north-star, I4, I5, I7, the store
+  step with external TestFlight, I8, I6, I9, I10 (§4, §4b; D-134 moved the
+  external round from after I1).
 
 **Resolved (2026-12-09, D-132):**
 - ~~Naming/versioning~~ → **"Proteles"**, bundle ID `com.proteles.ProtelesApp`

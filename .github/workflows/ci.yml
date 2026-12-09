@@ -190,7 +190,8 @@ jobs:
     #
     # Uses the checked-in MudCore-iOS scheme, NOT the package-wide one: SwiftPM
     # cannot exclude a target per-platform, so the default scheme would drag
-    # MudUI + MudOutputView_macOS (both AppKit-bound) into the build and fail.
+    # MudOutputView_macOS (AppKit-bound) into the build and fail. MudUI is
+    # built here too (build only, since I0b).
     # See .swiftpm/xcode/xcshareddata/xcschemes/MudCore-iOS.xcscheme.
     name: iOS Tests (simulator)
     runs-on: macos-26

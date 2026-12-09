@@ -49,7 +49,9 @@ public struct LevelDBPanelView: View {
             // ScrollView inside); the classic faces keep the shared wrapper.
             switch model.mode {
             case .days:
-                LevelDBDaysView(model: model)
+                #if os(macOS)
+                    LevelDBDaysView(model: model)
+                #endif
                 footer
             case .insights:
                 LevelDBInsightsView(insights: model.insights)

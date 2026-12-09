@@ -1,3 +1,4 @@
+import MudCore
 import SwiftUI
 
 #if !os(macOS)
@@ -11,6 +12,10 @@ import SwiftUI
         var vocabulary: (@MainActor () -> CompletionVocabulary)?
         var spellChecking = false
         var ghostHint = true
+        /// Accepted for API parity with the macOS field; unused here.
+        var autoRepeatLastCommand = false
+        /// Accepted for API parity with the macOS field; unused here.
+        var commandInputEdits: AsyncStream<CommandInputEdit>?
         /// Accepted for API parity with the macOS field; the fallback is fixed-height.
         var onHeightChange: (CGFloat) -> Void = { _ in }
         @State private var command = ""

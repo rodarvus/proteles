@@ -121,7 +121,9 @@ extension ScriptsView {
                     .textFieldStyle(.plain)
                     .focused($groupRenameFocus, equals: group.id)
                     .onSubmit { renamingGroupID = nil }
+                #if os(macOS)
                     .onExitCommand { renamingGroupID = nil }
+                #endif
             } else {
                 Text(group.name.isEmpty ? "Untitled Group" : group.name)
             }

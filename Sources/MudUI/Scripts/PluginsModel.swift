@@ -346,12 +346,23 @@ public final class PluginsModel {
     /// Stage a download from `url` into a temp directory (for the report +
     /// install). Throws on download/extract failure. The caller removes the temp
     /// dir when done.
+    ///
+    /// macOS only for now: `PluginDownloader` extracts with `/usr/bin/ditto`.
+    /// iOS plugin import is designed in I8; until then this throws there.
     public func stageDownload(from url: URL) async throws -> URL {
-        let temp = FileManager.default.temporaryDirectory
-            .appendingPathComponent("plugin-dl-\(UUID().uuidString)", isDirectory: true)
-        try await PluginDownloader.download(from: url, into: temp)
-        return temp
+        #if os(macOS)
+            let temp = FileManager.default.temporaryDirectory
+                .appendingPathComponent("plugin-dl-\(UUID().uuidString)", isDirectory: true)
+            try await PluginDownloader.download(from: url, into: temp)
+            return temp
+        #else
+            throw DownloadUnavailable()
+        #endif
     }
+
+    /// Thrown by ``stageDownload(from:)`` where downloading plugins isn't
+    /// supported yet (iOS, until I8).
+    public struct DownloadUnavailable: Error {}
 
     /// Install a plugin from local `sources` (a folder or loose files) into the
     /// library, enable it for the active world, and re-sync. `origin` overrides

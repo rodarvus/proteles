@@ -6,13 +6,15 @@
 
   SwiftPM cannot exclude a target per-platform. `.when(platforms:)` gates
   target *dependencies*, not target *existence*, so the auto-generated
-  package-wide scheme always builds MudUI and MudOutputView_macOS — both
-  AppKit-bound — and fails for any iOS destination. `-only-testing:MudCoreTests`
+  package-wide scheme always builds MudOutputView_macOS, which is AppKit-bound,
+  and fails for any iOS destination. `-only-testing:MudCoreTests`
   does not help: it filters which tests run, not which targets build.
 
   A scheme naming only the platform-neutral targets (MudCore + MudCoreTests, and
   MudOutputCore + MudOutputCoreTests since #108) is the supported way to build
-  the platform-agnostic half of the package on its own. Run it with:
+  the platform-agnostic half of the package on its own. MudUI joined in I0b
+  (#94), build only: four of MudUITests' files use AppKit, so its tests stay
+  macOS-side. Building MudUI here catches the next macOS-only slip in it. Run it with:
 
     xcodebuild test -scheme MudCore-iOS \
       -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
@@ -29,6 +31,10 @@
          </BuildActionEntry>
          <BuildActionEntry buildForTesting = "YES" buildForRunning = "YES" buildForProfiling = "NO" buildForArchiving = "NO" buildForAnalyzing = "NO">
             <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "MudOutputCore" BuildableName = "MudOutputCore" BlueprintName = "MudOutputCore" ReferencedContainer = "container:">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry buildForTesting = "YES" buildForRunning = "YES" buildForProfiling = "NO" buildForArchiving = "NO" buildForAnalyzing = "NO">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "MudUI" BuildableName = "MudUI" BlueprintName = "MudUI" ReferencedContainer = "container:">
             </BuildableReference>
          </BuildActionEntry>
          <BuildActionEntry buildForTesting = "YES" buildForRunning = "NO" buildForProfiling = "NO" buildForArchiving = "NO" buildForAnalyzing = "NO">
