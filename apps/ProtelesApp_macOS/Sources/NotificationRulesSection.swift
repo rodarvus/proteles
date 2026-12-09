@@ -1,23 +1,6 @@
+import MudAppCore
 import MudCore
 import SwiftUI
-
-/// `[NotificationRule]` ↔ JSON `Data` for `@AppStorage`-backed persistence, so
-/// the Preferences window and the main window observe the same global set via
-/// UserDefaults (consistent with the phase-1 notification prefs).
-extension [NotificationRule] {
-    var encoded: Data {
-        (try? JSONEncoder().encode(self)) ?? Data()
-    }
-
-    static func decoded(from data: Data) -> [NotificationRule] {
-        (try? JSONDecoder().decode([NotificationRule].self, from: data)) ?? []
-    }
-}
-
-/// The UserDefaults key the rule editor + the session-push task share.
-enum NotificationRulesStorage {
-    static let key = "notificationRulesData"
-}
 
 /// Preferences ▸ Notifications — the custom-rule editor (#14). Phase-2 keyword /
 /// channel rules plus phase-3 regex keywords, low-HP and quest-ready triggers,

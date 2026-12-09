@@ -169,28 +169,3 @@ final class RenderStatsBox {
             .compactMap { latestTextHealth[$0]?.transcriptNote(context: context) }
     }
 }
-
-/// A small bounded ring of recent output lines (plain text) — the word source
-/// for Tab completion. A reference type so the scrollback subscription can
-/// append without triggering a SwiftUI re-render of ``ContentView``.
-@MainActor
-final class RecentLineBuffer {
-    private var lines: [String] = []
-    private let capacity: Int
-
-    init(capacity: Int = 250) {
-        self.capacity = capacity
-    }
-
-    func append(_ text: String) {
-        lines.append(text)
-        if lines.count > capacity {
-            lines.removeFirst(lines.count - capacity)
-        }
-    }
-
-    /// Oldest-first, as ``InputCompletion/harvestWords`` expects.
-    var snapshot: [String] {
-        lines
-    }
-}

@@ -10,11 +10,13 @@ import Observation
 /// in-memory index, never the disk.
 @MainActor
 @Observable
-final class PluginCommandCache {
-    @ObservationIgnored private(set) var index = PluginCommandIndex.empty
+public final class PluginCommandCache {
+    @ObservationIgnored public private(set) var index = PluginCommandIndex.empty
     @ObservationIgnored private var lastProfile: UUID?
 
-    func refresh(forProfile id: UUID) {
+    public init() {}
+
+    public func refresh(forProfile id: UUID) {
         if id == lastProfile, !index.verbs.isEmpty { return }
         lastProfile = id
         Task.detached {

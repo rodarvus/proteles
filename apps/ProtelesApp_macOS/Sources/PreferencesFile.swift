@@ -1,4 +1,5 @@
 import Foundation
+import MudAppCore
 import MudCore
 
 /// Mirrors the meaningful app preferences to a hand-editable

@@ -1,4 +1,6 @@
-import AppKit
+#if os(macOS)
+    import AppKit
+#endif
 import AudioToolbox
 import AVFoundation
 import MudCore
@@ -32,7 +34,7 @@ import os
 /// is stopped for the new one. The policy is MudCore's; this player only
 /// reports what starts and finishes.
 @MainActor
-final class CuePlayerController: NSObject, AVAudioPlayerDelegate {
+public final class CuePlayerController: NSObject, AVAudioPlayerDelegate {
     private static let log = Logger(subsystem: "com.proteles", category: "CuePlayer")
 
     /// Players retained until they report finished (AVAudioPlayer stops when
@@ -48,7 +50,11 @@ final class CuePlayerController: NSObject, AVAudioPlayerDelegate {
     /// finish callback here, and the alerts are short.
     private static let systemAlertSlot: Duration = .seconds(1)
 
-    func play(_ cue: SoundCue) {
+    override public init() {
+        super.init()
+    }
+
+    public func play(_ cue: SoundCue) {
         guard cue.volume > 0 else { return }
         switch governor.admit(cue, at: ProcessInfo.processInfo.systemUptime) {
         case .drop:
@@ -64,7 +70,7 @@ final class CuePlayerController: NSObject, AVAudioPlayerDelegate {
         let isAlert = cue.file == SoundCue.systemAlertFile
         guard let url = isAlert ? Self.userAlertSoundURL() : Self.resolve(cue.file) else {
             if isAlert {
-                AudioServicesPlayAlertSound(kSystemSoundID_UserPreferredAlert)
+                playUserAlert()
                 holdSlot(id, for: Self.systemAlertSlot)
             } else if playSystemFallback(for: cue.file) {
                 holdSlot(id, for: Self.systemAlertSlot)
@@ -101,7 +107,7 @@ final class CuePlayerController: NSObject, AVAudioPlayerDelegate {
         }
     }
 
-    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully _: Bool) {
+    public nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully _: Bool) {
         let key = ObjectIdentifier(player) // Sendable; the player itself must not hop actors
         Task { @MainActor in
             guard let id = self.playbackIDs.removeValue(forKey: key) else { return }
@@ -155,16 +161,31 @@ final class CuePlayerController: NSObject, AVAudioPlayerDelegate {
     /// Returns whether an alert played.
     @discardableResult
     private func playSystemFallback(for file: String) -> Bool {
-        guard SoundpackConfig.load(from: try? SoundpackConfig.defaultURL()).systemSoundFallback,
-              let soundName = Self.systemSoundNames[
-                  ((file as NSString).lastPathComponent as NSString).deletingPathExtension
-              ],
-              let sound = NSSound(named: soundName)
-        else {
-            Self.log.debug("cue \(file, privacy: .public) not found; no fallback played")
+        #if os(macOS)
+            guard SoundpackConfig.load(from: try? SoundpackConfig.defaultURL()).systemSoundFallback,
+                  let soundName = Self.systemSoundNames[
+                      ((file as NSString).lastPathComponent as NSString).deletingPathExtension
+                  ],
+                  let sound = NSSound(named: soundName)
+            else {
+                Self.log.debug("cue \(file, privacy: .public) not found; no fallback played")
+                return false
+            }
+            return sound.play()
+        #else
+            // iOS has no named system alerts to fall back on; the bundled
+            // default sounds (tier 3) still play.
+            Self.log.debug("cue \(file, privacy: .public) not found; no fallback on iOS")
             return false
-        }
-        return sound.play()
+        #endif
+    }
+
+    /// The user's own alert sound, when System Settings names none (macOS);
+    /// iOS has no user-preferred alert, so it plays nothing there.
+    private func playUserAlert() {
+        #if os(macOS)
+            AudioServicesPlayAlertSound(kSystemSoundID_UserPreferredAlert)
+        #endif
     }
 
     /// Default cue stem → macOS system alert (`/System/Library/Sounds`),

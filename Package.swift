@@ -14,6 +14,7 @@ let package = Package(
     products: [
         .library(name: "MudCore", targets: ["MudCore"]),
         .library(name: "MudUI", targets: ["MudUI"]),
+        .library(name: "MudAppCore", targets: ["MudAppCore"]),
         .library(name: "MudOutputCore", targets: ["MudOutputCore"]),
         .library(name: "MudOutputView_macOS", targets: ["MudOutputView_macOS"])
     ],
@@ -110,6 +111,14 @@ let package = Package(
         // attributed-string builder, the rendered document (eviction), the
         // coalescing feed and the anchor math. Shared by the macOS view and
         // the iOS view to come; tested on both (the MudCore-iOS scheme).
+        // The session glue both app targets wire around a SessionController
+        // (I0b, D-131/D-134): session construction and resume, the
+        // notification/cue/speech services, the completion caches, and the
+        // stream + preference wiring. Platform-neutral; builds for iOS.
+        .target(
+            name: "MudAppCore",
+            dependencies: ["MudCore", "MudUI"]
+        ),
         .target(
             name: "MudOutputCore",
             dependencies: [
@@ -134,6 +143,10 @@ let package = Package(
         .testTarget(
             name: "MudUITests",
             dependencies: ["MudUI"]
+        ),
+        .testTarget(
+            name: "MudAppCoreTests",
+            dependencies: ["MudAppCore"]
         ),
         .testTarget(
             name: "MudOutputCoreTests",

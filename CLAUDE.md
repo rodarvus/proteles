@@ -139,7 +139,9 @@ Lua runtime, `SearchAndDestroyHost` over a second dedicated runtime, `Mapper`);
 network, or Lua.
 
 - **MudCore** — platform-agnostic core; builds for macOS and iOS. No UI.
-- **MudUI** — SwiftUI (`#if os(macOS)` for macOS-only parts).
+- **MudUI** — SwiftUI (`#if os(macOS)` for macOS-only parts); builds for iOS.
+- **MudAppCore** — the session glue both apps share: `AppSession`, the
+  notification/cue/speech services, completion caches, `SessionWiring`.
 - **MudOutputCore** — the output view's platform-neutral half (encoders,
   attributed-string builder, rendered document, coalescing feed); macOS + iOS.
 - **MudOutputView_macOS** — AppKit/TextKit 2 output view, over MudOutputCore.
@@ -190,15 +192,16 @@ The linters must be the versions CI pins (`.github/workflows/ci.yml`); a newer
 Homebrew SwiftFormat fails files CI passes. `scripts/install-linters.sh`
 installs the pinned versions into `~/.local/bin`.
 
-When the change touches MudCore, MudOutputCore, `Package.swift`, or `Sources/CLua`,
-also:
+When the change touches MudCore, MudOutputCore, MudUI, MudAppCore,
+`Package.swift`, or `Sources/CLua`, also:
 
 ```sh
 xcodebuild test -scheme MudCore-iOS -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
 ```
 
 `MudCore-iOS` is a checked-in shared scheme containing only the
-platform-neutral targets: MudCore, MudOutputCore and their tests. Don't use the package-wide scheme: it drags in the macOS-only
+platform-neutral targets: MudCore, MudOutputCore and MudAppCore with their
+tests, plus MudUI (build only). Don't use the package-wide scheme: it drags in the macOS-only
 targets and `-only-testing:` doesn't prune the build. A bare `name=` resolves
 against the newest installed iOS runtime, so the device must exist there.
 

@@ -8,15 +8,17 @@ import Observation
 /// — never touched on a keystroke (the ghost reads ``keywords`` in memory).
 @MainActor
 @Observable
-final class ItemCompletionCache {
-    @ObservationIgnored private(set) var keywords: [String] = []
+public final class ItemCompletionCache {
+    @ObservationIgnored public private(set) var keywords: [String] = []
     @ObservationIgnored private var lastCharacter: String?
     @ObservationIgnored private var lastModified: Date?
+
+    public init() {}
 
     /// Refresh from `Databases/<character>/dinv.db`, off the main thread. A no-op
     /// when dinv.db is unchanged since the last read for this character, so it's
     /// safe to call on every connect.
-    func refresh(character: String) {
+    public func refresh(character: String) {
         guard !character.isEmpty,
               let url = try? ProtelesPaths.pluginDatabaseURL(character: character, fileName: "dinv.db")
         else { return }

@@ -1,3 +1,4 @@
+import MudAppCore
 import MudCore
 import SwiftUI
 

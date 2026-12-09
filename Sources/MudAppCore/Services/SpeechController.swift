@@ -1,4 +1,3 @@
-import AppKit
 import AVFoundation
 import MudCore
 import os
@@ -18,7 +17,7 @@ import os
 /// running, a once-per-launch os_log warning fires (the Audio settings pane
 /// shows the visible hint).
 @MainActor
-final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
+public final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
     private static let log = Logger(subsystem: "com.proteles", category: "Speech")
 
     /// When this many utterances are waiting, speech has fallen hopelessly
@@ -35,12 +34,12 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
     /// batch's late delegate callbacks.
     private var pendingUtterances: Set<ObjectIdentifier> = []
 
-    override init() {
+    override public init() {
         super.init()
         synthesizer.delegate = self
     }
 
-    func handle(_ request: SpeechRequest) {
+    public func handle(_ request: SpeechRequest) {
         switch request {
         case .speak(let text, let interrupt):
             speak(text, interrupt: interrupt)
@@ -60,12 +59,12 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
     private func speak(_ text: String, interrupt: Bool) {
         // The package's `tts focus`: drop utterances while Proteles isn't
         // the active app (off by default).
-        if config.quietWhenUnfocused, !NSApp.isActive { return }
+        if config.quietWhenUnfocused, !PlatformApp.isActive { return }
         if config.voiceOverRouting {
             announceViaVoiceOver(text, interrupt: interrupt)
             return
         }
-        if NSWorkspace.shared.isVoiceOverEnabled, !warnedAboutVoiceOver {
+        if PlatformApp.isVoiceOverRunning, !warnedAboutVoiceOver {
             warnedAboutVoiceOver = true
             Self.log.warning("app voice speaking while VoiceOver runs — voiceOverRouting avoids double-speak")
         }
@@ -84,7 +83,7 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
         synthesizer.speak(utterance)
     }
 
-    nonisolated func speechSynthesizer(
+    public nonisolated func speechSynthesizer(
         _: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance
     ) {
         let id = ObjectIdentifier(utterance)
@@ -93,7 +92,7 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
         }
     }
 
-    nonisolated func speechSynthesizer(
+    public nonisolated func speechSynthesizer(
         _: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance
     ) {
         let id = ObjectIdentifier(utterance)
@@ -106,31 +105,21 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
     /// `interrupt` maps to announcement priority (high cuts in; medium queues
     /// per VoiceOver's own policy).
     private func announceViaVoiceOver(_ text: String, interrupt: Bool) {
-        guard let element = NSApp.mainWindow ?? NSApp.windows.first else { return }
-        NSAccessibility.post(
-            element: element,
-            notification: .announcementRequested,
-            userInfo: [
-                .announcement: text,
-                .priority: interrupt
-                    ? NSAccessibilityPriorityLevel.high.rawValue
-                    : NSAccessibilityPriorityLevel.medium.rawValue
-            ]
-        )
+        PlatformApp.announce(text, interrupt: interrupt)
     }
 
     /// Words-per-minute → `AVSpeechUtterance.rate` (0…1). The platform
     /// default rate (0.5) speaks ≈175 wpm, and the scale is roughly linear
     /// below 1.0 — an approximation, but it makes `tts rate 350` mean
     /// "about twice as fast", which is what users tune by ear.
-    static func rate(forWordsPerMinute wordsPerMinute: Int) -> Float {
+    public static func rate(forWordsPerMinute wordsPerMinute: Int) -> Float {
         let normalized = Float(wordsPerMinute) / 175.0 * Float(AVSpeechUtteranceDefaultSpeechRate)
         return min(max(normalized, AVSpeechUtteranceMinimumSpeechRate), AVSpeechUtteranceMaximumSpeechRate)
     }
 
     /// Resolve a configured voice by identifier, then by case-insensitive
     /// name match; nil (or no match) means the system default voice.
-    static func resolveVoice(_ configured: String?) -> AVSpeechSynthesisVoice? {
+    public static func resolveVoice(_ configured: String?) -> AVSpeechSynthesisVoice? {
         guard let configured, !configured.isEmpty else { return nil }
         if let exact = AVSpeechSynthesisVoice(identifier: configured) { return exact }
         let lowered = configured.lowercased()

@@ -1,21 +1,6 @@
+import MudAppCore
 import MudCore
 import SwiftUI
-
-enum ScrollbackPreference {
-    static let key = "scrollbackLineLimit"
-    static let minimumLineCount = 100
-    static let maximumLineCount = 1_000_000
-
-    static var current: ScrollbackLimit {
-        guard let stored = UserDefaults.standard.object(forKey: key) as? Int else {
-            return .limited(ScrollbackLimit.defaultLineCount)
-        }
-        guard stored == 0 || minimumLineCount...maximumLineCount ~= stored else {
-            return .limited(ScrollbackLimit.defaultLineCount)
-        }
-        return ScrollbackLimit(storedValue: stored)
-    }
-}
 
 struct ScrollbackSettingsSection: View {
     private enum RetentionMode: String {

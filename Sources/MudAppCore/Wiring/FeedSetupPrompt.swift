@@ -6,7 +6,7 @@ import SwiftUI
 /// mapper-migration prompt): it presents ``FeedSetupSheet`` for each offer the
 /// session emits, and turns "Clean Aardwolf tag markers" on when the player
 /// accepts, so the families just turned on don't show their raw markers.
-/// `ContentView` already pushes that preference into the session when it
+/// ``SessionWiring`` already pushes that preference into the session when it
 /// changes.
 private struct FeedSetupPrompt: ViewModifier {
     let session: SessionController
@@ -36,7 +36,7 @@ private struct FeedSetupPrompt: ViewModifier {
     }
 }
 
-extension View {
+public extension View {
     /// Present #87's one-time feed-setup offer for `session`.
     func feedSetupPrompt(session: SessionController) -> some View {
         modifier(FeedSetupPrompt(session: session))

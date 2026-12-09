@@ -1,10 +1,9 @@
-import AppKit
 import MudCore
 import UserNotifications
 
-/// Posts ``ProtelesNotification``s from the session as macOS user notifications
+/// Posts ``ProtelesNotification``s from the session as user notifications
 /// (`UNUserNotificationCenter`). Applies the suppress-when-focused policy here
-/// (it knows `NSApp.isActive`); the decision of *what* is notification-worthy
+/// (it asks ``PlatformApp/isActive``); the decision of *what* is notification-worthy
 /// is the pure ``NotificationMatcher`` in MudCore.
 ///
 /// Also the center's delegate: without a delegate answering
@@ -14,18 +13,18 @@ import UserNotifications
 /// wanted-or-not policy is applied in ``post(_:)`` *before* the request
 /// reaches the OS, so anything arriving at `willPresent` should present.
 @MainActor
-final class NotificationController: NSObject, UNUserNotificationCenterDelegate {
+public final class NotificationController: NSObject, UNUserNotificationCenterDelegate {
     private let center = UNUserNotificationCenter.current()
     private var requestedAuthorization = false
 
-    override init() {
+    override public init() {
         super.init()
         center.delegate = self
     }
 
     /// Present banners even while Proteles is frontmost — the app-side focus
     /// policy in ``post(_:)`` already decided this notification is wanted.
-    nonisolated func userNotificationCenter(
+    public nonisolated func userNotificationCenter(
         _: UNUserNotificationCenter,
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
@@ -40,11 +39,11 @@ final class NotificationController: NSObject, UNUserNotificationCenterDelegate {
 
     /// When true, post notifications even while Proteles is frontmost (the user
     /// opted out of suppress-when-focused). Synced from a preference.
-    var notifyWhenFocused = false
+    public var notifyWhenFocused = false
 
     /// Ask for notification permission once (on first enable). Safe to call
     /// repeatedly — the system only prompts the first time.
-    func requestAuthorizationIfNeeded() {
+    public func requestAuthorizationIfNeeded() {
         guard !requestedAuthorization else { return }
         requestedAuthorization = true
         center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
@@ -62,7 +61,7 @@ final class NotificationController: NSObject, UNUserNotificationCenterDelegate {
     /// delivery outcomes back into the session transcript (NOTIF category).
     /// `playCue` plays a posted banner's sound. Runs for the life of the app's
     /// notification task.
-    func consume(from session: SessionController, playCue: @escaping (SoundCue) -> Void) async {
+    public func consume(from session: SessionController, playCue: @escaping (SoundCue) -> Void) async {
         self.playCue = playCue
         onDeliveryOutcome = { [weak session] outcome in
             guard let session else { return }
@@ -78,8 +77,8 @@ final class NotificationController: NSObject, UNUserNotificationCenterDelegate {
     /// silent: its sound is the notification's cue, played here when — and
     /// only when — the banner posts (S1 step 5, Q3 (a)), so it obeys the cue
     /// map's caps and playback discipline instead of being a second path.
-    func post(_ note: ProtelesNotification) {
-        if note.suppressWhenFocused, NSApp.isActive, !notifyWhenFocused {
+    public func post(_ note: ProtelesNotification) {
+        if note.suppressWhenFocused, PlatformApp.isActive, !notifyWhenFocused {
             onDeliveryOutcome?("'\(note.title)' suppressed (app focused, notifyWhenFocused off)")
             return
         }

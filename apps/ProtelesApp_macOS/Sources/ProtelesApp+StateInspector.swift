@@ -18,14 +18,4 @@ extension ProtelesApp {
         }
         .defaultSize(width: 560, height: 600)
     }
-
-    /// A model fed the session's state snapshots for the app's lifetime, so
-    /// the window shows the latest state whenever it opens.
-    static func followActionableState(session: SessionController) -> ActionableStateModel {
-        let model = ActionableStateModel()
-        Task { @MainActor in
-            await model.run(states: session.actionableStates)
-        }
-        return model
-    }
 }

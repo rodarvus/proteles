@@ -135,7 +135,12 @@ corpus.
   replay/recording, GMCP, the scripting engines + Lua runtime, the mapper, and
   the Search-and-Destroy host.
 - **MudUI** — SwiftUI views (cross-platform; macOS bits behind `#if os(macOS)`):
-  status bar, chat, scripts editor, plugins manager, the dock panels.
+  status bar, chat, scripts editor, plugins manager, the dock panels. Builds
+  for iOS too (I0b), with the macOS-only views gated out.
+- **MudAppCore** — the session glue both app targets wire around a session
+  (I0b): `AppSession` (the session, Lua engine, native plugins, persistence
+  and resume), the notification/cue/speech services, the completion caches,
+  and `SessionWiring` (the stream and preference wiring). macOS + iOS.
 - **MudOutputCore** — the output view's platform-neutral half (macOS + iOS):
   the SGR/`@`/HTML encoders, `AttributedStringBuilder`, `RenderedDocument`
   (the line FIFO and batched eviction), `OutputFeed` (render coalescing) and

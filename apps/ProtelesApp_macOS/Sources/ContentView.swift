@@ -1,4 +1,5 @@
 import AppKit
+import MudAppCore
 import MudCore
 import MudOutputView_macOS
 import MudUI
@@ -6,6 +7,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ContentView: View {
+    /// The session and the models built around it (MudAppCore, I0b).
+    let appSession: AppSession
     let session: SessionController
     let worlds: WorldsModel
     let scripts: ScriptsModel
@@ -23,58 +26,22 @@ struct ContentView: View {
     let levels: LevelDBPanelModel
     /// Import/reset hooks for the plugin-owned DBs (dinv, leveldb).
     let pluginDBs: PluginDatabasesModel
-    /// Session-resume (#42): breadcrumb store (refreshed on connect, consumed at
-    /// launch) and the fresh token from the launch that just restarted, if any.
-    let resumeStore: ResumeTokenStore?
-    let resumeToken: ResumeToken?
     /// Auto-updater — we push the live "safe to interrupt" state to it so a
     /// background update check never pops mid-combat (#42, Phase 2b).
     let updater: Updater
-    /// Posts session notifications (tells/mentions) as macOS notifications.
-    @State private var notifications = NotificationController()
-    /// Plays soundpack/plugin cues (#10) from the session's sound stream.
-    @State private var cuePlayer = CuePlayerController()
-    /// Speaks TTS requests (#9) — AVSpeechSynthesizer or VoiceOver routing.
-    @State private var speech = SpeechController()
     @Environment(\.openWindow) var openWindow
     @Environment(\.dismissWindow) var dismissWindow
-    /// Not `private` so the `ContentView+PluginDatabases` extension (separate
-    /// file) can gate import/reset on the live connection state.
-    @State var connectionState: StatusBarView.ConnectionState = .disconnected
-    /// Non-nil while a post-restart reconnect is in flight (#42): the banner text
-    /// ("Updated to vX — reconnecting…" / "Reconnecting…"), cleared on connect.
-    @State var resumeBanner: String?
-    /// A resume note set at launch and flushed to the transcript on the first
-    /// `.connected` (when the recorder is open), so resume is auditable (#42).
-    @State var pendingResumeNote: String?
-    /// Live GMCP snapshot, as an `@Observable` *reference* (#61): the task
-    /// below writes `gmcp.state` per update, but this body never reads it —
-    /// only the leaf views (gauge bar, Character/Group panels) do, so a
-    /// `char.vitals` per swing or `room.info` per room re-renders those
-    /// leaves instead of diffing the whole window (the measured cause of the
-    /// multi-second main-thread stalls during campaign play).
-    @State var gmcp = GMCPStateModel()
-    /// Recent output lines (plain text), the word source for Tab completion.
-    /// A reference holder so appends don't trigger a view re-render.
-    @State var recentLines = RecentLineBuffer()
+    /// The session wiring's state (MudAppCore, I0b): connection state, the
+    /// resume banner, the live GMCP snapshot, the completion sources, and the
+    /// notification/cue/speech services. Owned here as `@State`, as its
+    /// pieces were before; ``SessionWiring`` keeps it current.
+    @State var live = SessionLiveState()
     /// Latest render-frame stats, held by reference (no re-render per flush);
     /// feeds the 10-minute render-health transcript note (#65 follow-up).
     @State var renderStats = RenderStatsBox()
-    /// dinv item-keyword cache for `wear`/`wield`/… completion (#32 B).
-    @State var itemCompletions = ItemCompletionCache()
-    /// Installed plugins' verb + subcommand grammar for completion (#31).
-    @State var pluginCommands = PluginCommandCache()
     /// Drives the "Save Layout…" name prompt.
     @State var showingSavePreset = false
     @State var newPresetName = ""
-    /// "Omit Blank Lines" display preference (View menu); pushed to the session
-    /// on launch and whenever it changes. Same UserDefaults key as the toggle.
-    @AppStorage("omitBlankLines") private var omitBlankLines = false
-    @AppStorage("scriptErrorsInOutput") private var scriptErrorsInOutput = true
-    /// Hide leftover Aardwolf tag lines ({rname}/{coords}/…) from output.
-    @AppStorage("gagTagLines") private var gagTagLines = false
-    /// Rich Exits: clickable exit hyperlinks in the main output (View menu).
-    @AppStorage("richExits") private var richExits = false
     /// Output font size (Appearance preference). Changing it recreates the
     /// output view, which re-renders the scrollback at the new size. Internal
     /// (not private) so `reportOutputGeometry` can read it + the font name for
@@ -82,21 +49,8 @@ struct ContentView: View {
     @AppStorage("outputFontSize") var outputFontSize = 13.0
     /// Output font family ("" = system monospaced). Recreates the output view.
     @AppStorage("outputFontName") var outputFontName = "JetBrains Mono NL"
-    /// Connection preferences (pushed to the session like omitBlankLines).
-    @AppStorage("autoReconnect") private var autoReconnect = true
-    @AppStorage("autoRecordSessions") private var autoRecordSessions = true
     @AppStorage(PerformanceDiagnosticsDefaults.key)
     var performanceDiagnosticsMode = PerformanceDiagnosticsDefaults.defaultMode
-    @AppStorage("keepAlive") private var keepAlive = true
-    /// User session logging (Logging preferences); pushed to the session, takes
-    /// effect on the next connect.
-    @AppStorage("sessionLogging") private var sessionLogging = false
-    @AppStorage("sessionLogFormat") private var sessionLogFormat = "text"
-    /// Notifications (Notifications preferences); pushed to the session.
-    @AppStorage("notificationsEnabled") private var notificationsEnabled = false
-    @AppStorage("notifyOnTells") private var notifyOnTells = true
-    @AppStorage("notifyOnMention") private var notifyOnMention = true
-    @AppStorage(NotificationRulesStorage.key) private var notificationRulesData = Data()
     /// Spell-check squiggles in the command input (General preference). Visual
     /// only; auto-correct/smart-quotes stay off regardless (they'd mangle
     /// commands). Default off — a command line squiggles a lot of game words.
@@ -106,9 +60,6 @@ struct ContentView: View {
     /// (MUSHclient's `auto_repeat`). Off by default — a bare Enter is normally
     /// an Aardwolf prompt-nudge.
     @AppStorage("autoRepeatCommand") private var autoRepeatCommand = false
-    /// Deliver notifications even while Proteles is frontmost (opt-out of
-    /// suppress-when-focused).
-    @AppStorage("notifyWhenFocused") private var notifyWhenFocused = false
     /// Selected colour theme (Appearance preference). Drives the output palette
     /// and the app-wide light/dark chrome appearance.
     @AppStorage("themeID") private var themeID = Theme.default.id
@@ -186,13 +137,17 @@ struct ContentView: View {
         .onChange(of: performanceDiagnosticsMode) { _, _ in
             syncPerformanceDiagnosticsMode(performanceDiagnosticsMode)
         }
-        .task {
-            for await networkState in session.connectionStates {
-                noteConnection(networkState)
-            }
-        }
-        // Keep the resume breadcrumb fresh through a long session (#42).
-        .task { await refreshResumeTokenLoop() }
+        // The session wiring (MudAppCore, I0b): connection state + resume, the
+        // GMCP model, the completion word source, the session preferences,
+        // notifications, cues, speech, button-bar commands, and #87's offer.
+        .sessionWiring(
+            appSession,
+            live: live,
+            // Feed the mid-combat guard for background update checks (#42).
+            onGMCPState: { updater.safeToInterrupt = $0.status?.isSafeToInterrupt ?? true },
+            // Point the Levels panel at this character's leveldb.db (#44).
+            onCharacter: { levels.character = $0 }
+        )
         // Main-thread stall monitor (perf diagnostics) — logs UI-thread hitches
         // to the session transcript. Body lives in the extension (type budget).
         .task { await monitorMainThreadStalls() }
@@ -203,37 +158,6 @@ struct ContentView: View {
         // Periodic render-health note: proves in the transcript whether the
         // rendered document stays capped over a long session (#65 follow-up).
         .task { await renderHealthLoop() }
-        .task {
-            for await snapshot in await session.gmcpState.subscribe() {
-                PerformanceProbe.shared.measure(
-                    "ui.gmcp-model.apply",
-                    events: 1,
-                    thresholdMS: 50
-                ) {
-                    gmcp.state = snapshot
-                }
-                // Feed the mid-combat guard for background update checks (#42).
-                updater.safeToInterrupt = snapshot.status?.isSafeToInterrupt ?? true
-            }
-        }
-        // Feed recent output lines to the Tab-completion word source.
-        .task {
-            for await line in await session.scrollbackStore.subscribe() {
-                recentLines.append(line.text)
-            }
-        }
-        .task(id: scriptErrorsInOutput) {
-            await session.setScriptErrorsInOutput(scriptErrorsInOutput)
-        }
-        .task(id: omitBlankLines) {
-            await session.setOmitBlankLines(omitBlankLines)
-        }
-        .task(id: gagTagLines) {
-            await session.setGagTagLines(gagTagLines)
-        }
-        .task(id: richExits) {
-            await session.setRichExitsEnabled(richExits)
-        }
         // Report the configured output font to scripts (GetAlphaOption("output_font_name")).
         .task(id: outputFontName) {
             await session.setOutputFontName(outputFontName)
@@ -249,54 +173,6 @@ struct ContentView: View {
         }
         .task { await consumeHelpArticles() }
         .task { await consumeMarketCaptures() }
-        .task(id: autoReconnect) {
-            await session.setReconnectEnabled(autoReconnect)
-        }
-        .task(id: autoRecordSessions) {
-            await session.setAutoRecord(autoRecordSessions)
-        }
-        .task(id: keepAlive) {
-            await session.setKeepAliveEnabled(keepAlive)
-        }
-        .task(id: sessionLogging) {
-            await session.setLoggingEnabled(sessionLogging)
-        }
-        .task(id: sessionLogFormat) {
-            await session.setLogFormat(sessionLogFormat == "html" ? .html : .text)
-        }
-        .task(id: notificationsEnabled) {
-            await session.setNotificationsEnabled(notificationsEnabled)
-            if notificationsEnabled { notifications.requestAuthorizationIfNeeded() }
-        }
-        .task(id: "\(notifyOnTells)|\(notifyOnMention)|\(notificationRulesData.hashValue)") {
-            await session.setNotificationRules(tells: notifyOnTells, mention: notifyOnMention)
-            await session.setCustomNotificationRules(.decoded(from: notificationRulesData))
-        }
-        .task(id: notifyWhenFocused) {
-            notifications.notifyWhenFocused = notifyWhenFocused
-        }
-        .task {
-            // A banner's sound is a cue (S1 step 5): the same player as the soundpack.
-            await notifications.consume(from: session) { cuePlayer.play($0) }
-        }
-        .task {
-            // Render soundpack/plugin cues (#10) — AVAudioPlayer one-shots.
-            for await cue in session.soundCues {
-                cuePlayer.play(cue)
-            }
-        }
-        .task {
-            // Speak TTS requests (#9) — app voice or VoiceOver routing.
-            for await request in session.speechRequests {
-                speech.handle(request)
-            }
-        }
-        .task {
-            // Apply script/plugin button-bar changes (#15 v3) to the live bar.
-            for await command in session.buttonCommands {
-                await scripts.applyButtonCommand(command)
-            }
-        }
         .task {
             // Plugin OpenBrowser(url): confirm per plugin (remembering "Always"),
             // then open in the user's browser. The shim already vetted the scheme.
@@ -330,8 +206,6 @@ struct ContentView: View {
         }
         // One-time mapper-migration prompt (D-111).
         .mapMigrationPrompt(session: session)
-        // One-time per-character feed-setup offer (#87).
-        .feedSetupPrompt(session: session)
         .onAppear {
             wireSearchAndDestroy()
             // Bind the mapper at the app root so it's live regardless of which

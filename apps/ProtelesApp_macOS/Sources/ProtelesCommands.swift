@@ -1,4 +1,5 @@
 import AppKit
+import MudAppCore
 import MudCore
 import MudOutputView_macOS
 import MudUI

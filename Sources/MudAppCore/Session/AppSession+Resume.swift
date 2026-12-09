@@ -1,9 +1,8 @@
 import Foundation
 import MudCore
 
-/// Session-resume launch helper (#42). Split out of `ProtelesApp.swift` to keep
-/// it under the size budget.
-extension ProtelesApp {
+/// Session-resume launch helpers (#42), split out of ``AppSession``.
+extension AppSession {
     /// Consume the last-connected resume breadcrumb and, when it's fresh (the
     /// process restarted mid-session — Sparkle update, crash, or quick relaunch),
     /// seed the recent scrollback into `store` **before** persistence attaches so

@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import MudAppCore
 import MudCore
 import MudUI
 import SwiftUI

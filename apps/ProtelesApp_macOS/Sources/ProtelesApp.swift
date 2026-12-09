@@ -1,4 +1,5 @@
 import AppKit
+import MudAppCore
 import MudCore
 import MudOutputView_macOS
 import MudUI
@@ -6,36 +7,17 @@ import SwiftUI
 
 @main
 struct ProtelesApp: App {
-    /// App-level session. Phase 1 places this here so the chrome has a
-    /// stable handle to bind to; in later phases the session lives
-    /// inside a per-window owner along with profile metadata.
-    ///
-    /// `autoRecord: true` during development — every connect captures
-    /// a fully-replayable session to
-    /// `~/Library/Application Support/com.proteles.ProtelesApp/recordings/`.
-    /// Will become opt-in (off by default) ahead of 1.0.
+    /// The session and everything built around it (MudAppCore, I0b): the
+    /// session, its Lua engine, the native plugins, persistence, resume, and
+    /// the models the windows bind to. Built once in `init`.
+    private let appSession: AppSession
+
+    /// The app-level session (``AppSession/session``), held directly because
+    /// most scenes below take it.
     private let session: SessionController
 
-    /// Picks the connection transport (Direct TCP vs Aardwolf's WebSocket
-    /// gateway) per the active world; kept in sync by ``WorldsModel`` and read by
-    /// the session's `makeConnection` factory (#ws).
-    private let transportSelector = TransportSelector()
-
-    /// The shared scripting engine (triggers/aliases/timers/Lua), wired into
-    /// the session. `nil` only if the Lua runtime failed to initialise.
-    private let scriptEngine: ScriptEngine?
-
-    /// On-disk scrollback log under
-    /// `~/Library/Application Support/com.proteles.ProtelesApp/`.
-    private let persistence: ScrollbackPersistence?
-
-    /// On-disk chat-capture log (#57) — the Chat window's history survives
-    /// crashes/updates like scrollback does. `State/chat.sqlite`.
-    private let chatPersistence: ChatPersistence?
-
-    /// Session-resume (#42): the breadcrumb store, and the fresh token consumed
-    /// at launch (non-nil only when the last run was connected and the process
-    /// just restarted — Sparkle update, crash, or quick relaunch).
+    /// Session-resume (#42): the breadcrumb store and the fresh launch token
+    /// (``AppSession/resumeStore`` / ``AppSession/resumeToken``).
     private let resumeStore: ResumeTokenStore?
     private let resumeToken: ResumeToken?
 
@@ -96,75 +78,31 @@ struct ProtelesApp: App {
         PreferencesFile.shared.start()
         ThemeStore.shared.load()
 
-        // Scrollback + chat persistence (split out for the init-length budget).
-        let persistence = Self.makeScrollbackPersistence()
-        self.persistence = persistence
-        let chatPersistence = Self.makeChatPersistence()
-        self.chatPersistence = chatPersistence
-
-        // Scripting engine → session. A failed Lua init disables scripting
-        // but must not stop the app launching.
-        let scriptEngine = try? ScriptEngine()
-        self.scriptEngine = scriptEngine
-        session = SessionController(
-            scrollbackStore: ScrollbackStore(limit: ScrollbackPreference.current),
-            scriptEngine: scriptEngine,
-            autoRecord: true,
-            reconnectPolicy: .standard,
-            logFileURL: { format in ProtelesApp.makeLogURL(format: format) },
-            makeConnection: { [transportSelector] in transportSelector.makeConnection() }
-        )
-
-        // Register the built-in native plugins (ported from the Aardwolf
-        // package). Registration is quick and completes well before connect.
-        if let scriptEngine { Self.registerNativePlugins(on: scriptEngine, session: session) }
-
-        // Profile store → WorldsModel. defaultStoreURL only fails if
-        // Application Support is unavailable (effectively never on
-        // macOS); fall back to a temp file so the app still launches.
-        let storeURL = (try? ProfileStore.defaultStoreURL())
-            ?? FileManager.default.temporaryDirectory
-            .appendingPathComponent("proteles-profiles.json")
-        _worlds = State(initialValue: WorldsModel(
-            store: ProfileStore(url: storeURL),
-            transportSelector: transportSelector
+        // The session, engine, native plugins, persistence and resume — the
+        // same construction, in the same order, now shared with iOS.
+        let appSession = AppSession(providers: .init(
+            dialog: makeScriptDialogProvider(),
+            clipboard: makeClipboardProvider(),
+            miniWindowMenu: MiniWindowMenuProviderFactory.make()
         ))
-        _chat = State(initialValue: ChatModel(
-            store: session.chatStore,
-            policy: session.communicationPolicy,
-            onCommand: { [session] command in await session.configureCommunication(command) }
-        ))
-        _scripts = State(initialValue: ScriptsModel(session: session))
-        _plugins = State(initialValue: PluginsModel(session: session))
-        _luaConsole = State(initialValue: LuaConsoleModel(session: session))
-        _map = State(initialValue: MapPanelModel(session: session))
-        _asciiMap = State(initialValue: MapModel(store: session.mapStore))
-        _actionableState = State(initialValue: Self.followActionableState(session: session))
-
-        // Session resume (#42): consume the breadcrumb and, when resuming,
-        // restore scrollback before persistence attaches (see
-        // ProtelesApp+Resume.swift), then attach persistence for the new session.
-        let resumed = ProtelesApp.resumeOnLaunch(
-            persistence: persistence,
-            store: session.scrollbackStore,
-            chatPersistence: chatPersistence,
-            chatStore: session.chatStore
-        )
-        resumeStore = resumed.store
-        resumeToken = resumed.token
-        ProtelesApp.wireResumeClear(
-            session: session,
-            store: resumed.store,
-            chatPersistence: chatPersistence
-        )
+        self.appSession = appSession
+        session = appSession.session
+        resumeStore = appSession.resumeStore
+        resumeToken = appSession.resumeToken
+        _worlds = State(initialValue: appSession.worlds)
+        _chat = State(initialValue: appSession.chat)
+        _scripts = State(initialValue: appSession.scripts)
+        _plugins = State(initialValue: appSession.plugins)
+        _luaConsole = State(initialValue: appSession.luaConsole)
+        _map = State(initialValue: appSession.map)
+        _asciiMap = State(initialValue: appSession.asciiMap)
+        _actionableState = State(initialValue: appSession.actionableState)
 
         // Single-session client: no window tabbing, so the "Show Tab Bar" /
         // "Show All Tabs" menu items don't clutter the menu bar.
         NSWindow.allowsAutomaticWindowTabbing = false
 
-        Self.wireTerminationSave(
-            session: session, persistence: persistence, chatPersistence: chatPersistence
-        )
+        Self.wireTerminationSave(appSession)
 
         // Opt-in crash/hang diagnostics (MetricKit): subscribe iff the user has
         // enabled it. MetricKit delivers any pending payload shortly after launch.
@@ -178,6 +116,7 @@ struct ProtelesApp: App {
     var body: some Scene {
         WindowGroup("Proteles") {
             ContentView(
+                appSession: appSession,
                 session: session,
                 worlds: worlds,
                 scripts: scripts,
@@ -192,8 +131,6 @@ struct ProtelesApp: App {
                 market: market,
                 levels: levels,
                 pluginDBs: pluginDBs,
-                resumeStore: resumeStore,
-                resumeToken: resumeToken,
                 updater: updater
             )
             .frame(minWidth: 940, minHeight: 500)
@@ -284,7 +221,7 @@ struct ProtelesApp: App {
                 let scripts = scripts
                 Task { @MainActor in
                     await worlds.setActive(profile.id)
-                    ProtelesApp.logContext.worldName = profile.name
+                    SessionLogFiles.context.worldName = profile.name
                     let plan = worlds.autologinPlan(for: profile)
                     await session.disconnect()
                     await scripts.load(forProfile: profile.id)
@@ -383,151 +320,27 @@ struct ProtelesApp: App {
     static let levelsWindowID = "levels"
     static let luaConsoleWindowID = "luaConsole"
 
-    /// `~/Library/Application Support/com.proteles.ProtelesApp/logs` — where
-    /// user session logs are written (used by the log-file builder + the
-    /// "Open Log Folder" menu item).
+    /// `~/Documents/Proteles/Logs/` — the session-log folder (the "Open Log
+    /// Folder" menu item). See ``SessionLogFiles``.
     nonisolated static func logsDirectory() -> URL? {
-        // `~/Documents/Proteles/Logs/` (#43).
-        try? ProtelesPaths.logsDirectory()
+        SessionLogFiles.logsDirectory()
     }
 
-    /// The current world name, set on connect so the (Sendable, off-main) log
-    /// URL closure can place per-world logs without reaching into the UI models.
-    nonisolated static let logContext = LogContext()
-
-    /// Build the session-log URL: a per-world subfolder when enabled, pruning
-    /// old logs to the retention limit first. Called by the session on connect.
-    ///
-    /// Register the built-in native plugins + the dialog/clipboard providers
-    /// (split from `init` for its body-length budget). Registration goes
-    /// through the SESSION so each plugin's `install()` effects apply —
-    /// engine-direct registration dropped them, which meant a launch with
-    /// TTS enabled never pushed the speech policy and the soundpack's
-    /// master mute never reached the cue gate (2026-06-11 regression).
-    private static func registerNativePlugins(on scriptEngine: ScriptEngine, session: SessionController) {
-        Task {
-            await session.registerNativePlugin(AardGMCPHandler())
-            await session.registerNativePlugin(VitalShortcuts())
-            await session.registerNativePlugin(NoteMode())
-            await session.registerNativePlugin(TextSubstitution())
-            await session.registerNativePlugin(CommunicationCapture(policy: session.communicationPolicy))
-            await session.registerNativePlugin(ChatEcho(policy: session.communicationPolicy))
-            await session.registerNativePlugin(Soundpack())
-            await session.registerNativePlugin(TextToSpeech())
-            await session.registerNativePlugin(AsciiMap())
-            await session.registerNativePlugin(ContinentBigmap())
-            await session.registerNativePlugin(TickTimer())
-            await session.registerNativePlugin(URLLinkify())
-            await session.registerNativePlugin(InventorySerialsPlugin())
-            await session.registerNativePlugin(ConsiderFeature())
-            // Native `utils.*` dialogs (msgbox/inputbox/editbox/choose/file
-            // pickers) for shim plugins that pop a dialog.
-            await scriptEngine.setDialogProvider(makeScriptDialogProvider())
-            // Native NSPasteboard for plugin GetClipboard/SetClipboard.
-            await scriptEngine.setClipboardProvider(makeClipboardProvider())
-            // Native synchronous popup for miniwindow WindowMenu.
-            await scriptEngine.setMiniWindowMenuProvider(MiniWindowMenuProviderFactory.make())
-        }
+    /// The current world name for per-world session logs. See ``SessionLogFiles``.
+    nonisolated static var logContext: LogContext {
+        SessionLogFiles.context
     }
 
-    /// Scrollback persistence (#66 → #65 follow-up): a flat JSONL sidecar ring
-    /// (crash safety, 250 ms appends) that backs the resume tail. The former
-    /// SQLite/FTS index was removed — it caused write-amplification incidents
-    /// and had no UI consumer (see ``ScrollbackPersistence``). A failed init
-    /// disables persistence, never the app.
-    private static func makeScrollbackPersistence() -> ScrollbackPersistence? {
-        do {
-            return try ScrollbackPersistence(sidecarURL: ScrollbackSidecar.defaultURL())
-        } catch {
-            NSLog("[Proteles] persistence init failed: \(error)")
-            return nil
-        }
-    }
-
-    /// Chat persistence (#57): its own database + 30-day retention; cold
-    /// 60 s flush cadence (#66).
-    private static func makeChatPersistence() -> ChatPersistence? {
-        do {
-            return try ChatPersistence(
-                database: ChatDatabase(url: ChatDatabase.defaultLocation())
-            )
-        } catch {
-            NSLog("[Proteles] chat persistence init failed: \(error)")
-            return nil
-        }
-    }
-
-    /// Save plugin state on quit (OnPluginSaveState + variable persist) —
-    /// disconnect already saves; quitting while connected must too (`ldb on`
-    /// was lost this way). Also drains both persistence cold paths. Wired via
-    /// ``AppDelegate/onTerminate``.
-    private static func wireTerminationSave(
-        session: SessionController,
-        persistence: ScrollbackPersistence?,
-        chatPersistence: ChatPersistence?
-    ) {
+    /// Save plugin state and drain persistence on quit (``AppSession/saveForTermination()``)
+    /// — disconnect already saves; quitting while connected must too (`ldb on`
+    /// was lost this way). Wired via ``AppDelegate/onTerminate``.
+    private static func wireTerminationSave(_ appSession: AppSession) {
         Task { @MainActor in
             AppDelegate.onTerminate = {
-                await session.savePluginState()
-                await persistence?.flushNow()
-                if let result = await chatPersistence?.flushNow() {
-                    await session.recordNote(
-                        "[chat-persistence] termination \(result.summary)"
-                    )
-                }
+                await appSession.saveForTermination()
             }
         }
     }
-
-    /// **`nonisolated`** (and the helpers it calls): the session invokes this from
-    /// its own actor — *off* the main actor — via the `logFileURL` closure. SwiftUI's
-    /// `App` protocol is `@MainActor`, which otherwise infers `@MainActor` onto every
-    /// `ProtelesApp` member, so the off-main call trapped at runtime
-    /// (`dispatch_assert_queue(main)`) the moment session logging was enabled. The
-    /// work here is pure filesystem + `UserDefaults`, safe to run off-main.
-    nonisolated static func makeLogURL(format: SessionLogFormat) -> URL? {
-        guard let base = logsDirectory() else { return nil }
-        let defaults = UserDefaults.standard
-        let directory = perWorldSubfolder(of: base) ?? base
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        pruneLogs(in: directory, keeping: defaults.object(forKey: "logRetention") as? Int ?? 30)
-        let stamp = logTimestampFormatter.string(from: Date())
-        let ext = format == .html ? "html" : "txt"
-        return directory.appendingPathComponent("session-\(stamp).\(ext)")
-    }
-
-    /// The per-world log subfolder of `base`, or nil when per-world logging is
-    /// off or no world name is set.
-    private nonisolated static func perWorldSubfolder(of base: URL) -> URL? {
-        guard UserDefaults.standard.bool(forKey: "perWorldLogs"),
-              let world = logContext.worldName, !world.isEmpty else { return nil }
-        return base.appendingPathComponent(logFolderName(world), isDirectory: true)
-    }
-
-    /// Delete the oldest `.txt`/`.html` logs in `directory` beyond `keeping`.
-    nonisolated static func pruneLogs(in directory: URL, keeping: Int) {
-        let manager = FileManager.default
-        guard let files = try? manager.contentsOfDirectory(
-            at: directory, includingPropertiesForKeys: nil
-        ) else { return }
-        let logs = files.filter { ["txt", "html"].contains($0.pathExtension.lowercased()) }
-        for url in LogRetention.filesToPrune(logs, keeping: keeping) {
-            try? manager.removeItem(at: url)
-        }
-    }
-
-    /// A filesystem-safe folder name for a world (drops path separators/colons).
-    nonisolated static func logFolderName(_ world: String) -> String {
-        world.components(separatedBy: CharacterSet(charactersIn: "/\\:")).joined(separator: "-")
-    }
-
-    /// `nonisolated`: read from the off-main `makeLogURL` (touched serially on
-    /// the session actor).
-    nonisolated static let logTimestampFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd-HHmmss"
-        return formatter
-    }()
 }
 
 /// Strips the empty "Format" menu AppKit leaves behind even after
