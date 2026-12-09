@@ -45,6 +45,26 @@ struct AttributedStringBuilderPlainTests {
         let attributed = builder.build(line)
         #expect(attributed.string.last == "\n")
     }
+
+    /// AppKit's `monospacedSystemFont(ofSize:weight:)` is declared non-null
+    /// but was caught returning nil in a test process under load; the builder
+    /// stored it and the first `addAttribute(.font, …)` aborted the process.
+    /// Hand the builder that same nil and require a real font on the line.
+    @Test("A nil font from the platform falls back to a real font instead of aborting")
+    func nilFontFallsBack() {
+        let nilFont = unsafeBitCast(PlatformFont?.none, to: PlatformFont.self)
+        let builder = AttributedStringBuilder(palette: .xtermDefault, font: nilFont)
+        let attributed = builder.build(Line(id: LineID(0), text: "abc", runs: [.init(
+            utf16Range: 0..<3,
+            style: StyleAttributes(bold: true)
+        )]))
+        let font = attributed.attribute(.font, at: 0, effectiveRange: nil) as? PlatformFont
+        #expect(font != nil)
+        #expect(font?.pointSize == 13)
+        #expect(font?.fontDescriptor.symbolicTraits.contains(AttributedStringBuilder.boldTrait) == true)
+        let tail = attributed.attribute(.font, at: 3, effectiveRange: nil) as? PlatformFont
+        #expect(tail?.pointSize == 13)
+    }
 }
 
 @Suite("AttributedStringBuilder — styled runs")

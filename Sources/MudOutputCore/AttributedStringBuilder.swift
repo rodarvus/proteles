@@ -34,11 +34,32 @@ public struct AttributedStringBuilder {
         // covers `liga`/`clig`; code ligatures live under `calt`, so we must
         // disable the features on the font itself. The bold/italic variants
         // derive from this base and inherit the setting.
-        let base = Self.disablingLigatures(font)
+        let base = Self.disablingLigatures(Self.usable(font))
         self.font = base
         boldFont = Self.font(base, withTraits: Self.boldTrait)
         italicFont = Self.font(base, withTraits: Self.italicTrait)
         boldItalicFont = Self.font(base, withTraits: [Self.boldTrait, Self.italicTrait])
+    }
+
+    /// The point size of the fallback font, matching the output view's default.
+    static let fallbackPointSize: CGFloat = 13
+
+    /// `font`, or Menlo at ``fallbackPointSize`` when the platform handed us a
+    /// nil font.
+    ///
+    /// AppKit's `monospacedSystemFont(ofSize:weight:)` is declared non-null,
+    /// yet it has been caught returning nil: in a test process under CPU load,
+    /// on the main thread, about one launch in a hundred. Stored as-is, that
+    /// nil aborted the process at the first `addAttribute(.font, …)` in
+    /// ``build(_:)``. Why AppKit returns it is unknown.
+    ///
+    /// The bit-cast to an Optional is how Swift can see a nil its type says
+    /// can't exist; a plain `== nil` on the non-optional is folded away. This
+    /// runs once per builder, never per line.
+    private static func usable(_ font: PlatformFont) -> PlatformFont {
+        if let font = unsafeBitCast(font, to: PlatformFont?.self) { return font }
+        let menlo = CTFontCreateWithName("Menlo" as CFString, fallbackPointSize, nil)
+        return unsafeBitCast(menlo, to: PlatformFont.self) // CTFont is toll-free bridged
     }
 
     #if canImport(AppKit)
