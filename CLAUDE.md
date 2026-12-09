@@ -186,6 +186,10 @@ swiftformat --lint .
 swiftlint --strict
 ```
 
+The linters must be the versions CI pins (`.github/workflows/ci.yml`); a newer
+Homebrew SwiftFormat fails files CI passes. `scripts/install-linters.sh`
+installs the pinned versions into `~/.local/bin`.
+
 When the change touches MudCore, MudOutputCore, `Package.swift`, or `Sources/CLua`,
 also:
 

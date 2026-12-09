@@ -1,0 +1,38 @@
+name: CI requeue
+
+# When a CI run fails only because GitHub never gave a job a macOS runner
+# ("The job was not acquired by Runner of type hosted even after multiple
+# attempts"), re-run its failed jobs, at most twice. Any real failure is left
+# alone. The decision is scripts/ci-requeue.sh; the why is
+# docs/plans/CI_RELIABILITY_PROPOSAL.md.
+#
+# `workflow_run` always runs this file and checks out the default branch, never
+# a pull request's code, so the write token below is not exposed to a fork.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+jobs:
+  requeue:
+    name: Re-queue jobs that never got a runner
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+          sparse-checkout: scripts
+
+      - name: Decide and re-queue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/ci-requeue.sh "${{ github.event.workflow_run.id }}"
