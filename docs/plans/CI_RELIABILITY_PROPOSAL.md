@@ -138,3 +138,15 @@ The last 25 runs (`gh run list`, job annotations):
   new script, replacing your SwiftFormat 0.64.0 on the PATH? Or bump CI's
   pin to 0.64.0 and reformat the 26 files it flags? Recommended: the script.
   A pin bump is a separate, reviewable change with formatting churn.
+
+## 8. Results (2026-12-09)
+
+- **Built as proposed:** `57c516f5` (D-132) and `76ad8200` (CI), pushed.
+- **`gh run rerun --failed` does re-run jobs that were cancelled for want of
+  a runner.** Re-running #108's run (`bf0bc6d5`) re-queued its iOS job as
+  attempt 2.
+- **A flaw the dry-run couldn't show.** CI's concurrency group
+  (`cancel-in-progress`, per ref) treats a re-run as the newest request. So
+  that re-run cancelled the newer run for `76ad8200`. A re-queue of an older
+  run would do the same to a newer push. Fix: `ci-requeue.sh` re-queues only
+  the newest CI run on its branch, and leaves superseded runs alone.

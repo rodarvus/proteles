@@ -27,6 +27,18 @@ if (( attempt >= MAX_ATTEMPT )); then
     exit 0
 fi
 
+# Only the newest CI run on a branch may be re-queued. CI's concurrency group
+# (cancel-in-progress, per ref) treats a re-run as the newest request, so
+# re-running an older run would CANCEL a newer push's run (seen 2026-12-09:
+# re-running bf0bc6d5's run cancelled 76ad8200's). A newer run supersedes it.
+branch=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '.head_branch')
+newest=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=$branch&per_page=1" \
+    --jq '.workflow_runs[0].id')
+if [[ "$newest" != "$RUN_ID" ]]; then
+    echo "run $RUN_ID is superseded on $branch by run $newest; not re-queuing"
+    exit 0
+fi
+
 # Jobs of the latest attempt that did not succeed.
 failed=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" \
     --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral") | "\(.id)\t\(.name)"')
