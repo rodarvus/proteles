@@ -54,6 +54,11 @@
 > signing: the Simulator, and the iPad by an Xcode install. I0b's exit is the
 > shell running in the Simulator and installed on the iPad.
 >
+> **v0.9 changes (2026-12-09, D-135):** I0b exits on the Simulator alone. The
+> first iPad install, and the developer-account setup it triggers, move to
+> I2, the first phase whose exit needs real hardware. I1 runs in the
+> Simulator.
+>
 > Remaining contested calls are marked **⚖︎** and collected in §6.
 
 ---
@@ -757,8 +762,7 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
     the cue and speech controllers, and the completion caches, with no
     change in behaviour on macOS (D-131). Deliberately *not* built during
     the S-arc: it has no consumer until I1 and would only rot. *Exit:* the
-    "empty shell" runs in the Simulator and installs on the user's iPad by
-    development signing (D-134).
+    "empty shell" runs in the Simulator (D-135, amending D-134).
   - **At the I0b/I1 boundary: the tag-family first-use flow (#87, D-130).** It
     offers once to switch on the tag families the state model reads, and
     states that the game's paging goes off with them. It's a wholesale
@@ -778,7 +782,10 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   scenePhase state machine, background grace, disconnect detection, fast
   reconnect + autologin + one-batch resume refill, "you were away" UX, local
   notification on disconnect, copyover safety re-verified on iOS.
-  *Exit:* switching apps and returning feels sane; nothing is lost.
+  Starts with the first iPad install by development signing (D-135): the
+  signing team goes in `apps/ProtelesApp_iOS/Signing.local.xcconfig`, and the
+  first device build registers the App ID and the iPad.
+  *Exit:* switching apps and returning feels sane on the iPad; nothing is lost.
 
 - **I3 — Output view parity** (#97). Port the behaviours over
   `MudOutputCore` (extracted before I0b, D-131): render

@@ -27,6 +27,8 @@ apps/ProtelesApp_macOS/Proteles.entitlements
 apps/ProtelesApp_iOS/ProtelesApp_iOS.xcodeproj/
 apps/ProtelesApp_iOS/Info.plist
 apps/ProtelesApp_iOS/Proteles.entitlements
+# The iOS signing team (I0b step E′): local only. See Signing.xcconfig.
+apps/ProtelesApp_iOS/Signing.local.xcconfig
 
 # macOS
 .DS_Store

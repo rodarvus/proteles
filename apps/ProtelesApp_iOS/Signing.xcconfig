@@ -1,0 +1,14 @@
+// Device signing for the iOS app (I0b step E′, D-134).
+//
+// Simulator builds need no signing team, so this file sets nothing itself.
+// To install on your own iPhone or iPad, create `Signing.local.xcconfig`
+// next to this file (it is git-ignored) containing your team ID:
+//
+//     DEVELOPMENT_TEAM = ABCDE12345
+//
+// Find the team ID in Xcode ▸ Settings ▸ Accounts, or at
+// developer.apple.com ▸ Membership. Signing is automatic: on the first
+// device build Xcode registers the App ID and makes the profile, as long as
+// Xcode is signed into that account and the build passes
+// `-allowProvisioningUpdates`.
+#include? "Signing.local.xcconfig"

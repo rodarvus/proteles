@@ -24,6 +24,10 @@ targets:
   ProtelesApp_iOS:
     type: application
     platform: iOS
+    # The signing team comes from a git-ignored local file (E′, D-134).
+    configFiles:
+      Debug: Signing.xcconfig
+      Release: Signing.xcconfig
     sources:
       - path: Sources
     # Stamp git provenance into the built Info.plist (BuildInfo), as the macOS
@@ -86,7 +90,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         IPHONEOS_DEPLOYMENT_TARGET: "26.0"
         # Automatic signing. Simulator builds need no team; device builds get
-        # one from the signing config added in I0b step E′ (D-134).
+        # it from Signing.local.xcconfig via Signing.xcconfig (E′, D-134).
         CODE_SIGN_STYLE: Automatic
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete

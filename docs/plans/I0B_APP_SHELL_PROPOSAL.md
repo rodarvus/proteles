@@ -170,7 +170,13 @@ around a session:
 - The iOS build number lives in its `project.yml` and is bumped before each
   upload, like macOS.
 
-### E′. Development signing (replaces E, D-134)
+### E′. Development signing (replaces E, D-134; amended by D-135)
+
+> **D-135:** only the inert hook lands in I0b: a tracked `Signing.xcconfig`
+> that includes the git-ignored `Signing.local.xcconfig` if it exists (its
+> comment replaces the separate example file). The first iPad install, and
+> the App ID registration it triggers, move to I2. I0b exits on the
+> Simulator.
 
 - The iOS project reads the signing team from a git-ignored local config
   (`apps/ProtelesApp_iOS/Signing.local.xcconfig`), with a checked-in
@@ -240,8 +246,8 @@ around a session:
 1. **A, then B, each committed after your macOS check:** MudUI on iOS, then the glue move.
 2. **C and D together:** the iOS target, the paths and the shell. I verify it
    in the Simulator myself; it's your check on a device after E.
-3. **E′:** the signing config, then an install on your iPad. *Exit (D-134):*
-   the shell runs in the Simulator and installs on your iPad.
+3. **E′:** the signing hook only. *Exit (D-135, amending D-134):* the shell
+   runs in the Simulator. The first iPad install moves to I2.
 
 ## 8. Questions
 
