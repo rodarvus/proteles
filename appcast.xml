@@ -3,6 +3,22 @@
     <channel>
         <title>Proteles</title>
         <item>
+            <title>0.9.0</title>
+            <pubDate>Wed, 09 Dec 2026 12:16:56 +0000</pubDate>
+            <sparkle:version>57</sparkle:version>
+            <sparkle:shortVersionString>0.9.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="https://rodarvus.github.io/proteles/Proteles-0.9.0.zip" length="16291742" type="application/octet-stream" sparkle:edSignature="GnxZA8idqdLz4do+kYoBdSS/v+8q6ShbVeGUpMLqbSo49Sa2vKBVGHCHyIqc2l3XClcvKDehDEWu93ITKgXnAA=="/>
+            <sparkle:deltas>
+                <enclosure url="https://rodarvus.github.io/proteles/Proteles57-56.delta" sparkle:deltaFrom="56" length="4506514" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="qdOQIIw6/9IiMZLnVyd487N2i6TL28QfY4bro+LkTyPkYfLwsm+X6NjSmGViYMNDsF7Z/Atztgs1snEokQihDQ=="/>
+                <enclosure url="https://rodarvus.github.io/proteles/Proteles57-55.delta" sparkle:deltaFrom="55" length="4592498" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="gY921xPrhTHPk/ksXzTQSPriC18GDWHPoguLSXZ7WL0FiSRuLFzviV3fZ7+CjRUyy9e6TTP/VbzQZnnlJX4WDQ=="/>
+                <enclosure url="https://rodarvus.github.io/proteles/Proteles57-54.delta" sparkle:deltaFrom="54" length="4778618" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="YDxn0tFmO98e3CSMHs/KMPVFjp0BppSLxJeABUEllZSM+13TDKddRmruDcyybmVMmsiOQHQpPMqrcK5TW+EvBA=="/>
+                <enclosure url="https://rodarvus.github.io/proteles/Proteles57-53.delta" sparkle:deltaFrom="53" length="4854898" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="yVC14fb2gD8Ie24rZnuvIUErDMxmLJRnIs25jPsBS/v03lMfO+LBdP7/uTzw09i6fBYWhHBf3/zX6LYVctJJBg=="/>
+                <enclosure url="https://rodarvus.github.io/proteles/Proteles57-52.delta" sparkle:deltaFrom="52" length="4922818" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="WPQ+obAbIxlkLRu/Q0beKFu1LQqPiRyeJlswL1uaseAPkLK6qNvrQxOMh9hwiG/Gi/ExPEFCV1XpTJII2zEPAg=="/>
+            </sparkle:deltas>
+        </item>
+        <item>
             <title>0.8.8</title>
             <pubDate>Thu, 20 Aug 2026 22:48:28 +0100</pubDate>
             <sparkle:version>56</sparkle:version>
@@ -32,22 +48,6 @@
                 <enclosure url="https://rodarvus.github.io/proteles/Proteles55-52.delta" sparkle:deltaFrom="52" length="2158438" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="OoxO9lQm4mWLQQuYk+jWuYZAjYK7ZHkonwNSnHPSBOtUMJ0Xp4w3NAeEPCHWDVHbUgyLFx9fSyVlVF+IV56oDw=="/>
                 <enclosure url="https://rodarvus.github.io/proteles/Proteles55-51.delta" sparkle:deltaFrom="51" length="2311154" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="yqCH476/+hMEusF9VCBhSGPBabn1oH8C6jpZK+yzlOa1TZ078z0oxVk7UiNzYhDgie4EvhmE86ahvdDey4+aDQ=="/>
                 <enclosure url="https://rodarvus.github.io/proteles/Proteles55-50.delta" sparkle:deltaFrom="50" length="2463130" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="sbdhrtHQVtVakM/DnfqJo2KUOEeo4PcdhrySwBQdxXoJyNb1f4L8iHJBFPd0HkhYsPGCtBLRBYxviX+BTC0MAw=="/>
-            </sparkle:deltas>
-        </item>
-        <item>
-            <title>0.8.6</title>
-            <pubDate>Tue, 23 Jun 2026 22:19:24 +0100</pubDate>
-            <sparkle:version>54</sparkle:version>
-            <sparkle:shortVersionString>0.8.6</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://rodarvus.github.io/proteles/Proteles-0.8.6.zip" length="15515443" type="application/octet-stream" sparkle:edSignature="LqfCJOHBTeg0AE7RlacmzZhhvQBu+7slsy37Qrv/6K0X2j1j8vV1R1LdOUWAUerMg4xY11MlQ9YzW/WLdew+CQ=="/>
-            <sparkle:deltas>
-                <enclosure url="https://rodarvus.github.io/proteles/Proteles54-53.delta" sparkle:deltaFrom="53" length="1344442" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="gV0/BQSdUBIQp3+HqR1LF6m2fP3txGrP2/YjhS84zd5RD6HaQuRQuUCD6vPxzo4rs/fbH/8o5J4bJeUsPqOVDw=="/>
-                <enclosure url="https://rodarvus.github.io/proteles/Proteles54-52.delta" sparkle:deltaFrom="52" length="1740230" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="OZmwrmuByaOdGCnSgwRA3VSQ+NQvNZ7933bZFdQtEioGN7csfEDDygbykCupE5JVo7ge3s8IvUMLsa6B1VY8Ag=="/>
-                <enclosure url="https://rodarvus.github.io/proteles/Proteles54-51.delta" sparkle:deltaFrom="51" length="1936286" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="ufhurrjAThvLKHCk5suF5RWYlQpsExRvLmu1VhFy2HEU/8JU7YgUWIC7Ot0oe0WMfTbDAbew/mm83S+ZyPy3Aw=="/>
-                <enclosure url="https://rodarvus.github.io/proteles/Proteles54-50.delta" sparkle:deltaFrom="50" length="2110766" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="zF7gx63QyzZLlSp892IoObkpKanB2Vh/h60V1TvifTEbZqZ/tLk8GZsIanlX8GRQgRDT43zE5PYVsXrHDUfJCA=="/>
-                <enclosure url="https://rodarvus.github.io/proteles/Proteles54-49.delta" sparkle:deltaFrom="49" length="2100278" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="RBF5PmV6oOOx2juKSBhuzf6f7JJn7C8bi+T7mVnprsEhhaR+QAap19652arvQ/oflsPlVMUJjsY735COJqR9AQ=="/>
             </sparkle:deltas>
         </item>
         <item>
