@@ -744,7 +744,7 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
     commit is checked against iOS from day one. macOS gates unchanged.
   - **I0b — the app-shell slice, deferred until I1 needs it** (#94). App target,
     `ProtelesPaths` abstraction, TestFlight pipeline (certificates, App Store
-    Connect record, internal tester), and the naming question (§6, 4) settled.
+    Connect record, internal tester), named and versioned per D-132.
     It also moves the session glue iOS needs out of the macOS app target:
     the session wiring in `ContentView`, resume, `NotificationController`,
     the cue and speech controllers, and the completion caches, with no
@@ -963,6 +963,11 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   I0b, #87, I1, external TestFlight, I2, I3, the iOS design north-star, I4,
   I5, I7, I8, I6, I9, I10 (§4, §4b).
 
+**Resolved (2026-12-09, D-132):**
+- ~~Naming/versioning~~ → **"Proteles"**, bundle ID `com.proteles.ProtelesApp`
+  (shared with macOS, to be confirmed at registration), one marketing version
+  across both apps with separate build numbers.
+
 **Still open (⚖︎):**
 1. **iCloud mechanism**: iCloud Drive app folder (proposed v1) vs CloudKit
    sync (later-phase material) — settled by the I7 prototype.
@@ -971,8 +976,6 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
    Wanted before I8, which now also gates I6 (D-131).
 3. **Location-keepalive** (Blink precedent): offer as an opt-in power feature
    pre-proxy, or skip entirely? (Proposed: skip for 1.0.)
-4. **Naming/versioning**: does iOS ship as "Proteles" v1.0 on its own version
-   line, or track the macOS marketing version?
 
 ---
 
