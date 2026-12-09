@@ -1,4 +1,4 @@
-# Proteles on iOS — port plan (v0.6 — Semantic Core arc complete)
+# Proteles on iOS — port plan (v0.7 — the iOS phase order)
 
 > **Status: build started 2026-08-21, after the `0.8.8` release.** This is the
 > iOS port plan: what the research found, the product shape, and a
@@ -35,6 +35,18 @@
 >
 > I3 opens with an explicit `MudOutputCore` extraction step, and each iOS phase
 > and design constraint now has an issue (#94–#107).
+>
+> **v0.7 changes (2026-12-09, D-131):** the phase review
+> (`IOS_ARC_PHASE_REVIEW.md`) reordered the iOS arc. Phase numbers stay,
+> since the issues cite them:
+> - the `MudOutputCore` extraction moves out of I3 to before I0b, as a
+>   macOS release;
+> - I0b moves the session glue iOS needs out of the macOS app target;
+> - #87 also covers `roomchars` and offers once to send `eqdata`/`slist`;
+> - an external TestFlight round follows I1;
+> - an iOS design north-star precedes I4;
+> - the tail runs I7 → I8 → I6 → I9 → I10, because I6 needs S&D and the
+>   player's map.
 >
 > Remaining contested calls are marked **⚖︎** and collected in §6.
 
@@ -513,6 +525,10 @@ iOS arc `I0…I10` (§4b). Hard ordering constraints — and the only ones:
 - **#87 before I1:** the first-use flow that offers to switch on the tag
   families the state model reads lands at the I0b/I1 boundary, because a
   fresh iOS install is the player with none on (D-130).
+- **`MudOutputCore` before I0b:** I1's first view is built on it (D-131).
+- **I7 and I8 before I6:** a CP played through lenses needs S&D's target
+  list, `xcp` and `go`, and the player's map (D-131).
+- **The iOS design north-star before I4** (D-131).
 
 **macOS 1.0 runs in parallel** with this whole arc. It ships when its UX
 polish against `DESIGN.md` is ready, and it neither gates nor waits for any
@@ -704,6 +720,19 @@ Numbering `I0…I10`, mirroring the macOS build-out's shape. Delivery cadence
 per phase: build → TestFlight internal → user live-tests on device against
 the script → feedback issues filed → next phase.
 
+The list below is in running order, which since D-131 differs from the
+numbering: I7 and I8 run before I6. The numbers stay because the issues
+(#94–#104) cite them.
+
+- **Before I0b: extract `MudOutputCore` (D-131).** Moved here from I3 because
+  I1's first view needs it. The SGR, `@` and HTML encoders,
+  `AttributedStringBuilder`, the style attributes, and `RenderCoordinator`'s
+  eviction, anchoring and coalescing algorithms move out of
+  `MudOutputView_macOS` (§3 item 2), and the macOS view runs on them with no
+  change in behaviour. It ships as an ordinary macOS release. This is the
+  macOS render hot path, so it needs a measurement plan against a same-day
+  Release control before it starts.
+
 - **I0 — Scaffolding & CI.** Split into two slices by D-120, because §1.1's
   measurements showed the first one is roughly a day's work:
   - **I0a — the package/CI slice, done first, before S0.** The two `CLua` build
@@ -715,20 +744,31 @@ the script → feedback issues filed → next phase.
     commit is checked against iOS from day one. macOS gates unchanged.
   - **I0b — the app-shell slice, deferred until I1 needs it** (#94). App target,
     `ProtelesPaths` abstraction, TestFlight pipeline (certificates, App Store
-    Connect record, internal tester). Deliberately *not* built during the S-arc:
-    it has no consumer until I1 and would only rot. *Exit:* an installable
+    Connect record, internal tester), and the naming question (§6, 4) settled.
+    It also moves the session glue iOS needs out of the macOS app target:
+    the session wiring in `ContentView`, resume, `NotificationController`,
+    the cue and speech controllers, and the completion caches, with no
+    change in behaviour on macOS (D-131). Deliberately *not* built during
+    the S-arc: it has no consumer until I1 and would only rot. *Exit:* an installable
     "empty shell" build on the user's devices.
   - **At the I0b/I1 boundary: the tag-family first-use flow (#87, D-130).** It
     offers once to switch on the tag families the state model reads, and
     states that the game's paging goes off with them. It's a wholesale
     recommendation (D-122). It's built in MudCore and MudUI, so macOS
-    players get it too.
+    players get it too. On iOS, S&D (which turns `roomchars` on on macOS)
+    arrives only in I8, so the families include `roomchars`. The flow also
+    offers once to send `eqdata` and `slist`, which nothing in Proteles' own
+    code solicits (D-131).
 
 - **I1 — Connect & read (iPhone-first)** (#95).
   World list (reusing `WorldsModel`), telnet via `NetworkConnection`, Keychain
-  autologin, a first-milestone `MudOutputView_iOS` (append-only, ANSI-styled,
-  bounded), a plain text field to send commands. Crude by design.
+  autologin, a first-milestone `MudOutputView_iOS` on `MudOutputCore`
+  (append-only, ANSI-styled, bounded), a plain text field to send commands. Crude by design.
   *Exit:* log in and play a real session, ugly but correct.
+
+- **After I1: the first external TestFlight round (D-131).** The Lua runtime
+  and the bundled plugins run from I1, so Beta App Review sees the surface
+  it will judge before I8 designs plugin import.
 
 - **I2 — Session lifecycle** (#96).
   scenePhase state machine, background grace, disconnect detection, fast
@@ -736,18 +776,18 @@ the script → feedback issues filed → next phase.
   notification on disconnect, copyover safety re-verified on iOS.
   *Exit:* switching apps and returning feels sane; nothing is lost.
 
-- **I3 — Output view parity** (#97). Two steps:
-  1. **Extract `MudOutputCore`** (§3 item 2) from the macOS output view: the
-     SGR, `@` and HTML encoders, `AttributedStringBuilder`, the style
-     attributes, and `RenderCoordinator`'s eviction, anchoring and coalescing
-     algorithms. The macOS view then runs on it with no change in behaviour.
-     This is the macOS render hot path, so it needs a measurement plan against
-     a same-day Release control before it starts.
-  2. **Port the behaviours** over `MudOutputCore`: render
+- **I3 — Output view parity** (#97). Port the behaviours over
+  `MudOutputCore` (extracted before I0b, D-131): render
   coalescing, eviction-bounded storage, scroll anchoring, selection +
   copy-with-color, tappable links, pinch/manual font sizing.
   *Exit:* a combat burst scrolls smoothly on the user's actual phone;
   scrollback is trustworthy.
+
+- **Before I4: the iOS design north-star (D-131).** Its own document beside
+  `DESIGN.md`, whose principle 5 keeps the macOS one Mac-pure: thumb reach,
+  the stream-first iPhone shape, the dock on iPad, what's one gesture away,
+  drawing on BlowTorch's and MUDRammer's touch lessons (§1.2). I4 and I5
+  build against it.
 
 - **I4 — Command input & touch controls** (#98).
   The real command field (history recall, completion, ghost hint — engines
@@ -761,14 +801,6 @@ the script → feedback issues filed → next phase.
   layout (swipeable/sheet panels) and the iPad panel-dock layout (continuously
   resizable panes, Stage-Manager-safe); layout persistence per world.
   *Exit:* daily-drivable on iPad; iPhone good for a commute session.
-
-- **I6 — Lenses (the semantic-stream UI experiment)** (#100).
-  *Re-scoped by D-118:* the engine already exists (S0a events, S0b state —
-  D-121 makes S0b a prerequisite) — this phase is the **lens UI** on the
-  iPhone layout: lens configuration model, chips/cards over
-  the stream, raw stream always one gesture away. Explicitly experimental:
-  ships behind a toggle, iterated live.
-  *Exit:* the user can play a CP through lenses and judge the idea.
 
 - **I7 — Mapper** (#101).
   Canvas map on touch (pan/zoom/tap-to-walk), texture cache via
@@ -784,6 +816,15 @@ the script → feedback issues filed → next phase.
   bundle over the iCloud-first mechanism (§2.4): profiles, scripts, plugin
   state, user plugins, S&D/dinv DBs.
   *Exit:* the user's real Mac setup runs on the iPad.
+
+- **I6 — Lenses (the semantic-stream UI experiment)** (#100).
+  *Re-scoped by D-118:* the engine already exists (S0a events, S0b state —
+  D-121 makes S0b a prerequisite) — this phase is the **lens UI** on the
+  iPhone layout: lens configuration model, chips/cards over
+  the stream, raw stream always one gesture away. Explicitly experimental:
+  ships behind a toggle, iterated live. Runs after I7 and I8 (D-131): a CP
+  through lenses needs S&D's targets, `xcp` and `go`, and the player's map.
+  *Exit:* the user can play a CP through lenses and judge the idea.
 
 - **I9 — Audio, iOS-native** (#103).
   *Re-scoped again by D-120 — the accessibility half is deferred (§1.6).* What
@@ -803,8 +844,8 @@ the script → feedback issues filed → next phase.
   intact rather than deleted.
 
 - **I10 — App Store release engineering** (#104).
-  External TestFlight round (forces an early Beta App Review look), review
-  posture for the Lua surface (reviewer notes, 4.7 index if needed, fallback
+  Review posture for the Lua surface (informed by the external round after
+  I1, D-131) (reviewer notes, 4.7 index if needed, fallback
   bundled-only build), screenshots per device class, privacy label, launch.
   *Exit:* Proteles on the App Store.
 
@@ -917,11 +958,17 @@ the script → feedback issues filed → next phase.
 - ~~Does `TriggerEngine` join the layer?~~ → **yes, later**: post-S0b work with
   its own proposal and issue (§1.5).
 
+**Resolved (2026-12-09, D-131, the phase review):**
+- ~~What order do the iOS phases run in?~~ → `MudOutputCore` extraction,
+  I0b, #87, I1, external TestFlight, I2, I3, the iOS design north-star, I4,
+  I5, I7, I8, I6, I9, I10 (§4, §4b).
+
 **Still open (⚖︎):**
 1. **iCloud mechanism**: iCloud Drive app folder (proposed v1) vs CloudKit
    sync (later-phase material) — settled by the I7 prototype.
 2. **S&D distribution detail**: bundle (needs the author's blessing?) vs
    Files-import vs download-on-request with in-app source viewing under 4.7.
+   Wanted before I8, which now also gates I6 (D-131).
 3. **Location-keepalive** (Blink precedent): offer as an opt-in power feature
    pre-proxy, or skip entirely? (Proposed: skip for 1.0.)
 4. **Naming/versioning**: does iOS ship as "Proteles" v1.0 on its own version
