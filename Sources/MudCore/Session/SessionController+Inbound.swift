@@ -198,7 +198,7 @@ extension SessionController {
     /// packets from the native GMCP handler) so they take the same path.
     func dispatchGMCP(_ message: GMCPMessage) async {
         logTranscript(.gmcp, "\(message.package) \(message.json)")
-        latestGMCPByPackage[message.package.lowercased()] = message.json
+        recordLatestGMCP(message)
         if message.package.lowercased() == "char.status" {
             updateRunningState(fromCharStatus: message.json) // speech quiet-while-running
             markInGameIfNeeded(message.json)
@@ -409,6 +409,7 @@ extension SessionController {
     /// complexity budget: refresh Rich Exits + one-shot enable the Helps tag.
     private func handleRoomInfoSideEffects() async {
         if richExitsEnabled { await refreshRichExits() }
+        await scheduleLoginFeedCheckIfDue()
         if helpCaptureEnabled, !sentHelpsTagOption {
             sentHelpsTagOption = true
             await setAardwolfTagOption(3, on: true) // TELOPT_HELPS

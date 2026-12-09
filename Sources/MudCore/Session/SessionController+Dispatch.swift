@@ -61,6 +61,11 @@ extension SessionController {
             await runLuaConsole(code)
             return
         }
+        // `feeds` (#87) is Proteles' own: the game feeds it reads.
+        if let feeds = FeedsCommand.parse(command) {
+            await runFeedsCommand(feeds)
+            return
+        }
         // Native `mapper …` commands are handled in-app, not sent to the MUD.
         if command.split(separator: " ").first?.lowercased() == "mapper", let mapper {
             await applyScriptEffects(mapper.handleCommand(command))

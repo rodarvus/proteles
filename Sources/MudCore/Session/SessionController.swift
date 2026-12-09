@@ -125,6 +125,11 @@ public actor SessionController {
     public nonisolated let mapperMigrationPrompts: AsyncStream<String>
     nonisolated let mapperMigrationPromptsContinuation: AsyncStream<String>.Continuation
 
+    /// #87's feed setup: the one-time per-character offer, and the request to
+    /// turn clean tag markers on once the player accepts. The app subscribes.
+    public nonisolated let feedSetupEvents: AsyncStream<FeedSetupEvent>
+    nonisolated let feedSetupEventsContinuation: AsyncStream<FeedSetupEvent>.Continuation
+
     /// Script/plugin button-bar changes (`Button.*` / #15); the app applies them
     /// to the live bar + persists.
     public nonisolated let buttonCommands: AsyncStream<ButtonCommand>
@@ -250,6 +255,8 @@ public actor SessionController {
     /// `char.status` plugin broadcasts are held (MUSHclient parity — see
     /// `dispatchGMCP`). Reset on connect.
     var seenCharInGame = false
+    /// #87's per-connection feed check (`SessionController+FeedSetup.swift`).
+    var feedSetup = FeedSetupSession()
     /// **All** MUSHclient plugin initialisation is held until the character is
     /// in-game — the first `char.status` with state ≥ 3 (after the MOTD), the
     /// same signal dinv has always armed on. Plugins probe the server on init
@@ -486,6 +493,8 @@ public actor SessionController {
             AsyncStream<ProtelesNotification>.makeStream(bufferingPolicy: .bufferingNewest(8))
         (mapperMigrationPrompts, mapperMigrationPromptsContinuation) =
             AsyncStream<String>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        (feedSetupEvents, feedSetupEventsContinuation) =
+            AsyncStream<FeedSetupEvent>.makeStream(bufferingPolicy: .bufferingNewest(4))
         (buttonCommands, buttonCommandsContinuation) =
             AsyncStream<ButtonCommand>.makeStream(bufferingPolicy: .bufferingNewest(32))
         (commandInputEdits, commandInputEditsContinuation) =
@@ -502,97 +511,5 @@ public actor SessionController {
         self.loggingEnabled = loggingEnabled
         self.logFormat = logFormat
         self.logFileURL = logFileURL
-    }
-
-    /// True if MCCP2 has been negotiated and the inbound byte stream is
-    /// currently being decompressed.
-    public var isCompressionActive: Bool {
-        pipeline.isCompressionActive
-    }
-
-    /// Open a connection and start the inbound processing pipeline. If
-    /// ``autoRecord`` is true and no manual recording is in progress, opens a
-    /// fresh recording at ``autoRecordingURL`` so the capture starts from byte
-    /// one (covering the telnet + MCCP2 handshake — what makes it replayable).
-    public func connect(
-        to endpoint: NetworkConnection.Endpoint,
-        autologin plan: AutologinPlan? = nil
-    ) async throws {
-        guard connection == nil else {
-            throw SessionError.alreadyConnected
-        }
-        // A fresh user-initiated connect cancels in-flight backoff + latches.
-        reconnectTask?.cancel()
-        reconnectTask = nil
-        isReconnecting = false
-        userInitiatedDisconnect = false
-        expectsCleanClose = false
-        quitSentAt = nil
-        lastEndpoint = endpoint
-        lastAutologinPlan = plan
-
-        try await establish(to: endpoint, autologin: plan, surfaceFailureState: true)
-    }
-
-    /// Establish a connection and start the inbound pipeline. Shared by
-    /// the user-initiated ``connect(to:autologin:)`` and the autoreconnect
-    /// loop. When `surfaceFailureState` is true a failure emits
-    /// `.disconnected`; the reconnect loop passes false so the UI stays on
-    /// `.connecting` between attempts.
-    func establish(
-        to endpoint: NetworkConnection.Endpoint,
-        autologin plan: AutologinPlan?,
-        surfaceFailureState: Bool
-    ) async throws {
-        pipeline.reset()
-        autologin = plan.map { AutologinState(plan: $0, phase: .awaitingUsername) }
-        pluginsConnectFired = false // per-connection; pluginsLoaded persists across reconnects
-        nawsEnabled = false // re-negotiated each connection; the window size itself persists
-        sentExitsTag = false
-        richExitsCardinals = []
-        richExitsCustomExits = []
-        sentHelpsTagOption = false
-        helpCaptureActive = false
-        helpCaptureBuffer = []
-        marketTagCaptureActive = false
-        marketTagCaptureBuffer = []
-        marketCommandCapture = nil
-        queuedMarketCommandCaptures = []
-        recentDisplayedLines = [] // a fresh connection's `tts last` never replays the old session
-        lastSpokenLineText = nil
-        lastSpokenVitals = nil
-        await gmcpState.reset()
-        latestGMCPByPackage.removeAll()
-        // chatStore deliberately NOT reset: chat history is persistent (#57),
-        // so like scrollback it spans reconnects — wiping it here would also
-        // discard a freshly-restored resume backlog on the first connect.
-        await mapStore.reset()
-
-        let conn = makeConnection()
-        connection = conn
-        // Re-publish this connection's state transitions onto the durable
-        // stream so the UI keeps observing across reconnects.
-        stateForwardTask = Task { [weak self] in
-            for await newState in conn.states {
-                await self?.forwardConnectionState(newState)
-            }
-        }
-
-        do {
-            try await conn.connect(to: endpoint)
-        } catch {
-            teardownSession()
-            if surfaceFailureState { updateState(.disconnected) }
-            throw error
-        }
-
-        if autoRecord, recorder == nil, let url = autoRecordingURL() {
-            recorder = try? SessionRecorder(url: url)
-            openTranscript(pairedWith: url)
-        }
-        startSessionLogIfEnabled()
-
-        startProcessingLoop(on: conn)
-        restartTimerLoop()
     }
 }

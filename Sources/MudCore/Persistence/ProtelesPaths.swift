@@ -197,6 +197,15 @@ public enum ProtelesPaths {
         return dir.appendingPathComponent("\(key).json")
     }
 
+    /// `State/characters/` — per-character state Proteles keeps about a
+    /// character's server-side settings (#87's feed setup), one JSON file each.
+    public static func characterStateDirectory(fileManager: FileManager = .default) throws -> URL {
+        try ensure(
+            stateDirectory(fileManager: fileManager).appendingPathComponent("characters", isDirectory: true),
+            fileManager
+        )
+    }
+
     /// `State/diagnostics/` — MetricKit crash/hang payloads (opt-in).
     public static func diagnosticsDirectory(fileManager: FileManager = .default) throws -> URL {
         try ensure(

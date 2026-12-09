@@ -330,6 +330,8 @@ struct ContentView: View {
         }
         // One-time mapper-migration prompt (D-111).
         .mapMigrationPrompt(session: session)
+        // One-time per-character feed-setup offer (#87).
+        .feedSetupPrompt(session: session)
         .onAppear {
             wireSearchAndDestroy()
             // Bind the mapper at the app root so it's live regardless of which
