@@ -525,10 +525,10 @@ iOS arc `I0…I10` (§4b). Hard ordering constraints — and the only ones:
 - **#87 before I1:** the first-use flow that offers to switch on the tag
   families the state model reads lands at the I0b/I1 boundary, because a
   fresh iOS install is the player with none on (D-130).
-- **`MudOutputCore` before I0b:** I1's first view is built on it (D-131).
+- **`MudOutputCore` before I0b** (#108): I1's first view is built on it (D-131).
 - **I7 and I8 before I6:** a CP played through lenses needs S&D's target
   list, `xcp` and `go`, and the player's map (D-131).
-- **The iOS design north-star before I4** (D-131).
+- **The iOS design north-star before I4** (#109, D-131).
 
 **macOS 1.0 runs in parallel** with this whole arc. It ships when its UX
 polish against `DESIGN.md` is ready, and it neither gates nor waits for any
@@ -724,7 +724,7 @@ The list below is in running order, which since D-131 differs from the
 numbering: I7 and I8 run before I6. The numbers stay because the issues
 (#94–#104) cite them.
 
-- **Before I0b: extract `MudOutputCore` (D-131).** Moved here from I3 because
+- **Before I0b: extract `MudOutputCore`** (#108, D-131). Moved here from I3 because
   I1's first view needs it. The SGR, `@` and HTML encoders,
   `AttributedStringBuilder`, the style attributes, and `RenderCoordinator`'s
   eviction, anchoring and coalescing algorithms move out of
@@ -783,7 +783,7 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   *Exit:* a combat burst scrolls smoothly on the user's actual phone;
   scrollback is trustworthy.
 
-- **Before I4: the iOS design north-star (D-131).** Its own document beside
+- **Before I4: the iOS design north-star** (#109, D-131). Its own document beside
   `DESIGN.md`, whose principle 5 keeps the macOS one Mac-pure: thumb reach,
   the stream-first iPhone shape, the dock on iPad, what's one gesture away,
   drawing on BlowTorch's and MUDRammer's touch lessons (§1.2). I4 and I5
