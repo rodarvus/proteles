@@ -1,6 +1,7 @@
 #if os(macOS)
     import AppKit
     import MudCore
+    import MudOutputCore
 
     struct TailReconciliationState {
         static let maximumChecks = 4

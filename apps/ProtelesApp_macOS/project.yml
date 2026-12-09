@@ -110,6 +110,8 @@ targets:
       - package: Proteles
         product: MudUI
       - package: Proteles
+        product: MudOutputCore
+      - package: Proteles
         product: MudOutputView_macOS
       - package: Sparkle
         product: Sparkle

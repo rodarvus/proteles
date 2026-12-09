@@ -1,6 +1,7 @@
 #if os(macOS)
     import AppKit
     import MudCore
+    import MudOutputCore
 
     /// `NSTextView` subclass that adds **Copy with Colour Codes** via a
     /// custom `copyWithCodes(_:)` action.

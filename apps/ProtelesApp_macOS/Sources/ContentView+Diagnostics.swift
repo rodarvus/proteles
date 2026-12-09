@@ -1,4 +1,5 @@
 import MudCore
+import MudOutputCore
 import MudOutputView_macOS
 import SwiftUI
 

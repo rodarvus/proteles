@@ -1,29 +1,26 @@
 #if os(macOS)
     import AppKit
-    import Collections
     import MudCore
+    import MudOutputCore
     import os
 
     /// Bridges a ``ScrollbackStore`` to an `NSTextView`'s `NSTextStorage`
     /// with **render coalescing** and **eviction propagation**.
     ///
-    /// Render coalescing (ARCHITECTURE.md §6.3 / **D-01**): events accumulate in a
-    /// main-actor buffer and are flushed in a single
-    /// `beginEditing` / `endEditing` transaction per frame. A burst of 100
-    /// inbound lines arriving in 100 ms therefore produces ≈6 layout passes,
-    /// not 100.
+    /// Render coalescing (ARCHITECTURE.md §6.3 / **D-01**) is `OutputFeed`'s:
+    /// events accumulate off the main actor and are flushed in a single
+    /// `beginEditing` / `endEditing` transaction per frame.
     ///
-    /// Eviction propagation: when ``ScrollbackStore`` exceeds its
-    /// `maxLines` budget and drops the oldest in-memory line, the
-    /// coordinator deletes the corresponding bytes from the head of
-    /// `NSTextStorage`. Without this, `NSTextStorage` grows unbounded — the
-    /// 57 MB-at-2000-lines spike result from Phase 1's D-04 study was
-    /// almost entirely that.
+    /// Eviction propagation is `RenderedDocument`'s: when ``ScrollbackStore``
+    /// exceeds its `maxLines` budget and drops the oldest in-memory line, the
+    /// corresponding bytes leave the head of `NSTextStorage` (in batches, see
+    /// `RenderedDocument.evictionBatch`). Without this, `NSTextStorage` grows
+    /// unbounded — the 57 MB-at-2000-lines spike result from Phase 1's D-04
+    /// study was almost entirely that.
     ///
-    /// Frame ticker: a `Task` loop sleeping for one frame between flushes.
-    /// Phase 1 chose this over `CADisplayLink` for simplicity; a true
-    /// display-link integration is a later refinement only if profiling
-    /// shows it matters.
+    /// Both live in `MudOutputCore` (#108), shared with the iOS view. This
+    /// class is the AppKit shell over them: scrolling, anchoring geometry,
+    /// the live-tail text view and diagnostics.
     ///
     /// Auto-scroll: if the user was already within
     /// ``autoScrollThreshold`` points of the bottom when a flush starts,
@@ -44,70 +41,32 @@
         /// remains engaged.
         public var autoScrollThreshold: CGFloat = 32
 
-        /// Render-side eviction batching (#65 follow-up). The store evicts at
-        /// its `maxLines` cap and emits one `.evicted` per line; naively we
-        /// deleted that line from the TOP of the `NSTextStorage` on the same
-        /// flush. But a delete at offset 0 invalidates TextKit 2's layout for
-        /// the entire document, and the `scrollToEndOfDocument` that follows
-        /// then estimates the end position over un-laid-out content — landing
-        /// thousands of lines off and jumping the view, then crawling back as
-        /// layout settles. The field signature is unmistakable: the jumping
-        /// begins only after ~45–60 min, i.e. exactly when scrollback fills
-        /// the cap and per-flush eviction starts.
-        ///
-        /// So we DEFER the top-delete: evicted lines stay rendered until
-        /// `evictionBatch` of them accumulate, then we trim them in one edit —
-        /// turning a per-flush invalidation into one per `evictionBatch` lines.
-        /// (Mudlet does exactly this: `TBuffer.mBatchDeleteSize = 1000`.) The
-        /// rendered document is bounded at the store's cap + `evictionBatch`.
-        public var evictionBatch = 1000
+        /// Deferred eviction batch size; see `RenderedDocument.evictionBatch`.
+        public var evictionBatch: Int {
+            get { document.evictionBatch }
+            set { document.evictionBatch = newValue }
+        }
 
-        /// Number of leading ``lineLengths`` entries the store has evicted but
-        /// we have not yet deleted from the `NSTextStorage` (see
-        /// ``evictionBatch``). The first `evictionBacklog` rendered lines are
-        /// logically gone; they're trimmed in one delete once a full batch
-        /// accumulates.
-        private var evictionBacklog = 0
         private var evictionTrimSequence = 0
         private var lastAnchorOutcome = "none"
-        private var configuredLimit = ScrollbackLimit.limited(ScrollbackLimit.defaultLineCount)
-        private var lastLimitChangeOutcome = "none"
         weak var textView: NSTextView?
         var tailReconciliation = TailReconciliationState()
-        private let builder: AttributedStringBuilder
-        private let frameInterval: Duration
+        /// The lines in the main view's storage and how events edit it.
+        private var document: RenderedDocument
+        /// The coalescing intake and frame ticker.
+        private let feed: OutputFeed
         let initialScrollPosition: InitialScrollPosition
-        /// Intake buffer between the off-main store subscription and the
-        /// main-actor frame flush. The subscription pushes here WITHOUT hopping
-        /// to the main actor per event, so a burst (e.g. resume seeding
-        /// hundreds of lines via `appendBatch`) accumulates and the next flush
-        /// renders it in ONE batch. (Previously the subscription did a
-        /// `MainActor.run` per event; on a busy main actor those hops
-        /// interleaved with the frame ticker, so a restored backlog trickled in
-        /// one line per frame instead of filling in a single shot — #42/#65.)
-        private let inbox = EventInbox()
-        private var subscriptionTask: Task<Void, Never>?
-        private var frameTask: Task<Void, Never>?
 
         /// Live-tail split (Mudlet-style): a small bottom pane that always shows
         /// the most recent lines while the user scrolls back through history.
-        /// We retain the last ``tailRetained`` rendered lines and mirror them
-        /// into ``tailTextView`` whenever new output arrives. We deliberately
-        /// keep MORE lines than the pane shows at its default height so the user
+        /// The document retains the recent rendered lines and we mirror them
+        /// into ``tailTextView`` whenever new output arrives. It deliberately
+        /// keeps MORE lines than the pane shows at its default height so the user
         /// can *drag the pane taller* (``SplitOutputContainer``) to read more
         /// combat history without us re-plumbing the buffer — the pane height
         /// clips how many of the retained lines are visible. The pane's
         /// show/hide + size is owned by the view; here we only keep content current.
         private weak var tailTextView: NSTextView?
-        private var tailRetained = 50
-        private var recentLines: Deque<NSAttributedString> = []
-
-        /// FIFO of `(LineID, utf16Length)` for every line currently in
-        /// `NSTextStorage`. On eviction, we pop from the head and delete
-        /// exactly that many UTF-16 code units from the front of the
-        /// storage — the result is that storage stays bounded by
-        /// `ScrollbackStore.maxLines` characters worth of content.
-        private var lineLengths: Deque<(id: LineID, utf16Length: Int)> = []
 
         public init(
             textView: NSTextView,
@@ -118,14 +77,9 @@
             self.textView = textView
             let font = textView.font
                 ?? NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
-            builder = AttributedStringBuilder(palette: palette, font: font)
+            document = RenderedDocument(builder: AttributedStringBuilder(palette: palette, font: font))
+            feed = OutputFeed(frameInterval: frameInterval)
             self.initialScrollPosition = initialScrollPosition
-            self.frameInterval = frameInterval
-        }
-
-        nonisolated deinit {
-            subscriptionTask?.cancel()
-            frameTask?.cancel()
         }
 
         /// Subscribe to a ``ScrollbackStore`` and start the frame ticker.
@@ -147,37 +101,20 @@
             if let storage = textView?.textStorage {
                 storage.setAttributedString(NSAttributedString())
             }
-            lineLengths.removeAll()
-            recentLines.removeAll()
-            inbox.clear()
-            evictionBacklog = 0
+            document.reset(limit: document.configuredLimit)
+            feed.clear()
             // Atomically grab the resident lines + a live event stream, then
             // render the existing buffer up front — so a freshly (re)created
             // view (e.g. after a font-size change) isn't blank.
             let (snapshot, stream) = await store.eventsWithSnapshot()
-            configuredLimit = await store.limit
+            let limit = await store.limit
+            document.reset(limit: limit)
             renderSnapshot(snapshot)
             emitHealth(reason: "attach")
-            // Drain the stream OFF the main actor (Task.detached) into the
-            // thread-safe inbox. This is the load-bearing detail: a plain
-            // `Task {}` here would inherit this @MainActor method's isolation,
-            // so its `for await` would run ON the main actor and interleave
-            // with the frame ticker — flushing one event per frame (the
-            // line-by-line resume trickle, #42/#65). Detached, a burst (resume
-            // seeding via `appendBatch`) lands in the inbox at memory speed and
-            // the next frame drains the whole thing in one flush.
-            let inbox = inbox
-            subscriptionTask = Task.detached {
-                for await event in stream {
-                    inbox.push(event)
-                }
-            }
-            let interval = frameInterval
-            frameTask = Task { @MainActor [weak self] in
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: interval)
-                    self?.flushPending()
-                }
+            // The feed drains the stream off the main actor (the #42/#65
+            // lesson, see `OutputFeed`) and ticks once per frame.
+            feed.start(stream: stream) { [weak self] in
+                self?.flushPending()
             }
         }
 
@@ -185,115 +122,27 @@
         /// call when already detached.
         public func detach() {
             cancelTailReconciliation(reason: "detach")
-            subscriptionTask?.cancel()
-            subscriptionTask = nil
-            frameTask?.cancel()
-            frameTask = nil
+            feed.stop()
         }
 
         /// Wire the live-tail pane: `textView` will mirror the most recent
         /// `lineCount` lines of output. Call once, after construction.
         public func attachTail(textView: NSTextView, lineCount: Int) {
             tailTextView = textView
-            // Retain enough lines to fill a dragged-taller pane (see ``tailRetained``).
-            tailRetained = max(50, lineCount)
+            // Retain enough lines to fill a dragged-taller pane.
+            document.retainTail(lineCount: lineCount)
             refreshTail()
         }
 
         // MARK: - Private
 
         /// Render a batch of already-resident lines in one transaction (used on
-        /// attach to restore the existing buffer). Mirrors the append path in
-        /// ``flushPending`` but skips eviction handling (the snapshot is, by
-        /// definition, within budget).
+        /// attach to restore the existing buffer), then position the view.
         private func renderSnapshot(_ lines: [Line]) {
             guard !lines.isEmpty, let textView, let storage = textView.textStorage else { return }
-            PerformanceProbe.shared.measure(
-                "main-output.snapshot",
-                events: lines.count,
-                thresholdMS: 50
-            ) {
-                storage.beginEditing()
-                for line in lines {
-                    let attributed = builder.build(line)
-                    appendRenderedLine(line.id, attributed: attributed, to: storage)
-                }
-                storage.endEditing()
-            }
-            if recentLines.count > tailRetained {
-                recentLines.removeFirst(recentLines.count - tailRetained)
-            }
+            document.renderSnapshot(lines, into: storage)
             scroll(textView, to: initialScrollPosition)
             refreshTail()
-        }
-
-        /// Trim the deferred-eviction backlog in a single delete once it
-        /// reaches a full ``evictionBatch``, so the layout-invalidating
-        /// top-of-document delete happens once per batch rather than once per
-        /// flush. Must be called inside the storage's `beginEditing` scope.
-        private func trimEvictionBacklog(_ storage: NSTextStorage, force: Bool) -> Int {
-            guard evictionBacklog >= evictionBatch || force && evictionBacklog > 0 else { return 0 }
-            let trimmedLines = evictionBacklog
-            return PerformanceProbe.shared.measure(
-                "main-output.eviction-trim",
-                events: trimmedLines,
-                thresholdMS: 50
-            ) {
-                var evictBytes = 0
-                for index in 0..<trimmedLines {
-                    evictBytes += lineLengths[index].utf16Length
-                }
-                storage.deleteCharacters(in: NSRange(location: 0, length: evictBytes))
-                lineLengths.removeFirst(trimmedLines)
-                evictionBacklog = 0
-                return trimmedLines
-            }
-        }
-
-        /// Remove newest rendered lines after a MUSHclient `DeleteLines` call.
-        /// Must be called inside the storage's `beginEditing` scope.
-        private func removeTail(_ ids: [LineID], from storage: NSTextStorage) {
-            guard !ids.isEmpty else { return }
-            for id in ids.reversed() {
-                guard let tail = lineLengths.last, tail.id == id else { continue }
-                let length = min(tail.utf16Length, storage.length)
-                storage.deleteCharacters(in: NSRange(location: storage.length - length, length: length))
-                lineLengths.removeLast()
-                if !recentLines.isEmpty { recentLines.removeLast() }
-                if !lineLengths.isEmpty {
-                    assert(storage.length > 0 && lineLengths[lineLengths.count - 1].utf16Length > 0)
-                    storage.deleteCharacters(in: NSRange(location: storage.length - 1, length: 1))
-                    lineLengths[lineLengths.count - 1].utf16Length -= 1
-                }
-            }
-        }
-
-        /// Encode logical lines with separators between them, never one after
-        /// the final line. A terminal separator creates an additional empty
-        /// TextKit paragraph, which appears as a wasted output row.
-        private func appendRenderedLine(
-            _ id: LineID,
-            attributed: NSAttributedString,
-            to storage: NSTextStorage
-        ) {
-            assert(attributed.length > 0 && attributed.string.hasSuffix("\n"))
-            let contentLength = max(0, attributed.length - 1)
-            if !lineLengths.isEmpty {
-                let separator = attributed.attributedSubstring(from: NSRange(
-                    location: attributed.length - 1,
-                    length: 1
-                ))
-                storage.append(separator)
-                lineLengths[lineLengths.count - 1].utf16Length += 1
-            }
-            if contentLength > 0 {
-                storage.append(attributed.attributedSubstring(from: NSRange(
-                    location: 0,
-                    length: contentLength
-                )))
-            }
-            lineLengths.append((id: id, utf16Length: contentLength))
-            recentLines.append(attributed)
         }
 
         /// Re-render the live-tail pane from the buffered recent lines. The
@@ -304,17 +153,10 @@
             guard let storage = tailTextView?.textStorage else { return }
             PerformanceProbe.shared.measure(
                 "main-output.tail-refresh",
-                events: recentLines.count,
+                events: document.recentLines.count,
                 thresholdMS: 50
             ) {
-                let combined = NSMutableAttributedString()
-                for line in recentLines {
-                    combined.append(line)
-                }
-                if combined.length > 0, combined.mutableString.hasSuffix("\n") {
-                    combined.deleteCharacters(in: NSRange(location: combined.length - 1, length: 1))
-                }
-                storage.setAttributedString(combined)
+                storage.setAttributedString(document.tailContent())
                 let tailScrollView = tailTextView?.enclosingScrollView as? PassthroughScrollView
                 if let tailScrollView {
                     tailScrollView.scrollToDocumentBottom()
@@ -334,16 +176,14 @@
 
         private func flushPending() {
             guard let textView, let storage = textView.textStorage else { return }
-            let toApply = inbox.drain()
+            let toApply = feed.drain()
             guard !toApply.isEmpty else { return }
             let signpostState = Self.signposter.beginInterval("render-flush")
             defer { Self.signposter.endInterval("render-flush", signpostState) }
 
             let start = ContinuousClock.now
             let followsTail = isFollowingTail(textView)
-            let pendingEvictions = toApply.lazy.map(\.evictionCount).reduce(0, +)
-            let forcedTrim = toApply.contains(where: \.requiresImmediateEvictionTrim)
-            let willTrim = forcedTrim || evictionBacklog + pendingEvictions >= evictionBatch
+            let willTrim = document.willTrim(applying: toApply)
             if willTrim {
                 evictionTrimSequence += 1
             }
@@ -353,7 +193,7 @@
             let reviewOrigin = !followsTail
                 ? textView.enclosingScrollView?.contentView.bounds.origin
                 : nil
-            let mutation = apply(toApply, to: storage, wallNow: Date())
+            let mutation = document.apply(toApply, to: storage, wallNow: Date())
 
             if followsTail {
                 let source = mutation.trimmedLines > 0
@@ -376,65 +216,6 @@
             emitHealth(reason: "flush")
         }
 
-        private func apply(
-            _ events: [ScrollbackEvent],
-            to storage: NSTextStorage,
-            wallNow: Date
-        ) -> FlushMutation {
-            var mutation = FlushMutation()
-            PerformanceProbe.shared.measure(
-                "main-output.storage-edit",
-                events: events.count,
-                thresholdMS: 50
-            ) {
-                storage.beginEditing()
-                for event in events {
-                    switch event {
-                    case .appended(let line):
-                        let attributed = builder.build(line)
-                        appendRenderedLine(line.id, attributed: attributed, to: storage)
-                        if recentLines.count > tailRetained {
-                            recentLines.removeFirst(recentLines.count - tailRetained)
-                        }
-                        mutation.didAppend = true
-                        mutation.appendedCount += 1
-                        mutation.maxArrivalLatency = max(
-                            mutation.maxArrivalLatency,
-                            wallNow.timeIntervalSince(line.timestamp)
-                        )
-                    case .evicted(let id):
-                        guard evictionBacklog < lineLengths.count else { break }
-                        assert(
-                            lineLengths[evictionBacklog].id == id,
-                            "ScrollbackStore eviction order does not match coordinator FIFO"
-                        )
-                        evictionBacklog += 1
-                    case .limitChanged(let limit, let ids):
-                        configuredLimit = limit
-                        mutation.limitChange = (limit.diagnosticLabel, ids.count)
-                        mutation.forceEvictionTrim = true
-                        for id in ids where evictionBacklog < lineLengths.count {
-                            assert(lineLengths[evictionBacklog].id == id)
-                            evictionBacklog += 1
-                        }
-                    case .removedTail(let ids):
-                        mutation.didRemoveTail = true
-                        removeTail(ids, from: storage)
-                    }
-                }
-                mutation.trimmedLines = trimEvictionBacklog(
-                    storage,
-                    force: mutation.forceEvictionTrim
-                )
-                storage.endEditing()
-            }
-            if let change = mutation.limitChange {
-                lastLimitChangeOutcome = "\(change.label)-evicted-\(change.evicted)"
-                    + "-trimmed-\(mutation.trimmedLines)"
-            }
-            return mutation
-        }
-
         /// Emit the frame telemetry (split from ``flushPending`` for the
         /// function-length budget). The live document size travels with every
         /// frame so a field session proves whether the rendered document
@@ -454,7 +235,7 @@
                 flushDuration: flushDuration,
                 appendedLines: appendedCount,
                 maxArrivalLatency: maxArrivalLatency,
-                documentLines: lineLengths.count,
+                documentLines: document.lineCount,
                 documentUTF16Length: documentUTF16Length
             ))
         }
@@ -504,7 +285,7 @@
         }
 
         private var renderedLineSpans: [RenderedLineSpan] {
-            lineLengths.map { RenderedLineSpan(id: $0.id, utf16Length: $0.utf16Length) }
+            document.renderedLineSpans
         }
 
         /// Pin immediately, then let the bounded reconciler confirm that the
@@ -524,7 +305,7 @@
                     surface: "main-output-tail",
                     reason: reason,
                     context: TextViewportHealthContext(
-                        renderedLines: recentLines.count,
+                        renderedLines: document.recentLines.count,
                         pinnedThreshold: 1,
                         extra: "role live-tail"
                     )
@@ -542,11 +323,11 @@
                 surface: "main-output",
                 reason: reason,
                 context: TextViewportHealthContext(
-                    renderedLines: lineLengths.count,
+                    renderedLines: document.lineCount,
                     pinnedThreshold: autoScrollThreshold,
-                    extra: "backlog \(evictionBacklog) tailLines \(recentLines.count) "
-                        + "limit \(configuredLimit.diagnosticLabel) "
-                        + "limitChange \(lastLimitChangeOutcome) mode \(mode) "
+                    extra: "backlog \(document.evictionBacklog) tailLines \(document.recentLines.count) "
+                        + "limit \(document.configuredLimit.diagnosticLabel) "
+                        + "limitChange \(document.lastLimitChangeOutcome) mode \(mode) "
                         + "modeReason \(modeReason) anchor \(lastAnchorOutcome)"
                 )
             )

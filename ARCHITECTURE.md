@@ -136,7 +136,11 @@ corpus.
   the Search-and-Destroy host.
 - **MudUI** — SwiftUI views (cross-platform; macOS bits behind `#if os(macOS)`):
   status bar, chat, scripts editor, plugins manager, the dock panels.
-- **MudOutputView_macOS** — the AppKit/TextKit 2 output view.
+- **MudOutputCore** — the output view's platform-neutral half (macOS + iOS):
+  the SGR/`@`/HTML encoders, `AttributedStringBuilder`, `RenderedDocument`
+  (the line FIFO and batched eviction), `OutputFeed` (render coalescing) and
+  the anchor span math (#108).
+- **MudOutputView_macOS** — the AppKit/TextKit 2 output view, over MudOutputCore.
 - **C targets:** `CLua` (vendored Lua 5.1.5), `CZlib` (MCCP2), `CLSQLite3`
   (vendored lsqlite3 + a shim avoiding a `lua.h` leak).
 - **App:** `apps/ProtelesApp_macOS/` — XcodeGen-generated (`project.yml`;

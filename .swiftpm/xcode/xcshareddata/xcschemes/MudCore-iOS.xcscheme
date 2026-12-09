@@ -10,8 +10,9 @@
   AppKit-bound — and fails for any iOS destination. `-only-testing:MudCoreTests`
   does not help: it filters which tests run, not which targets build.
 
-  A scheme naming only MudCore + MudCoreTests is the supported way to build the
-  platform-agnostic half of the package on its own. Run it with:
+  A scheme naming only the platform-neutral targets (MudCore + MudCoreTests, and
+  MudOutputCore + MudOutputCoreTests since #108) is the supported way to build
+  the platform-agnostic half of the package on its own. Run it with:
 
     xcodebuild test -scheme MudCore-iOS \
       -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
@@ -26,8 +27,16 @@
             <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "MudCore" BuildableName = "MudCore" BlueprintName = "MudCore" ReferencedContainer = "container:">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry buildForTesting = "YES" buildForRunning = "YES" buildForProfiling = "NO" buildForArchiving = "NO" buildForAnalyzing = "NO">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "MudOutputCore" BuildableName = "MudOutputCore" BlueprintName = "MudOutputCore" ReferencedContainer = "container:">
+            </BuildableReference>
+         </BuildActionEntry>
          <BuildActionEntry buildForTesting = "YES" buildForRunning = "NO" buildForProfiling = "NO" buildForArchiving = "NO" buildForAnalyzing = "NO">
             <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "MudCoreTests" BuildableName = "MudCoreTests" BlueprintName = "MudCoreTests" ReferencedContainer = "container:">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry buildForTesting = "YES" buildForRunning = "NO" buildForProfiling = "NO" buildForArchiving = "NO" buildForAnalyzing = "NO">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "MudOutputCoreTests" BuildableName = "MudOutputCoreTests" BlueprintName = "MudOutputCoreTests" ReferencedContainer = "container:">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -36,6 +45,10 @@
       <Testables>
          <TestableReference skipped = "NO">
             <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "MudCoreTests" BuildableName = "MudCoreTests" BlueprintName = "MudCoreTests" ReferencedContainer = "container:">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference skipped = "NO">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "MudOutputCoreTests" BuildableName = "MudOutputCoreTests" BlueprintName = "MudOutputCoreTests" ReferencedContainer = "container:">
             </BuildableReference>
          </TestableReference>
       </Testables>

@@ -2,6 +2,7 @@
     import AppKit
     import Darwin.Mach
     import MudCore
+    import MudOutputCore
     @testable import MudOutputView_macOS
     import Testing
 

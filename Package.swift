@@ -14,6 +14,7 @@ let package = Package(
     products: [
         .library(name: "MudCore", targets: ["MudCore"]),
         .library(name: "MudUI", targets: ["MudUI"]),
+        .library(name: "MudOutputCore", targets: ["MudOutputCore"]),
         .library(name: "MudOutputView_macOS", targets: ["MudOutputView_macOS"])
     ],
     dependencies: [
@@ -105,9 +106,20 @@ let package = Package(
             name: "MudUI",
             dependencies: ["MudCore"]
         ),
+        // The platform-neutral half of the output view (#108): encoders, the
+        // attributed-string builder, the rendered document (eviction), the
+        // coalescing feed and the anchor math. Shared by the macOS view and
+        // the iOS view to come; tested on both (the MudCore-iOS scheme).
+        .target(
+            name: "MudOutputCore",
+            dependencies: [
+                "MudCore",
+                .product(name: "Collections", package: "swift-collections")
+            ]
+        ),
         .target(
             name: "MudOutputView_macOS",
-            dependencies: ["MudCore"]
+            dependencies: ["MudCore", "MudOutputCore"]
         ),
         .testTarget(
             name: "MudCoreTests",
@@ -124,8 +136,12 @@ let package = Package(
             dependencies: ["MudUI"]
         ),
         .testTarget(
+            name: "MudOutputCoreTests",
+            dependencies: ["MudOutputCore"]
+        ),
+        .testTarget(
             name: "MudOutputView_macOSTests",
-            dependencies: ["MudOutputView_macOS"]
+            dependencies: ["MudOutputView_macOS", "MudOutputCore"]
         )
     ],
     swiftLanguageModes: [.v6]

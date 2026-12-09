@@ -1,6 +1,7 @@
 #if os(macOS)
     import AppKit
     import MudCore
+    import MudOutputCore
     import SwiftUI
 
     /// AppKit-backed text view that hosts the streaming MUD output.

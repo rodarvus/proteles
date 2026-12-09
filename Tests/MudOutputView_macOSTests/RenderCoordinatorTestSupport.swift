@@ -1,6 +1,7 @@
 #if os(macOS)
     import AppKit
     import MudCore
+    import MudOutputCore
     @testable import MudOutputView_macOS
     import Testing
 
