@@ -33,6 +33,8 @@ extension SessionController {
             marketCaptureEnabled && captureMarketLine(line)
         }
         if capturedMarket { return LineProcessingSummary(gagged: 1) }
+        // CAPTURE-PANELS STOPGAP (#110): no Help window to strip the help tag.
+        let line = withheldPanelsDisplayLine(line)
         let omitBlank = Self.omitsFromOutput(line, omitBlankLines: omitBlankLines)
         guard let scriptEngine else {
             return await appendLineWithoutGenericScripts(line, omitBlank: omitBlank)

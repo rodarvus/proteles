@@ -30,6 +30,9 @@ extension SessionController {
             if MarketParser.isCloseTag(line.text) {
                 marketTagCaptureActive = false
                 let variant = MarketParser.listVariant(from: marketTagCaptureBuffer)
+                // The lines left the main output without a GAG record; say so.
+                let count = marketTagCaptureBuffer.count
+                recordNote("market: captured a listing (\(count) lines) for the Marketplace window")
                 marketCapturesContinuation.yield(.init(
                     kind: .list(variant),
                     lines: marketTagCaptureBuffer
@@ -86,6 +89,9 @@ extension SessionController {
     private func publishMarketCommandCapture(_ capture: MarketCommandCaptureState) {
         let lines = capture.lines.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
         guard !lines.isEmpty else { return }
+        recordNote(
+            "market: captured command output (\(capture.lines.count) lines) for the Marketplace window"
+        )
         marketCapturesContinuation.yield(.init(kind: capture.kind, lines: lines))
     }
 

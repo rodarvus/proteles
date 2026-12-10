@@ -46,6 +46,9 @@ struct RootView: View {
     /// Load the worlds, then resume a session the app was in when it last
     /// quit, or autoconnect the active world if it asks to.
     private func launch() async {
+        // CAPTURE-PANELS STOPGAP (#110): no Help or Marketplace view on iOS
+        // yet, so keep `help` and market output in the main output.
+        await model.session.withholdCapturePanels()
         await model.worlds.load()
         guard !Self.uiTestArguments.contains(Self.uiTest) else { return }
         await live.resumeOrAutoconnect(model.appSession)

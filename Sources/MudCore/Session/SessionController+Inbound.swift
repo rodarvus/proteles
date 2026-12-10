@@ -440,6 +440,10 @@ extension SessionController {
                 helpCaptureActive = false
                 let article = HelpParser.makeArticle(from: helpCaptureBuffer, isSearch: helpCaptureIsSearch)
                 helpCaptureBuffer = []
+                // The lines left the main output without a GAG record; say so.
+                recordNote(
+                    "help: captured \"\(article.title)\" (\(article.lines.count) lines) for the Help window"
+                )
                 helpArticlesContinuation.yield(article)
                 return true
             }

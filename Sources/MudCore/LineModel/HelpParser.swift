@@ -213,6 +213,13 @@ public enum HelpParser {
         return Line(id: line.id, timestamp: line.timestamp, text: line.text, runs: runs)
     }
 
+    /// `line` without its inline `{helpkeywords}` prefix, styling kept; the
+    /// line unchanged when it has none. Used by the iOS stopgap that shows
+    /// help in the main output (CAPTURE-PANELS STOPGAP, #110).
+    static func strippingKeywordsTag(_ line: Line) -> Line {
+        line.text.contains(helpKeywordsTag) ? stripping(helpKeywordsTag, from: line) : line
+    }
+
     /// Remove the first occurrence of `tag` from `line`'s text, shifting run
     /// ranges so styling survives.
     private static func stripping(_ tag: String, from line: Line) -> Line {

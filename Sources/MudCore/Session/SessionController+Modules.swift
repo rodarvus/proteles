@@ -75,10 +75,11 @@ public extension SessionController {
 
     func applyModuleEnabled(_ enabled: Bool, id: String) async {
         switch id {
+        // CAPTURE-PANELS STOPGAP (#110): no capture without a view to show it.
         case Self.helpModuleID:
-            await setHelpCaptureEnabled(enabled)
+            await setHelpCaptureEnabled(enabled && capturePanelsPresented)
         case Self.marketplaceModuleID:
-            setMarketCaptureEnabled(enabled)
+            setMarketCaptureEnabled(enabled && capturePanelsPresented)
         default:
             guard let scriptEngine else { return }
             await applyScriptEffects(scriptEngine.setNativePluginEnabled(enabled, id: id))

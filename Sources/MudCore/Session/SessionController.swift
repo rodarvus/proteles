@@ -357,6 +357,10 @@ public actor SessionController {
     var helpCaptureBuffer: [Line] = []
     /// Capture Marketplace command output into the Marketplace window.
     public internal(set) var marketCaptureEnabled = true
+    /// CAPTURE-PANELS STOPGAP (#110): false once the app has said it shows no
+    /// Help or Marketplace view (``withholdCapturePanels()``), so neither
+    /// module captures, whatever its setting says.
+    var capturePanelsPresented = true
     var marketTagCaptureActive = false
     var marketTagCaptureBuffer: [Line] = []
     var marketCommandCapture: MarketCommandCaptureState?
