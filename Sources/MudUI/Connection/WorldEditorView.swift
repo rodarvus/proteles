@@ -44,6 +44,10 @@ struct WorldEditorView: View {
                         }
                     }
                     .fixedSize()
+                    #if os(iOS)
+                        // A touch target at least 44 pt tall (the iOS audit, #105).
+                        .frame(minHeight: 44)
+                    #endif
                 }
                 Picker("Encoding", selection: $profile.encoding) {
                     Text("UTF-8").tag(TextEncoding.utf8)

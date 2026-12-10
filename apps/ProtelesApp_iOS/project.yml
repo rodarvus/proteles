@@ -1,8 +1,8 @@
 name: ProtelesApp_iOS
-# The iOS app (I0b, #94). For now a diagnostic shell over the shared
-# `AppSession` (MudAppCore): it proves the session stack starts inside the
-# iOS sandbox, before I1 gives it a real UI. See
-# docs/plans/I0B_APP_SHELL_PROPOSAL.md and D-131/D-132/D-134.
+# The iOS app (I0b #94, I1 #95): the world list, a session screen over the
+# shared `AppSession` (MudAppCore) and the UIKit output view. See
+# docs/plans/I0B_APP_SHELL_PROPOSAL.md, docs/plans/I1_CONNECT_AND_READ_PROPOSAL.md
+# and D-131/D-132/D-134/D-135.
 options:
   bundleIdPrefix: com.proteles
   deploymentTarget:
@@ -30,6 +30,9 @@ targets:
       Release: Signing.xcconfig
     sources:
       - path: Sources
+    scheme:
+      testTargets:
+        - ProtelesApp_iOSUITests
     # Stamp git provenance into the built Info.plist (BuildInfo), as the macOS
     # app does, so an iOS recording can say which build produced it.
     # Best-effort: a source drop with no .git still builds.
@@ -80,6 +83,8 @@ targets:
         product: MudUI
       - package: Proteles
         product: MudAppCore
+      - package: Proteles
+        product: MudOutputView_iOS
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.proteles.ProtelesApp
@@ -94,3 +99,23 @@ targets:
         CODE_SIGN_STYLE: Automatic
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
+
+  # The accessibility audit (#105, D-120): launches the app in the Simulator
+  # and runs `performAccessibilityAudit` on the world list and on an
+  # unconnected session screen. Needs no network. Runs locally and in CI.
+  ProtelesApp_iOSUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    configFiles:
+      Debug: Signing.xcconfig
+      Release: Signing.xcconfig
+    sources:
+      - path: UITests
+    dependencies:
+      - target: ProtelesApp_iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.proteles.ProtelesApp.UITests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "6.0"

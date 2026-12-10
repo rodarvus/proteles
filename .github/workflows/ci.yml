@@ -191,7 +191,8 @@ jobs:
     # Uses the checked-in MudCore-iOS scheme, NOT the package-wide one: SwiftPM
     # cannot exclude a target per-platform, so the default scheme would drag
     # MudOutputView_macOS (AppKit-bound) into the build and fail. MudUI is
-    # built here too (build only, since I0b).
+    # built here too (build only, since I0b); MudOutputView_iOS is built and
+    # tested (I1).
     # See .swiftpm/xcode/xcshareddata/xcschemes/MudCore-iOS.xcscheme.
     name: iOS Tests (simulator)
     runs-on: macos-26
@@ -254,6 +255,20 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/ios-app-dd" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" \
             build
+
+      # The accessibility audit (#105, D-120): the app's UI tests launch it in
+      # the simulator and run `performAccessibilityAudit` on the world list and
+      # the session screen. No network. Reuses the build step's derived data.
+      - name: Accessibility audit (iOS app UI tests)
+        run: |
+          set -euo pipefail
+          cd apps/ProtelesApp_iOS
+          xcodebuild test \
+            -project ProtelesApp_iOS.xcodeproj \
+            -scheme ProtelesApp_iOS \
+            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
+            -derivedDataPath "$RUNNER_TEMP/ios-app-dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY=""
 
       # Same wall-clock flake class the macOS job works around (#26), and worse
       # here: a simulator on a few-core runner is slower than native, so the

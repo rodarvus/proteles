@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// The diagnostic shell's one screen (I0b, #94): what build this is, and
-/// whether the session stack started. Plain on purpose: I1 replaces it.
-struct ShellView: View {
-    let model: ShellModel
+/// What build this is and whether the session stack started: the I0b shell's
+/// facts, kept as a sheet (I1) for matching a recording's `build:` line to a
+/// binary.
+struct DiagnosticsView: View {
+    let model: ClientModel
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
@@ -30,7 +32,13 @@ struct ShellView: View {
                     Text("Shown in the Files app under On My iPhone or On My iPad ▸ Proteles.")
                 }
             }
-            .navigationTitle("Proteles")
+            .navigationTitle("Diagnostics")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
         }
         .task { await model.watchPluginRegistration() }
     }

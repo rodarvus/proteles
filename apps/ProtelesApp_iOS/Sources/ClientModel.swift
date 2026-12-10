@@ -1,16 +1,19 @@
 import Foundation
 import MudAppCore
 import MudCore
+import MudUI
 import Observation
 
-/// What the diagnostic shell reports about the session stack (I0b, #94).
+/// The iOS app's model (I1, #95): the shared session stack, the connect and
+/// send actions the screens call, and the build facts the Diagnostics sheet
+/// shows.
 ///
-/// Built once, at launch. The `AppSession` is constructed exactly as on macOS,
-/// with no platform providers yet (dialogs, clipboard and the miniwindow menu
-/// arrive with the UI phases). Nothing connects: that is I1.
+/// The `AppSession` is constructed exactly as on macOS, with no platform
+/// providers yet (dialogs, clipboard and the miniwindow menu arrive with the
+/// UI phases).
 @MainActor
 @Observable
-final class ShellModel {
+final class ClientModel {
     /// The shared session stack. Held for the app's lifetime.
     @ObservationIgnored let appSession = AppSession(
         providers: .init(dialog: nil, clipboard: nil, miniWindowMenu: nil)
@@ -18,6 +21,47 @@ final class ShellModel {
 
     /// Version, build and git provenance, as recordings print them.
     let build = BuildInfo.current()
+
+    var session: SessionController {
+        appSession.session
+    }
+
+    var worlds: WorldsModel {
+        appSession.worlds
+    }
+
+    // MARK: - Actions
+
+    /// Make `profile` the active world, load its scripts and connect with its
+    /// autologin plan: the same steps as the macOS Worlds window.
+    func connect(to profile: WorldProfile) async {
+        await worlds.setActive(profile.id)
+        SessionLogFiles.context.worldName = profile.name
+        let plan = worlds.autologinPlan(for: profile)
+        await session.disconnect()
+        await appSession.scripts.load(forProfile: profile.id)
+        try? await session.connect(to: profile.endpoint, autologin: plan)
+    }
+
+    /// Reconnect to the active world.
+    func reconnect() async {
+        guard let active = worlds.activeProfile else { return }
+        await connect(to: active)
+    }
+
+    /// A user disconnect: no autoreconnect, and the resume breadcrumb is
+    /// dropped.
+    func disconnect() async {
+        await session.disconnect()
+    }
+
+    /// Send one typed command, exactly as typed.
+    func send(_ command: String) {
+        let session = session
+        Task { try? await session.send(command) }
+    }
+
+    // MARK: - Diagnostics
 
     /// Whether the Lua runtime started (`AppSession.scriptEngine` is nil when
     /// it failed to initialise).
@@ -42,6 +86,7 @@ final class ShellModel {
     /// Poll the native-plugin listing until the count holds steady for a few
     /// readings (or about five seconds pass).
     func watchPluginRegistration() async {
+        guard !pluginCountSettled else { return }
         guard let engine = appSession.scriptEngine else {
             pluginCountSettled = true
             return

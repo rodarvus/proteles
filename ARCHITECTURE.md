@@ -146,12 +146,17 @@ corpus.
   (the line FIFO and batched eviction), `OutputFeed` (render coalescing) and
   the anchor span math (#108).
 - **MudOutputView_macOS** — the AppKit/TextKit 2 output view, over MudOutputCore.
+- **MudOutputView_iOS** — the UIKit/TextKit 2 output view, over MudOutputCore
+  (I1, #95): append-only, bounded, follows the bottom, and exposes one
+  accessibility element per line (D-120). Every source is `#if os(iOS)`, so
+  it compiles to nothing on macOS; it builds and tests in `MudCore-iOS`.
 - **C targets:** `CLua` (vendored Lua 5.1.5), `CZlib` (MCCP2), `CLSQLite3`
   (vendored lsqlite3 + a shim avoiding a `lua.h` leak).
 - **Apps:** `apps/ProtelesApp_macOS/` and `apps/ProtelesApp_iOS/` — both
   XcodeGen-generated (`project.yml`; regenerate with `xcodegen generate`). The
-  iOS app is a diagnostic shell over `AppSession` until I1 (I0b, #94); its data
-  home is the app's own `Documents/`, shown in the Files app.
+  iOS app (I1, #95) is a world list and a session screen (output, command
+  field, toolbar) over `AppSession`, with an accessibility-audit UI-test
+  target; its data home is the app's own `Documents/`, shown in the Files app.
 
 External deps: `swift-log`, `swift-collections`, `swift-algorithms`, `GRDB`.
 

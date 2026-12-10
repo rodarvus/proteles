@@ -1,0 +1,83 @@
+import MudAppCore
+import MudCore
+import MudUI
+import SwiftUI
+
+/// The app's one window: the world list until a session starts, then the
+/// session screen until the user disconnects.
+///
+/// The session wiring (MudAppCore) runs here, above both screens, so the
+/// connection state, resume, GMCP model, notifications, cues and speech keep
+/// running whichever screen is showing, exactly as macOS's `ContentView`
+/// runs it.
+struct RootView: View {
+    let model: ClientModel
+    @State private var live = SessionLiveState()
+    /// Whether the session screen is up. It comes up when a connection
+    /// starts and stays through a dropped link (so the reader keeps the
+    /// output and can reconnect); only Disconnect takes it down.
+    @State private var showsSession = Self.uiTestArguments.contains(Self.uiTestSessionScreen)
+
+    /// UI-test launch arguments (the accessibility audit, #105): `-ProtelesUITest`
+    /// never connects at launch; `-ProtelesUITestSessionScreen` also opens on
+    /// the session screen, unconnected, so it can be audited without a network.
+    private static let uiTestArguments = Set(ProcessInfo.processInfo.arguments)
+    private static let uiTest = "-ProtelesUITest"
+    private static let uiTestSessionScreen = "-ProtelesUITestSessionScreen"
+
+    var body: some View {
+        Group {
+            if showsSession {
+                SessionScreen(model: model, live: live) { showsSession = false }
+            } else {
+                WorldListScreen(model: model) { profile in
+                    showsSession = true
+                    Task { await model.connect(to: profile) }
+                }
+            }
+        }
+        .sessionWiring(model.appSession, live: live)
+        .onChange(of: live.connectionState) { _, state in
+            if state != .disconnected { showsSession = true }
+        }
+        .task { await launch() }
+    }
+
+    /// Load the worlds, then resume a session the app was in when it last
+    /// quit, or autoconnect the active world if it asks to.
+    private func launch() async {
+        await model.worlds.load()
+        guard !Self.uiTestArguments.contains(Self.uiTest) else { return }
+        await live.resumeOrAutoconnect(model.appSession)
+    }
+}
+
+/// The world list (`ConnectionManagerView`, shared with macOS) as the
+/// disconnected screen, with the Diagnostics sheet in reach.
+private struct WorldListScreen: View {
+    let model: ClientModel
+    let onConnect: (WorldProfile) -> Void
+    @State private var showsDiagnostics = false
+
+    var body: some View {
+        ConnectionManagerView(model: model.worlds, onConnect: onConnect)
+            // A bar of its own below the list, so it never covers a row.
+            .safeAreaInset(edge: .bottom) {
+                HStack {
+                    Spacer()
+                    Button {
+                        showsDiagnostics = true
+                    } label: {
+                        Label("Diagnostics", systemImage: "info.circle")
+                    }
+                    .accessibilityIdentifier("diagnostics-button")
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(.bar)
+            }
+            .sheet(isPresented: $showsDiagnostics) {
+                DiagnosticsView(model: model)
+            }
+    }
+}
