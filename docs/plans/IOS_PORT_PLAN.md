@@ -59,6 +59,9 @@
 > I2, the first phase whose exit needs real hardware. I1 runs in the
 > Simulator.
 >
+> **v0.10 changes (2026-12-10):** I3's exit is verified on the iPad, per
+> D-117 (there is no physical iPhone); it read "the user's actual phone".
+>
 > Remaining contested calls are marked **⚖︎** and collected in §6.
 
 ---
@@ -791,8 +794,8 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   `MudOutputCore` (extracted before I0b, D-131): render
   coalescing, eviction-bounded storage, scroll anchoring, selection +
   copy-with-color, tappable links, pinch/manual font sizing.
-  *Exit:* a combat burst scrolls smoothly on the user's actual phone;
-  scrollback is trustworthy.
+  *Exit:* a combat burst scrolls smoothly on the iPad (D-117: no physical
+  iPhone; v0.10); scrollback is trustworthy.
 
 - **Before I4: the iOS design north-star** (#109, D-131). Its own document beside
   `DESIGN.md`, whose principle 5 keeps the macOS one Mac-pure: thumb reach,
