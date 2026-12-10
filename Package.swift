@@ -16,7 +16,8 @@ let package = Package(
         .library(name: "MudUI", targets: ["MudUI"]),
         .library(name: "MudAppCore", targets: ["MudAppCore"]),
         .library(name: "MudOutputCore", targets: ["MudOutputCore"]),
-        .library(name: "MudOutputView_macOS", targets: ["MudOutputView_macOS"])
+        .library(name: "MudOutputView_macOS", targets: ["MudOutputView_macOS"]),
+        .library(name: "MudOutputView_iOS", targets: ["MudOutputView_iOS"])
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-log.git", from: "1.5.0"),
@@ -130,6 +131,14 @@ let package = Package(
             name: "MudOutputView_macOS",
             dependencies: ["MudCore", "MudOutputCore"]
         ),
+        // The UIKit output view (I1, #95) over MudOutputCore. SwiftPM can't
+        // exclude a target per platform, so every source sits inside
+        // `#if os(iOS)` and the target compiles to nothing on macOS; it builds
+        // and tests in the MudCore-iOS scheme.
+        .target(
+            name: "MudOutputView_iOS",
+            dependencies: ["MudCore", "MudOutputCore"]
+        ),
         .testTarget(
             name: "MudCoreTests",
             dependencies: [
@@ -155,6 +164,10 @@ let package = Package(
         .testTarget(
             name: "MudOutputView_macOSTests",
             dependencies: ["MudOutputView_macOS", "MudOutputCore"]
+        ),
+        .testTarget(
+            name: "MudOutputView_iOSTests",
+            dependencies: ["MudOutputView_iOS", "MudOutputCore"]
         )
     ],
     swiftLanguageModes: [.v6]

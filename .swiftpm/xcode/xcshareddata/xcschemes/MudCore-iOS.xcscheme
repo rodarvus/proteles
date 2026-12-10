@@ -15,7 +15,8 @@
   the platform-agnostic half of the package on its own. MudUI joined in I0b
   (#94), build only: four of MudUITests' files use AppKit, so its tests stay
   macOS-side. Building MudUI here catches the next macOS-only slip in it.
-  MudAppCore + MudAppCoreTests (the shared session glue, I0b) run here too. Run it with:
+  MudAppCore + MudAppCoreTests (the shared session glue, I0b) run here too, and
+  MudOutputView_iOS + its tests (the UIKit output view, I1). Run it with:
 
     xcodebuild test -scheme MudCore-iOS \
       -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
@@ -42,6 +43,10 @@
             <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "MudAppCore" BuildableName = "MudAppCore" BlueprintName = "MudAppCore" ReferencedContainer = "container:">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry buildForTesting = "YES" buildForRunning = "YES" buildForProfiling = "NO" buildForArchiving = "NO" buildForAnalyzing = "NO">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "MudOutputView_iOS" BuildableName = "MudOutputView_iOS" BlueprintName = "MudOutputView_iOS" ReferencedContainer = "container:">
+            </BuildableReference>
+         </BuildActionEntry>
          <BuildActionEntry buildForTesting = "YES" buildForRunning = "NO" buildForProfiling = "NO" buildForArchiving = "NO" buildForAnalyzing = "NO">
             <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "MudCoreTests" BuildableName = "MudCoreTests" BlueprintName = "MudCoreTests" ReferencedContainer = "container:">
             </BuildableReference>
@@ -52,6 +57,10 @@
          </BuildActionEntry>
          <BuildActionEntry buildForTesting = "YES" buildForRunning = "NO" buildForProfiling = "NO" buildForArchiving = "NO" buildForAnalyzing = "NO">
             <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "MudAppCoreTests" BuildableName = "MudAppCoreTests" BlueprintName = "MudAppCoreTests" ReferencedContainer = "container:">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry buildForTesting = "YES" buildForRunning = "NO" buildForProfiling = "NO" buildForArchiving = "NO" buildForAnalyzing = "NO">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "MudOutputView_iOSTests" BuildableName = "MudOutputView_iOSTests" BlueprintName = "MudOutputView_iOSTests" ReferencedContainer = "container:">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -68,6 +77,10 @@
          </TestableReference>
          <TestableReference skipped = "NO">
             <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "MudAppCoreTests" BuildableName = "MudAppCoreTests" BlueprintName = "MudAppCoreTests" ReferencedContainer = "container:">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference skipped = "NO">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "MudOutputView_iOSTests" BuildableName = "MudOutputView_iOSTests" BlueprintName = "MudOutputView_iOSTests" ReferencedContainer = "container:">
             </BuildableReference>
          </TestableReference>
       </Testables>
