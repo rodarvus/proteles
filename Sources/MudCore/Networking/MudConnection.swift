@@ -17,9 +17,16 @@ public protocol MudConnection: Sendable {
     func send(_ data: Data) async throws
     func send(_ rawBytes: [UInt8]) async throws
     func disconnect() async
+    /// Why the link closed, when the transport knows (for the transcript);
+    /// `nil` while open, after a deliberate disconnect, or when unknown.
+    var closeReason: String? { get async }
 }
 
 public extension MudConnection {
+    var closeReason: String? {
+        get async { nil }
+    }
+
     /// Connect with the default timeout (matches ``NetworkConnection``'s default).
     func connect(to endpoint: NetworkConnection.Endpoint) async throws {
         try await connect(to: endpoint, timeout: NetworkConnection.defaultConnectTimeout)

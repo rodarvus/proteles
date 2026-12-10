@@ -80,6 +80,22 @@ public actor NetworkConnection {
 
     public private(set) var state: State = .disconnected
 
+    /// Why the last established connection closed (see
+    /// ``MudConnection/closeReason``).
+    public private(set) var closeReason: String?
+
+    /// How long an established connection may have no usable network path
+    /// before it counts as dropped (see ``handleViabilityChange(_:)``).
+    /// Long enough to ride out a Wi-Fi blip, short enough that a lost network
+    /// starts reconnecting well before TCP itself would give up.
+    private(set) var unviableGrace: Duration = .seconds(10)
+    private var unviableTask: Task<Void, Never>?
+
+    /// Set ``unviableGrace`` (tests use a short one).
+    func setUnviableGrace(_ grace: Duration) {
+        unviableGrace = grace
+    }
+
     private let bytesContinuation: AsyncStream<[UInt8]>.Continuation
     private let stateContinuation: AsyncStream<State>.Continuation
     private let queue = DispatchQueue(
@@ -152,6 +168,11 @@ public actor NetworkConnection {
                 conn.stateUpdateHandler = { [weak self] newState in
                     Task { [weak self] in
                         await self?.handleNWStateUpdate(newState)
+                    }
+                }
+                conn.viabilityUpdateHandler = { [weak self] isViable in
+                    Task { [weak self] in
+                        await self?.handleViabilityChange(isViable)
                     }
                 }
                 conn.start(queue: queue)
@@ -235,7 +256,7 @@ public actor NetworkConnection {
 
     // MARK: - Private
 
-    private func transition(to newState: State) {
+    func transition(to newState: State) {
         guard state != newState else { return }
         state = newState
         stateContinuation.yield(newState)
@@ -249,7 +270,13 @@ public actor NetworkConnection {
             handleFailed(error)
         case .cancelled:
             handleCancelled()
-        case .waiting, .preparing, .setup:
+        case .waiting(let error):
+            // Normally only seen while connecting. Once established, it means
+            // the connection is waiting for a network that's gone: a drop.
+            if state == .connected, pendingConnect == nil {
+                dropLink(reason: "network path waiting (\(error.localizedDescription))")
+            }
+        case .preparing, .setup:
             break
         @unknown default:
             break
@@ -271,8 +298,47 @@ public actor NetworkConnection {
             cont.resume(throwing: ConnectionError.connectionFailed(description))
         } else {
             // Failure after connection was established.
+            closeReason = "connection failed (\(description))"
             bytesContinuation.finish()
         }
+        transition(to: .disconnected)
+        connection?.cancel()
+        connection = nil
+    }
+
+    /// Network.framework reports a lost network path on an established
+    /// connection as *not viable*, not as a failure: the TCP connection only
+    /// fails when its own timers give up, minutes later, and until then the
+    /// session believes it is connected. So a connection that stays unviable
+    /// for ``unviableGrace`` is treated as dropped, which ends ``bytes`` and
+    /// lets the session's reconnect run. Viability returning within the grace
+    /// (a Wi-Fi blip) keeps the connection.
+    func handleViabilityChange(_ isViable: Bool) {
+        unviableTask?.cancel()
+        unviableTask = nil
+        guard !isViable, state == .connected else { return }
+        let grace = unviableGrace
+        unviableTask = Task { [weak self] in
+            try? await Task.sleep(for: grace)
+            guard !Task.isCancelled else { return }
+            await self?.dropIfStillUnviable(after: grace)
+        }
+    }
+
+    private func dropIfStillUnviable(after grace: Duration) {
+        guard unviableTask != nil, state == .connected else { return }
+        unviableTask = nil
+        dropLink(reason: "no network path for \(grace)")
+    }
+
+    /// End an established connection that the network has lost: finish the
+    /// byte stream (the session's remote-close path, then reconnect) and
+    /// cancel the `NWConnection`.
+    private func dropLink(reason: String) {
+        closeReason = reason
+        unviableTask?.cancel()
+        unviableTask = nil
+        bytesContinuation.finish()
         transition(to: .disconnected)
         connection?.cancel()
         connection = nil
@@ -312,12 +378,17 @@ public actor NetworkConnection {
         if let data, !data.isEmpty {
             bytesContinuation.yield(Array(data))
         }
-        if error != nil {
+        // A close we asked for (`disconnect()` moved us to `.closing`) has no
+        // reason to report: the caller already knows why.
+        let asked = state == .closing
+        if let error {
+            if !asked { closeReason = "receive failed (\(error.localizedDescription))" }
             bytesContinuation.finish()
             connection?.cancel()
             return
         }
         if isComplete {
+            if !asked { closeReason = "closed by the server" }
             bytesContinuation.finish()
             transition(to: .disconnected)
             connection?.cancel()
