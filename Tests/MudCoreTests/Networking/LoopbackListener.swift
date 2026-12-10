@@ -28,6 +28,8 @@ actor LoopbackListener {
 
     private var listener: NWListener?
     private var connection: NWConnection?
+    /// Connections set aside by ``dropConnectionQuietly()``, still open.
+    private var setAside: [NWConnection] = []
     private var startContinuation: CheckedContinuation<Void, Error>?
     private var connectionReadyContinuations: [CheckedContinuation<Void, Never>] = []
     private var isConnectionReady = false
@@ -110,6 +112,8 @@ actor LoopbackListener {
     /// Shut down. Cancels the active connection (if any) and the
     /// listener; idempotent.
     func stop() async {
+        setAside.forEach { $0.cancel() }
+        setAside = []
         connection?.cancel()
         listener?.cancel()
         connection = nil
@@ -124,6 +128,21 @@ actor LoopbackListener {
     func dropConnection() {
         isConnectionReady = false
         connection?.cancel()
+        connection = nil
+    }
+
+    /// Stop tracking the current client connection *without* closing it, so
+    /// the client sees no close (a link that is silently dead from its side)
+    /// and ``waitForConnection()`` waits for the next one.
+    /// Whether a client connection is currently up (for polling, since
+    /// ``waitForConnection()`` can't be cancelled).
+    var hasConnection: Bool {
+        isConnectionReady
+    }
+
+    func dropConnectionQuietly() {
+        isConnectionReady = false
+        if let connection { setAside.append(connection) }
         connection = nil
     }
 

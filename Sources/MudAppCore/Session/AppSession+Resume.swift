@@ -14,11 +14,13 @@ extension AppSession {
         persistence: ScrollbackPersistence?,
         store: ScrollbackStore,
         chatPersistence: ChatPersistence? = nil,
-        chatStore: ChatStore? = nil
+        chatStore: ChatStore? = nil,
+        policy: ResumePolicy = .afterRestart
     ) -> (store: ResumeTokenStore?, token: ResumeToken?) {
         let resumeStore = (try? ResumeTokenStore.defaultURL()).map(ResumeTokenStore.init(url:))
-        let token = resumeStore?.take().flatMap { $0.isFresh(now: Date()) ? $0 : nil }
-        let resuming = token != nil
+        // Restore the history when resuming, and (iOS) also when the session
+        // ended while connected but too long ago to reconnect by itself.
+        let (token, resuming) = policy.decide(taken: resumeStore?.take(), now: Date())
 
         if let persistence {
             Task {

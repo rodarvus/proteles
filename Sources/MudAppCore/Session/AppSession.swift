@@ -75,7 +75,10 @@ public final class AppSession {
     /// The live actionable state (S0b, #84), fed for the app's lifetime.
     public let actionableState: ActionableStateModel
 
-    public init(providers: Providers) {
+    /// `resumePolicy`: how a launch treats the last session's breadcrumb
+    /// (``ResumePolicy/afterRestart`` on macOS, ``ResumePolicy/afterSuspension``
+    /// on iOS).
+    public init(providers: Providers, resumePolicy: ResumePolicy = .afterRestart) {
         // Scrollback + chat persistence. A failed init disables persistence,
         // never the app.
         let persistence = Self.makeScrollbackPersistence()
@@ -134,7 +137,8 @@ public final class AppSession {
             persistence: persistence,
             store: session.scrollbackStore,
             chatPersistence: chatPersistence,
-            chatStore: session.chatStore
+            chatStore: session.chatStore,
+            policy: resumePolicy
         )
         resumeStore = resumed.store
         resumeToken = resumed.token

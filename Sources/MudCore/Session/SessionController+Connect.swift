@@ -27,6 +27,7 @@ public extension SessionController {
         reconnectTask = nil
         isReconnecting = false
         userInitiatedDisconnect = false
+        reconnectPendingResume = false
         expectsCleanClose = false
         quitSentAt = nil
         lastEndpoint = endpoint

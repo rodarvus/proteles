@@ -383,6 +383,14 @@ public actor SessionController {
     /// `.connecting`.
     var isReconnecting = false
 
+    /// While the app is out of sight (iOS, I2), a drop doesn't start the
+    /// reconnect loop; it waits for ``setReconnectPaused(_:)`` to resume it.
+    var reconnectPaused = false
+    /// A reconnect deferred by ``reconnectPaused``, run when it's lifted.
+    var reconnectPendingResume = false
+    /// When the last inbound chunk arrived (``probeLink(timeout:)``).
+    var lastInboundAt: ContinuousClock.Instant?
+
     /// Set by ``disconnect()`` so the drop handler knows not to
     /// autoreconnect.
     var userInitiatedDisconnect = false

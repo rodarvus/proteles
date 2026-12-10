@@ -31,6 +31,7 @@ extension SessionController {
     }
 
     func processChunk(_ wireBytes: [UInt8]) async {
+        lastInboundAt = .now
         recordWireBytes(wireBytes)
 
         let output: LinePipeline.Output

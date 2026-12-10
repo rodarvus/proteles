@@ -13,6 +13,9 @@ import SwiftUI
 struct RootView: View {
     let model: ClientModel
     @State private var live = SessionLiveState()
+    /// Leaving the app and coming back (I2); made once the view is up.
+    @State private var lifecycle: LifecycleDriver?
+    @Environment(\.scenePhase) private var scenePhase
     /// Whether the session screen is up. It comes up when a connection
     /// starts and stays through a dropped link (so the reader keeps the
     /// output and can reconnect); only Disconnect takes it down.
@@ -28,7 +31,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if showsSession {
-                SessionScreen(model: model, live: live) { showsSession = false }
+                SessionScreen(model: model, live: live, lifecycle: lifecycle) { showsSession = false }
             } else {
                 WorldListScreen(model: model) { profile in
                     showsSession = true
@@ -39,8 +42,15 @@ struct RootView: View {
         .sessionWiring(model.appSession, live: live)
         .onChange(of: live.connectionState) { _, state in
             if state != .disconnected { showsSession = true }
+            lifecycle?.connectionChanged(to: state)
         }
-        .task { await launch() }
+        .onChange(of: scenePhase) { _, phase in
+            lifecycle?.scenePhaseChanged(to: phase)
+        }
+        .task {
+            lifecycle = LifecycleDriver(model: model, live: live)
+            await launch()
+        }
     }
 
     /// Load the worlds, then resume a session the app was in when it last

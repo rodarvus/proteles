@@ -34,6 +34,7 @@ extension SessionController {
     /// resume breadcrumb is dropped, #42).
     public func disconnect() async {
         userInitiatedDisconnect = true
+        reconnectPendingResume = false
         await cleanSessionEndHandler?() // intentional end → flush history + drop breadcrumb
         isReconnecting = false
         reconnectTask?.cancel()
@@ -54,8 +55,11 @@ extension SessionController {
     /// the policy allows and it wasn't a user disconnect/clean quit) or surface
     /// `.disconnected`.
     func handleByteStreamEnded() async {
-        guard connection != nil else { return }
+        guard let closing = connection else { return }
         let cleanLogout = closedByAcceptedQuit
+        if let reason = await closing.closeReason {
+            logTranscript(.note, "link closed: \(reason)")
+        }
         await flushOnDisconnect()
         // Flush chat history and record its result while the transcript is
         // still open; teardown below closes the recorder and transcript.
@@ -71,10 +75,34 @@ extension SessionController {
             && !userInitiatedDisconnect
             && !expectsCleanClose
             && lastEndpoint != nil
-        if shouldReconnect {
+        if shouldReconnect, reconnectPaused {
+            reconnectPendingResume = true
+            logTranscript(.note, "reconnect deferred until the app is back on screen")
+            updateState(.disconnected)
+        } else if shouldReconnect {
             beginReconnect()
         } else {
             updateState(.disconnected)
+        }
+    }
+
+    /// Pause or resume reconnecting (iOS, I2: no reconnect while the app is
+    /// out of sight). Pausing stops a running reconnect loop and remembers
+    /// it; resuming runs a remembered one, or the deferred reconnect of a
+    /// drop that happened while paused.
+    public func setReconnectPaused(_ paused: Bool) {
+        reconnectPaused = paused
+        if paused {
+            guard isReconnecting else { return }
+            reconnectTask?.cancel()
+            reconnectTask = nil
+            isReconnecting = false
+            reconnectPendingResume = true
+            updateState(.disconnected)
+        } else if reconnectPendingResume {
+            reconnectPendingResume = false
+            guard !userInitiatedDisconnect, connection == nil else { return }
+            beginReconnect()
         }
     }
 

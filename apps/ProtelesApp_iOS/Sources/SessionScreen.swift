@@ -10,6 +10,8 @@ import SwiftUI
 struct SessionScreen: View {
     let model: ClientModel
     let live: SessionLiveState
+    /// The "you were away" banner's source (I2).
+    let lifecycle: LifecycleDriver?
     /// Called after a user disconnect: back to the world list.
     let onLeave: () -> Void
     @State private var showsWorlds = false
@@ -22,7 +24,10 @@ struct SessionScreen: View {
                     store: model.session.scrollbackStore,
                     fontSize: MudOutputView.defaultFontSize
                 )
-                CommandInputView(onSubmit: model.send)
+                CommandInputView { command in
+                    lifecycle?.dismissBanner()
+                    model.send(command)
+                }
             }
             .navigationTitle(worldName)
             .navigationSubtitle(stateText)
@@ -84,7 +89,7 @@ struct SessionScreen: View {
 
     @ViewBuilder
     private var resumeBanner: some View {
-        if let banner = live.resumeBanner {
+        if let banner = live.resumeBanner ?? lifecycle?.banner {
             Text(banner)
                 .font(.caption.weight(.medium))
                 .padding(.horizontal, 12)

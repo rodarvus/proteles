@@ -15,8 +15,11 @@ import Observation
 @Observable
 final class ClientModel {
     /// The shared session stack. Held for the app's lifetime.
+    /// iOS resume: a relaunch within a day of a session that ended while
+    /// connected reconnects by itself (I2, D of the proposal).
     @ObservationIgnored let appSession = AppSession(
-        providers: .init(dialog: nil, clipboard: nil, miniWindowMenu: nil)
+        providers: .init(dialog: nil, clipboard: nil, miniWindowMenu: nil),
+        resumePolicy: .afterSuspension
     )
 
     /// Version, build and git provenance, as recordings print them.
