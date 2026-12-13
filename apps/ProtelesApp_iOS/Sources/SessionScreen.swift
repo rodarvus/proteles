@@ -16,16 +16,24 @@ struct SessionScreen: View {
     let onLeave: () -> Void
     @State private var showsWorlds = false
     @State private var showsDiagnostics = false
+    /// The output's text size, remembered on this device; 0 means the
+    /// device's default (I3).
+    @AppStorage("outputFontSize") private var storedFontSize = 0.0
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 MudOutputView(
                     store: model.session.scrollbackStore,
-                    fontSize: MudOutputView.defaultFontSize,
+                    fontSize: fontSize,
                     onFrameFlush: { [model] stats in
                         model.diagnostics.noteFrame(stats, session: model.session)
-                    }
+                    },
+                    onNote: { [model] note in
+                        Task { await model.session.recordNote(note) }
+                    },
+                    onCommand: { [model] command in model.send(command) },
+                    onFontSizeChange: { storedFontSize = Double($0) }
                 )
                 CommandInputView { command in
                     lifecycle?.dismissBanner()
@@ -83,6 +91,26 @@ struct SessionScreen: View {
                 } label: {
                     Label("Diagnostics", systemImage: "info.circle")
                 }
+                Section("Text Size") {
+                    Button {
+                        resize(by: 1)
+                    } label: {
+                        Label("Larger Text", systemImage: "textformat.size.larger")
+                    }
+                    .disabled(fontSize >= MudOutputView.fontSizeRange.upperBound)
+                    Button {
+                        resize(by: -1)
+                    } label: {
+                        Label("Smaller Text", systemImage: "textformat.size.smaller")
+                    }
+                    .disabled(fontSize <= MudOutputView.fontSizeRange.lowerBound)
+                    Button {
+                        storedFontSize = 0
+                    } label: {
+                        Label("Default Size", systemImage: "textformat.size")
+                    }
+                    .disabled(storedFontSize == 0)
+                }
             } label: {
                 Label("More", systemImage: "ellipsis")
             }
@@ -100,6 +128,16 @@ struct SessionScreen: View {
                 .background(.thinMaterial, in: Capsule())
                 .padding(.top, 8)
         }
+    }
+
+    /// The output's text size: the remembered one, else the device default.
+    private var fontSize: CGFloat {
+        storedFontSize == 0 ? MudOutputView.defaultFontSize : CGFloat(storedFontSize)
+    }
+
+    private func resize(by step: CGFloat) {
+        let range = MudOutputView.fontSizeRange
+        storedFontSize = Double(min(max(fontSize + step, range.lowerBound), range.upperBound))
     }
 
     private var worldName: String {

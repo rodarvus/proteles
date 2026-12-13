@@ -21,6 +21,10 @@
         /// Per-flush render telemetry (see `RenderFrameStats`).
         public var onFrameFlush: ((RenderFrameStats) -> Void)?
 
+        /// Transcript notes about the view (I3: whether a trim kept the
+        /// reader's place).
+        public var onNote: ((String) -> Void)?
+
         /// Deferred eviction batch size; see `RenderedDocument.evictionBatch`.
         public var evictionBatch: Int {
             get { document.evictionBatch }
@@ -36,6 +40,9 @@
         private weak var textView: MudOutputTextView?
         private var document: RenderedDocument
         private let feed: OutputFeed
+        private let palette: ColorPalette
+        /// The store last attached, for re-rendering at a new font size.
+        private var store: ScrollbackStore?
 
         public init(
             textView: MudOutputTextView,
@@ -44,6 +51,7 @@
             frameInterval: Duration = .milliseconds(16)
         ) {
             self.textView = textView
+            self.palette = palette
             textView.font = font
             textView.backgroundColor = UIColor(palette.defaultBackground)
             document = RenderedDocument(builder: AttributedStringBuilder(palette: palette, font: font))
@@ -60,6 +68,7 @@
         /// store yields meanwhile wait in the stream, so none are missed and
         /// the eviction order stays in step with the store's.
         public func attach(to store: ScrollbackStore) async {
+            self.store = store
             detach()
             textView?.textStorage.setAttributedString(NSAttributedString())
             feed.clear()
@@ -77,6 +86,23 @@
             }
         }
 
+        /// Re-render everything at `font` (I3: pinch and the menu sizes),
+        /// keeping the line being read in place when scrolled up.
+        public func setFont(_ font: UIFont) async {
+            guard let textView, let store else { return }
+            let anchor = textView.followsBottom ? nil : textView
+                .captureAnchor(spans: document.renderedLineSpans)
+            let batch = document.evictionBatch
+            textView.font = font
+            document = RenderedDocument(builder: AttributedStringBuilder(palette: palette, font: font))
+            document.evictionBatch = batch
+            await attach(to: store)
+            if let anchor {
+                textView.followsBottom = false
+                textView.restore(anchor, spans: document.renderedLineSpans)
+            }
+        }
+
         /// Stop following the store. Safe to call when already detached.
         public func detach() {
             feed.stop()
@@ -89,11 +115,25 @@
             let events = feed.drain()
             guard !events.isEmpty else { return }
             let start = ContinuousClock.now
+            // Holding a selection pauses following, like scrolling up does.
+            let follows = textView.followsBottom && textView.selectedRange.length == 0
+            let willTrim = document.willTrim(applying: events)
+            let spansBeforeTrim = willTrim ? document.renderedLineSpans : []
+            let anchor = willTrim && !follows ? textView.captureAnchor(spans: spansBeforeTrim) : nil
+
             let mutation = document.apply(events, to: textView.textStorage, wallNow: Date())
             textView.invalidateLineElements()
+            if mutation.trimmedLines > 0 {
+                let trimmed = spansBeforeTrim.prefix(mutation.trimmedLines).reduce(0) { $0 + $1.utf16Length }
+                textView.shiftSelection(afterTrimming: trimmed)
+            }
             let changed = mutation.didAppend || mutation.didRemoveTail || mutation.trimmedLines > 0
-            if textView.followsBottom, changed {
+            if follows, changed {
                 textView.scrollToBottom()
+            } else if mutation.trimmedLines > 0, let anchor {
+                let kept = textView.restore(anchor, spans: document.renderedLineSpans)
+                onNote?("output: trimmed \(mutation.trimmedLines) old lines while scrolled up; "
+                    + "reading position \(kept ? "restored" : "clamped to the oldest line")")
             }
             PerformanceProbe.shared.notePainted()
             onFrameFlush?(RenderFrameStats(

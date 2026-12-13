@@ -12,6 +12,9 @@
         /// The rendered lines, in document order; set by ``OutputRenderer``.
         var renderedLineSpans: () -> [RenderedLineSpan] = { [] }
 
+        /// Called with the command of a tapped `proteles-cmd:` link (I3).
+        public var onCommand: ((String) -> Void)?
+
         /// Whether the view keeps the newest line in sight. The reader's own
         /// scrolling sets it: scrolling up clears it, scrolling back to the
         /// bottom sets it again. While set, new output and size changes (the
@@ -32,8 +35,10 @@
         public init() {
             super.init(frame: .zero, textContainer: nil)
             isEditable = false
-            // Selection and copy arrive with I3.
-            isSelectable = false
+            // Selection, copy and links (I3). Links keep the builder's own
+            // styling (underlined, in the line's colour), not the system blue.
+            isSelectable = true
+            linkTextAttributes = [:]
             alwaysBounceVertical = true
             showsHorizontalScrollIndicator = false
             textContainerInset = UIEdgeInsets(top: 6, left: 6, bottom: 6, right: 6)
@@ -58,7 +63,11 @@
             lastLayoutSize = bounds.size
             if followsBottom {
                 // After this layout pass: scrolling inside it would re-enter it.
-                Task { @MainActor [weak self] in self?.scrollToBottom() }
+                // Checked again then: the reader may have scrolled up meanwhile.
+                Task { @MainActor [weak self] in
+                    guard let self, followsBottom else { return }
+                    scrollToBottom()
+                }
             }
         }
 
@@ -79,11 +88,35 @@
             return contentOffset.y >= bottomOffset - followThreshold
         }
 
-        /// Bring the last character into view.
-        func scrollToBottom() {
-            let length = textStorage.length
-            guard length > 0 else { return }
-            scrollRangeToVisible(NSRange(location: length - 1, length: 1))
+        /// Put the last line at the bottom of the view.
+        ///
+        /// Positioned from the last line's laid-out frame, not from
+        /// `contentSize`: TextKit 2 estimates the height of text it hasn't
+        /// laid out, and after a burst that estimate shrinks, so scrolling to
+        /// the estimated end overshoots past the real one (seen in the
+        /// Simulator: the last line alone at the top of an empty view; the
+        /// macOS view's tail reconciler exists for the same reason, #65). One
+        /// re-check follows, after layout has settled.
+        func scrollToBottom(settling: Bool = true) {
+            guard textStorage.length > 0, let layoutManager = textLayoutManager else { return }
+            let end = layoutManager.documentRange.endLocation
+            var lastLineBottom: CGFloat?
+            layoutManager.enumerateTextLayoutFragments(from: end, options: [.reverse, .ensuresLayout]) {
+                lastLineBottom = $0.layoutFragmentFrame.maxY
+                return false
+            }
+            guard let lastLineBottom else { return }
+            let visibleHeight = bounds.height - adjustedContentInset.bottom
+            let target = lastLineBottom + textContainerInset.top + textContainerInset.bottom - visibleHeight
+            let offset = max(-adjustedContentInset.top, target)
+            if abs(contentOffset.y - offset) > 0.5 {
+                setContentOffset(CGPoint(x: contentOffset.x, y: offset), animated: false)
+            }
+            guard settling else { return }
+            Task { @MainActor [weak self] in
+                guard let self, followsBottom else { return }
+                scrollToBottom(settling: false)
+            }
         }
 
         /// Drop the cached line elements; the storage changed.
