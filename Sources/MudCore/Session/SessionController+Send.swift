@@ -42,8 +42,11 @@ public extension SessionController {
         // Suppressed when the server echoes (passwords) and for the bare
         // prompt-refresh Enter; the transcript tap is gated the same way.
         if !serverEcho, !command.isEmpty {
-            await recordDisplayed(Self.inputEchoLine(command), kind: .userInput)
-            logTranscript(.input, command)
+            // A password argument (`classchange <password> …`) is masked in
+            // the echo, so it never reaches the scrollback or the recording.
+            let shown = SensitiveCommands.masked(command) ?? command
+            await recordDisplayed(Self.inputEchoLine(shown), kind: .userInput)
+            logTranscript(.input, shown)
         }
         armMarketCapture(for: command)
         try await dispatchCommand(command)
@@ -52,9 +55,14 @@ public extension SessionController {
     /// Send a single line to the MUD (raw text + `\r\n`), bypassing alias
     /// expansion. Used for internal sends (autologin, applied effects).
     /// `redactInTranscript` hides secrets (the autologin password) from the
-    /// debug transcript while still sending them on the wire.
+    /// debug transcript while still sending them on the wire. So does the
+    /// server's echo being off (a password prompt answered by hand), and a
+    /// password argument is masked (``SensitiveCommands``).
     func sendLine(_ text: String, redactInTranscript: Bool = false) async throws {
-        logTranscript(.send, redactInTranscript ? "<redacted>" : text)
+        let logged = redactInTranscript || serverEcho
+            ? SensitiveCommands.redaction
+            : SensitiveCommands.masked(text) ?? text
+        logTranscript(.send, logged)
         // Every command passes here, whoever sent it: a whole-room `consider`
         // opens the state model's window on its output (S0b item 2). It's
         // opened before the bytes leave, so the output can't arrive first.
