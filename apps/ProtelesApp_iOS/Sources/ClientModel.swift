@@ -22,6 +22,10 @@ final class ClientModel {
         resumePolicy: .afterSuspension
     )
 
+    /// The performance instruments (MudAppCore, shared with macOS): stall,
+    /// slow-frame and summary notes in the transcript (I3, #97).
+    @ObservationIgnored let diagnostics = PerformanceDiagnostics()
+
     /// Version, build and git provenance, as recordings print them.
     let build = BuildInfo.current()
 

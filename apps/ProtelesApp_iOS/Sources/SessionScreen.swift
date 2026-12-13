@@ -22,7 +22,10 @@ struct SessionScreen: View {
             VStack(spacing: 0) {
                 MudOutputView(
                     store: model.session.scrollbackStore,
-                    fontSize: MudOutputView.defaultFontSize
+                    fontSize: MudOutputView.defaultFontSize,
+                    onFrameFlush: { [model] stats in
+                        model.diagnostics.noteFrame(stats, session: model.session)
+                    }
                 )
                 CommandInputView { command in
                     lifecycle?.dismissBanner()

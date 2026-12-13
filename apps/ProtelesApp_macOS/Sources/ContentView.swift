@@ -39,6 +39,8 @@ struct ContentView: View {
     /// Latest render-frame stats, held by reference (no re-render per flush);
     /// feeds the 10-minute render-health transcript note (#65 follow-up).
     @State var renderStats = RenderStatsBox()
+    /// The shared performance instruments (MudAppCore; I3, #97).
+    @State var diagnostics = PerformanceDiagnostics()
     /// Drives the "Save Layout…" name prompt.
     @State var showingSavePreset = false
     @State var newPresetName = ""

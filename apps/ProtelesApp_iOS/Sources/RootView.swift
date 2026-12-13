@@ -51,6 +51,15 @@ struct RootView: View {
             lifecycle = LifecycleDriver(model: model, live: live)
             await launch()
         }
+        // The performance instruments (I3, #97). Full attribution in these
+        // development builds: there is no settings screen to turn it on, and
+        // the I3 measurement needs the `render:` notes.
+        .task {
+            model.diagnostics.syncMode(PerformanceProbe.Mode.full.rawValue, session: model.session)
+            await model.diagnostics.monitorMainThreadStalls(session: model.session)
+        }
+        .task { await model.diagnostics.probeLoop(session: model.session) }
+        .task { await model.diagnostics.renderHealthLoop(session: model.session) }
     }
 
     /// Load the worlds, then resume a session the app was in when it last

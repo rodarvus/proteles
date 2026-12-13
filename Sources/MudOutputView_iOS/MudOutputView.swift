@@ -13,6 +13,8 @@
         private let store: ScrollbackStore
         private let palette: ColorPalette
         private let fontSize: CGFloat
+        /// Per-flush render telemetry (the `render:` notes, I3).
+        private let onFrameFlush: ((RenderFrameStats) -> Void)?
 
         /// The I1 default size for this device: 11 pt on iPhone, 13 pt on
         /// iPad (macOS's default).
@@ -20,10 +22,16 @@
             UIDevice.current.userInterfaceIdiom == .pad ? 13 : 11
         }
 
-        public init(store: ScrollbackStore, palette: ColorPalette = .xtermDefault, fontSize: CGFloat) {
+        public init(
+            store: ScrollbackStore,
+            palette: ColorPalette = .xtermDefault,
+            fontSize: CGFloat,
+            onFrameFlush: ((RenderFrameStats) -> Void)? = nil
+        ) {
             self.store = store
             self.palette = palette
             self.fontSize = fontSize
+            self.onFrameFlush = onFrameFlush
         }
 
         public func makeUIView(context: Context) -> MudOutputTextView {
@@ -33,6 +41,7 @@
                 palette: palette,
                 font: .monospacedSystemFont(ofSize: fontSize, weight: .regular)
             )
+            renderer.onFrameFlush = onFrameFlush
             context.coordinator.renderer = renderer
             let store = store
             context.coordinator.attachTask = Task { await renderer.attach(to: store) }

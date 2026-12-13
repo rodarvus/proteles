@@ -118,7 +118,7 @@ let package = Package(
         // stream + preference wiring. Platform-neutral; builds for iOS.
         .target(
             name: "MudAppCore",
-            dependencies: ["MudCore", "MudUI"]
+            dependencies: ["MudCore", "MudUI", "MudOutputCore"]
         ),
         .target(
             name: "MudOutputCore",
