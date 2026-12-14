@@ -1,6 +1,10 @@
 # I5 — peeks, movable controls, vitals above the input: proposal
 
-Status: **approved** 2026-12-14, all questions as recommended (§9, D-139). Issue
+Status: **approved** 2026-12-14, all questions as recommended (§9, D-139).
+**Revised after the second sitting** (2026-12-14, recorded in D-139): the
+room peek was removed (room information returns as a lens, #100); group and
+character cards fit their content instead of taking two sizes; the command
+field got a visible box. The history button stays as built. Issue
 #99. Revises D-138 after the first I5 sitting; the research and discussion
 are in [`I5_PANELS_RETHINK.md`](I5_PANELS_RETHINK.md).
 

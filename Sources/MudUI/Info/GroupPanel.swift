@@ -91,7 +91,7 @@ public struct GroupPanel: View {
                 ForEach(GroupMemberSort.allCases) { Text($0.label).tag($0.rawValue) }
             }
         } label: {
-            Image(systemName: "ellipsis.circle").font(.caption)
+            Image(systemName: "ellipsis.circle").font(.caption).touchTarget()
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)

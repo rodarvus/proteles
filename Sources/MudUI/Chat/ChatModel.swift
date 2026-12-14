@@ -18,6 +18,9 @@ public final class ChatModel {
     public private(set) var channels: [String] = []
     public private(set) var policy = CommunicationPolicySnapshot()
     public private(set) var unread: [CommunicationSource: Int] = [:]
+    /// Live lines since the iOS Channels peek was last open (D-139), for its
+    /// badge. Restored history doesn't count. The Mac doesn't read it.
+    public private(set) var unseen = 0
 
     /// Selected typed source filter; `nil` means all communication.
     public private(set) var selectedSource: CommunicationSource?
@@ -166,7 +169,13 @@ public final class ChatModel {
             if selectedSource != nil, selectedSource != line.source {
                 unread[line.source, default: 0] += 1
             }
+            unseen += 1
         }
+    }
+
+    /// The Channels peek was seen: its badge clears.
+    public func markSeen() {
+        unseen = 0
     }
 
     private func appendBatch(_ batch: [ChatLine]) {

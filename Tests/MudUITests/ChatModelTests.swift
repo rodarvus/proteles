@@ -38,6 +38,26 @@ struct ChatModelTests {
         #expect(await store.snapshot().map(\.line.text) == ["one"])
     }
 
+    @Test("The peek badge counts live lines only, under any filter, until marked seen (D-139)")
+    func unseenCount() async throws {
+        let store = ChatStore()
+        await store.append(channel: "gossip", player: "Old", message: "from before")
+        let model = ChatModel(store: store)
+        await model.start()
+        #expect(model.unseen == 0)
+
+        await store.append(channel: "gossip", player: "Bob", message: "one")
+        await store.append(source: .nonChannel(.info), message: "INFO: two")
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(model.unseen == 2)
+
+        model.markSeen()
+        #expect(model.unseen == 0)
+        await store.append(channel: "tell", player: "Ann", message: "three")
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(model.unseen == 1)
+    }
+
     @Test("UI fallback mutates the shared capture policy")
     func policyFallback() async {
         let policy = CommunicationPolicyStore()

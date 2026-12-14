@@ -2,12 +2,11 @@
     import MudCore
     import SwiftUI
 
-    /// The button tray (I4, #98; DESIGN_IOS.md §7.1, D-137): the movement pad
-    /// in the bottom-right corner, and the world's buttons in a right-aligned
-    /// column above it, one ``ButtonGroup`` per page. The tray floats over the
-    /// output's bottom-right corner rather than taking a band of the screen;
-    /// its controls are translucent, so the output shows through them (#116;
-    /// hardcoded dark styling for now, since the output is always dark).
+    /// The action group (I4, #98; D-137, D-139): the world's buttons in a
+    /// right-aligned column above the movement pad, one ``ButtonGroup`` per
+    /// page. It floats over the output wherever the player placed it (its
+    /// container positions it); its controls are translucent, so the output
+    /// shows through them (#116; dark styling, since the output is dark).
     ///
     /// A horizontal swipe on a button turns the page; the dots show where
     /// you are. A tap fires a button through the session, as on the Mac; a
@@ -15,14 +14,33 @@
     /// long press opens the editor.
     public struct ButtonTrayView: View {
         private let scripts: ScriptsModel
-        /// The room's exits, for the pad (`nil`: not known).
-        private let exits: RoomExits?
+        /// The room state, for the pad's exits. Read in this body, so a state
+        /// snapshot re-renders the tray, not the whole session screen.
+        private let state: ActionableStateModel
         /// Sends a pad command as if typed (aliases and the mapper apply).
         private let onPadCommand: (String) -> Void
         /// A button's `replaceInput` action: put text in the command line.
         private let onReplaceInput: (String) -> Void
+        /// The side the group is anchored to: its buttons and pad align to
+        /// it, so they sit by the screen's edge wherever the player put them.
+        private let edge: HorizontalEdge
         @State private var page = 0
+        /// The buttons' own height, so the column takes no more than it needs.
+        @State private var buttonsHeight: CGFloat = 0
         @State private var editing: ButtonEditTarget?
+
+        /// Where the pad sits inside the group's frame: its bottom corner on
+        /// the group's `edge`, under the button column. Peek cards keep clear
+        /// of it.
+        public static func padFrame(in group: CGRect, edge: HorizontalEdge) -> CGRect {
+            let size = MovementPadView.size
+            return CGRect(
+                x: edge == .leading ? group.minX : group.maxX - size.width,
+                y: group.maxY - size.height,
+                width: size.width,
+                height: size.height
+            )
+        }
 
         static let cellHeight: CGFloat = 44
         static let spacing: CGFloat = 6
@@ -33,22 +51,23 @@
 
         public init(
             scripts: ScriptsModel,
-            exits: RoomExits?,
+            state: ActionableStateModel,
+            edge: HorizontalEdge = .trailing,
             onPadCommand: @escaping (String) -> Void,
             onReplaceInput: @escaping (String) -> Void
         ) {
             self.scripts = scripts
-            self.exits = exits
+            self.state = state
+            self.edge = edge
             self.onPadCommand = onPadCommand
             self.onReplaceInput = onReplaceInput
         }
 
         public var body: some View {
-            VStack(alignment: .trailing, spacing: 8) {
+            VStack(alignment: alignment, spacing: 8) {
                 actionColumn
-                MovementPadView(states: MovementPad.states(for: exits), send: onPadCommand)
+                MovementPadView(states: MovementPad.states(for: state.state.exits), send: onPadCommand)
             }
-            .padding(8)
             // Over the always-dark output, so the controls draw as dark mode
             // whatever the system appearance (the editor sheet keeps it).
             .environment(\.colorScheme, .dark)
@@ -60,25 +79,32 @@
             .accessibilityIdentifier("button-tray")
         }
 
-        /// The current page's buttons stacked right-aligned above the pad,
-        /// then the page dots; it scrolls past ``columnMaxHeight``.
+        private var alignment: HorizontalAlignment {
+            edge == .leading ? .leading : .trailing
+        }
+
+        /// The current page's buttons stacked above the pad, aligned to the
+        /// group's edge, then the page dots. The column is as tall as its
+        /// buttons, and scrolls past ``columnMaxHeight``.
         private var actionColumn: some View {
-            VStack(alignment: .trailing, spacing: 2) {
-                ViewThatFits(in: .vertical) {
-                    buttons
-                    ScrollView(.vertical) { buttons }
-                        .defaultScrollAnchor(.bottom)
-                        .scrollIndicators(.hidden)
-                }
+            VStack(alignment: alignment, spacing: 2) {
+                ScrollView(.vertical) { buttons }
+                    .defaultScrollAnchor(.bottom)
+                    .scrollIndicators(.hidden)
+                    .scrollBounceBehavior(.basedOnSize)
+                    .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height
+                    } action: { _, height in
+                        buttonsHeight = height
+                    }
+                    .frame(height: min(buttonsHeight, Self.columnMaxHeight))
                 if groups.count > 1 { dots }
             }
-            .frame(maxHeight: Self.columnMaxHeight, alignment: .bottom)
             .fixedSize(horizontal: true, vertical: false)
         }
 
         @ViewBuilder private var buttons: some View {
             if let group = currentGroup {
-                VStack(alignment: .trailing, spacing: Self.spacing) {
+                VStack(alignment: alignment, spacing: Self.spacing) {
                     ForEach(group.buttons) { button in
                         TrayButtonCell(
                             button: button,

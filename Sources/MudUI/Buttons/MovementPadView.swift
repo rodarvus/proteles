@@ -16,6 +16,9 @@
         static let gap: CGFloat = 4
         /// The cross's height: three keys and two gaps.
         static let height: CGFloat = key * 3 + gap * 2
+        /// The pad's size: a three-by-three grid. Peek cards keep clear of
+        /// it (D-139).
+        static let size = CGSize(width: height, height: height)
 
         var body: some View {
             Grid(horizontalSpacing: Self.gap, verticalSpacing: Self.gap) {

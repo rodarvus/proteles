@@ -16,6 +16,10 @@ public struct GaugeBarView: View {
     private let state: StatusBarView.ConnectionState
     private let model: GMCPStateModel
     private let config: StatusBarConfig
+    /// The iPhone's thin strip (I5, D-138): the same bars, thinner, with no
+    /// text, no connection dot and no tick readout. The navigation bar
+    /// carries the connection state; a tap on the strip shows the numbers.
+    private let compact: Bool
 
     /// Every read goes through the model so Observation registers the
     /// dependency *here*, not in the root view that passed the reference
@@ -27,26 +31,30 @@ public struct GaugeBarView: View {
     public init(
         state: StatusBarView.ConnectionState,
         gmcp: GMCPStateModel,
-        config: StatusBarConfig = StatusBarConfig()
+        config: StatusBarConfig = StatusBarConfig(),
+        compact: Bool = false
     ) {
         self.state = state
         model = gmcp
         self.config = config
+        self.compact = compact
     }
 
     public var body: some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(indicatorColor)
-                .frame(width: 8, height: 8)
-                .help(connectionLabel)
+        HStack(spacing: compact ? 4 : 8) {
+            if Self.showsConnection, !compact {
+                Circle()
+                    .fill(indicatorColor)
+                    .frame(width: 8, height: 8)
+                    .macHelp(connectionLabel)
+            }
 
             // The Tick Timer module's readout. It lived only in the legacy
             // StatusBarView, which the gauge bar replaced — so the countdown
             // silently vanished from the UI (live report). Anchored by
             // `.updateTick` (comm.tick); hides when ticks stop arriving
             // (module disabled / disconnected).
-            if let lastTick = gmcp.lastTick {
+            if !compact, let lastTick = gmcp.lastTick {
                 tickReadout(lastTick)
             }
 
@@ -87,20 +95,36 @@ public struct GaugeBarView: View {
                 if config.showEnemy { enemyGauge }
                 if config.showAlign { alignGauge }
             } else {
-                Text(connectionLabel)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                if Self.showsConnection {
+                    Text(connectionLabel)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
+        .environment(\.gaugeCompact, compact)
+        // A bar's height even before vitals arrive, so the row doesn't jump
+        // when they do.
+        .frame(minHeight: compact ? 6 : 16)
+        .padding(.horizontal, compact ? 8 : 10)
+        .padding(.vertical, compact ? 3 : 5)
         .frame(maxWidth: .infinity)
         .background(.thinMaterial)
         .overlay(alignment: .top) {
             Rectangle().fill(.separator).frame(height: 1)
         }
     }
+
+    // Whether the bar shows the connection dot and, before vitals arrive,
+    // the connection label. On iOS the navigation bar already says it, and
+    // the HUD sits in that bar's glass edge, which washed the label out
+    // below the contrast audit's line (I5).
+    #if os(iOS)
+        private static let showsConnection = false
+    #else
+        private static let showsConnection = true
+    #endif
 
     /// Experience to next level: `char.status.tnl` out of `char.base.perlevel`.
     /// Without `perlevel` (not yet seen) it shows as a full bar carrying just the
@@ -175,7 +199,7 @@ public struct GaugeBarView: View {
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                    .help("Seconds to the next Aardwolf tick (the Tick Timer module)")
+                    .macHelp("Seconds to the next Aardwolf tick (the Tick Timer module)")
             }
         }
     }
@@ -209,6 +233,7 @@ private struct WideGauge: View {
     let mode: StatusBarNumberMode
     var dimmed = false
     var showTicks = false
+    @Environment(\.gaugeCompact) private var compact
 
     private static let tickFractions: [Double] = [0.25, 0.5, 0.75]
 
@@ -230,19 +255,21 @@ private struct WideGauge: View {
                     }
                 }
             }
-            HStack(spacing: 4) {
-                OutlinedText(label)
-                Spacer(minLength: 4)
-                if let overlayText {
-                    OutlinedText(overlayText)
+            if !compact {
+                HStack(spacing: 4) {
+                    OutlinedText(label)
+                    Spacer(minLength: 4)
+                    if let overlayText {
+                        OutlinedText(overlayText)
+                    }
                 }
+                .opacity(dimmed ? 0.6 : 1)
+                .padding(.horizontal, 8)
             }
-            .opacity(dimmed ? 0.6 : 1)
-            .padding(.horizontal, 8)
         }
-        .frame(height: 16)
+        .frame(height: compact ? 6 : 16)
         .frame(maxWidth: .infinity)
-        .help(max > 0 ? "\(label) \(current)/\(max)" : label)
+        .macHelp(max > 0 ? "\(label) \(current)/\(max)" : label)
     }
 }
 
@@ -253,6 +280,7 @@ private struct AlignGauge: View {
     let fraction: Double
     let tint: Color
     let overlay: String?
+    @Environment(\.gaugeCompact) private var compact
 
     /// Tier-change boundaries as bar fractions: align = ∓875 → (∓875+2500)/5000.
     private static let boundaryFractions: [Double] = [
@@ -287,18 +315,20 @@ private struct AlignGauge: View {
                         y: geo.size.height / 2
                     )
             }
-            HStack(spacing: 4) {
-                OutlinedText("Alignment")
-                Spacer(minLength: 4)
-                if let overlay {
-                    OutlinedText(overlay)
+            if !compact {
+                HStack(spacing: 4) {
+                    OutlinedText("Alignment")
+                    Spacer(minLength: 4)
+                    if let overlay {
+                        OutlinedText(overlay)
+                    }
                 }
+                .padding(.horizontal, 8)
             }
-            .padding(.horizontal, 8)
         }
-        .frame(height: 16)
+        .frame(height: compact ? 6 : 16)
         .frame(maxWidth: .infinity)
-        .help("Alignment")
+        .macHelp("Alignment")
     }
 }
 
@@ -379,4 +409,23 @@ public extension Color {
         )
     }
     .frame(width: 900, height: 160)
+}
+
+private extension EnvironmentValues {
+    /// Whether the gauges draw as the compact strip (no text, thin bars).
+    @Entry var gaugeCompact = false
+}
+
+private extension View {
+    /// A hover tooltip on the Mac. iOS has no hover tooltips, and the
+    /// interaction one adds made the iPhone's 6-point vitals strip read as a
+    /// too-small tap target to the accessibility audit (I5).
+    @ViewBuilder
+    func macHelp(_ text: String) -> some View {
+        #if os(macOS)
+            help(text)
+        #else
+            self
+        #endif
+    }
 }

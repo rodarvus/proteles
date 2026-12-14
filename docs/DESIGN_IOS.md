@@ -1,7 +1,7 @@
 # Proteles on iPhone and iPad — design north-star
 
-> **Status: approved in principle (#109, D-136, 2026-12-14).** Nothing here
-> is built yet. I4 (#98) and I5 (#99) are designed against this document, and
+> **Status: approved in principle (#109, D-136, 2026-12-14).** I4 (#98) and
+> I5 (#99) are designed against this document, and
 > it is validated live as they build: where play shows a call is wrong, the
 > call changes here. The calls that were contested are marked **⚖︎**; §10
 > records how each was settled.
@@ -59,17 +59,22 @@ Ranked. When two conflict, the higher one wins.
 
 ### 3.1 The stream and the input are never more than one gesture away
 The raw game output is the home screen of a session, not one view among
-several. Panels, sheets and (later) lenses sit **over** the stream or beside
-it, never instead of it. Dismissing any of them is one swipe, and the stream
+several. Panels and (later) lenses open as peek cards **over** the stream,
+never instead of it, and the game stays playable around them (D-139).
+Dismissing one is one tap or swipe, and the stream
 behind is exactly where you left it (I3's anchoring). The command input is
 always on screen in a session. See §6 for the full list of what's one gesture
 away.
 
 ### 3.2 Thumbs first on iPhone; the keyboard first when there is one
-- **The thumb zone holds the play.** The bottom of the screen carries
-  everything used in a fight: the input, the button page, movement. The top
-  carries what you read: status, the world name, the menu. Nothing a fight
-  needs lives in a top corner.
+- **The controls go where the player's hands are, and the player decides
+  where that is** (D-139). The buttons with the pad, and the peek rail, are
+  two groups the player moves in an arrange mode; they're saved per device.
+  The defaults follow how each device is held: on a phone, used one-handed,
+  the bottom corners; on an iPad, held halfway up its sides or set on a
+  stand, the top corners, which leaves the newest output uncovered.
+  *Revised by D-139:* this bullet first put everything used in a fight at the
+  bottom and status at the top.
 - **Touch targets are at least 44 pt**, including history and send controls.
   (BlowTorch's 20 dp history buttons are the anti-pattern.)
 - **With a hardware keyboard** (iPad at a desk), DESIGN.md §3.2 applies in
@@ -90,15 +95,17 @@ output. MUDRammer removed its pan-to-open gesture because it "was easy to do
 accidentally", and replaced double-tap. A misfired gesture in combat sends a
 command the player didn't mean. Screen edges belong to the system.
 
-Gestures that do act live on controls built for them. A swipe on the button
-tray turns the page. A drag on a button sends its second command (⚖︎ Q3).
+Gestures that do act live on controls built for them. A swipe on the
+buttons turns the page. A drag on a button sends its second command (⚖︎ Q3).
 
 ### 3.4 Opinionated defaults over configuration
 Each surface ships finished for Aardwolf:
 - a starter button page,
 - a HUD showing the six bars,
-- a fixed set of panels (channels, group, room, and later map and lenses),
-- a dock that works without arranging.
+- a fixed set of panels (channels, group, character, and later the map and
+  lenses, the room among them), each a peek,
+- controls placed well for the device by default, which the player can move
+  (D-139).
 
 Where the Mac offers arrangement (free splits, floating miniwindows,
 anchoring), iOS offers one good shape per size and a few direct adjustments.
@@ -130,72 +137,77 @@ cheaply.
 
 ## 4. The iPhone shape: stream first
 
-Portrait, top to bottom:
+Portrait, top to bottom, with the default placements:
 
 ```
 ┌──────────────────────────────┐
 │ World · state            ⋯   │  nav bar: compact, always visible
-│ ▬▬▬▬ ▬▬▬▬ ▬▬▬▬ ▬▬ ▬▬ ▬▬  ◆   │  HUD strip: six thin bars + enemy
 │                              │
-│  game output                 │  the stream, the rest of the screen
-│  …                           │
-│                        [⤓]   │  jump to newest, only while scrolled up
+│  game output                 │  the stream runs to the vitals
+│  …                   [look]  │
+│               ┌───────────┐  │  a peek card opens beside the rail,
+│               │ Group    ✕ │  │  clear of the pad (D-139)
+│               │ …          │  │
+│  (◎)          └───────────┘  │
+│  (◎)                 [N] [U] │  the buttons stack above the pad,
+│  (◎)             [W] [◉] [E] │  bottom-right; the peek rail
+│  (◎)             [D] [S]     │  bottom-left; both movable
+│ ▬▬▬▬ ▬▬▬▬ ▬▬▬▬ ▬▬ ▬▬ ▬▬      │  vitals: thin bars, just above the input
 ├──────────────────────────────┤
-│ [N] [look] [score] [ … ]  ●○ │  button tray: one page, swipe for the next
-├──────────────────────────────┤
-│ [▣] command…           [↑]   │  input bar: panels, field, history
+│ command…               [↑]   │  input bar: field, history
 └──────────────────────────────┘
 ```
 
-- **Keyboard up:** the tray steps aside and an **accessory row** rides on
-  the keyboard: history ↑/↓, complete, stash (MUDRammer's swap-the-draft key),
-  and a few common symbols. The output shrinks; the reading position holds.
-  **Keyboard down:** swipe down on the output or tap outside the field; the
-  tray comes back.
+- **Keyboard up:** a group anchored at the bottom steps aside (it would be
+  under the keyboard), and an **accessory row** rides on the keyboard: history
+  ↑/↓, complete, stash (MUDRammer's swap-the-draft key), and a few common
+  symbols. The output shrinks; the reading position holds. **Keyboard down:**
+  swipe down on the output or tap outside the field; the groups come back.
 - **The nav bar stays.** MUDRammer hid its top bar on scroll and went back
   and forth on it; ours is thin, and it carries the connection state, which
   must always be visible.
-- **Panels are sheets** (⚖︎ Q4). The panel button in the input bar opens a
-  sheet listing the panels; the medium detent keeps the stream's newest lines
-  visible above it, and the large detent is for reading a long channel
-  history. One panel at a time; swipe down to close.
-- **Landscape** keeps the same order. The tray drops to one row and the HUD
-  strip shares the nav bar's line.
+- **Panels are peeks** (D-139, replacing D-136 (4)'s sheets). A rail of
+  buttons, channels with its unread count, group and character, opens one
+  panel at a time as a card beside the rail. The card is non-modal: the game
+  stays playable around it. Group and character fit their content; channels,
+  a running log, has a compact and a tall size. Its button or a swipe closes
+  it, never a timer. On a phone it may cover some buttons, never the pad.
+  Room information returns as a lens (#100): a plain room panel was tried
+  and wasn't useful in play.
+- **Landscape** keeps the same shape; the groups keep their corners.
 - **Send jumps to the newest line** (BlowTorch and MUDRammer both do this).
   You typed because you're acting now.
 
-## 5. The iPad shape: the dock
+## 5. The iPad shape
 
-At a regular horizontal size class:
+At a regular horizontal size class, with the default placements:
 
 ```
-┌──────────────────────────────────────────┬─────────────────┐
-│ World · state                         ⋯  │ Group           │
-│ ▬▬▬▬▬▬ ▬▬▬▬▬▬ ▬▬▬▬▬▬ ▬▬▬▬ ▬▬▬▬ ▬▬▬▬  ◆   │ …               │
-│                                          ├─────────────────┤
-│  game output                             │ Channels        │
-│                                          │ …               │
-│                                          ├─────────────────┤
-│                                          │ Room            │
-├──────────────────────────────────────────┤                 │
-│ [N] [look] [score] [ … ]              ●○ │                 │
-│ command…                              [↑]│                 │
-└──────────────────────────────────────────┴─────────────────┘
-                                           ↔ drag to resize
+┌────────────────────────────────────────────────────────┐
+│ World · state                                       ⋯  │
+│ (◎) ┌─────────────────┐                       [look]   │  rail top-left;
+│ (◎) │ Channels   ⤢ ✕  │                       [score]  │  buttons and pad
+│ (◎) │ …               │                          [ +]  │  top-right
+│ (◎) │                 │                       [N] [U]  │
+│     └─────────────────┘                   [W] [◉] [E]  │
+│                                           [D] [S]      │
+│  game output, full width; the newest lines uncovered   │
+│ ▬▬▬▬▬▬ ▬▬▬▬▬▬ ▬▬▬▬▬▬ ▬▬▬▬ ▬▬▬▬ ▬▬▬▬                    │  vitals above
+├────────────────────────────────────────────────────────┤  the input
+│ command…                                            [↑]│
+└────────────────────────────────────────────────────────┘
 ```
 
-- **One dock column, on the trailing side** (⚖︎ Q5). Panels stack in it,
-  each one collapsible to its title. The divider resizes continuously, and the
-  column can close entirely.
-- **The breakpoint is the window's width, not the device.** In a narrow
-  Stage Manager window, Split View or Slide Over, the iPad shows the iPhone
-  shape (§4) with sheets. Widen the window and the dock returns with the same
-  panels open. The window never needs a "mode" switch.
-- **The HUD is the full six-bar row**, as on the Mac. The button tray stays
-  visible above the input even with a hardware keyboard, like the Mac's
-  command bar docked at the bottom.
-- **Layout persists per world:** the dock's width, which panels are open and
-  their order (I5).
+- **No dock** (D-139 withdraws D-136 (5)). In play a docked column pushed the
+  pad and buttons in from the edge, mostly repeated the output, and fixed its
+  panels' heights. The panels are peeks, as on the phone, and the output
+  keeps its full width.
+- **The vitals are the full six-bar row**, just above the input, as on the
+  Mac.
+- **Stage Manager, Split View, Slide Over:** a group keeps its corner as the
+  window changes shape, and is clamped to stay whole on screen.
+- **Where the controls sit is per device; the open peek and its size are per
+  world** (D-139).
 - **One session window in V1.** Multiple windows (two characters side by
   side) are a later possibility, not a V1 shape.
 
@@ -203,13 +215,13 @@ At a regular horizontal size class:
 
 | You want | How | Always available? |
 |---|---|---|
-| The live stream | It's the screen; dismiss a sheet with one swipe | Yes |
+| The live stream | It's the screen; a peek card never blocks it | Yes |
 | The newest line | Tap ⤓ (shown only while scrolled up), or send a command | Yes |
 | To type | Tap the field (iPad keyboard: it already has focus) | Yes |
-| Vitals and enemy | The HUD strip / row | Yes, never hidden |
-| A command button | Tap it on the tray; swipe the tray for the next page | Yes, while the keyboard is down |
+| Vitals and enemy | The vitals just above the input | Yes, never hidden |
+| A command button | Tap it; swipe the buttons for the next page | Yes, unless the keyboard would cover it |
 | History | ↑ on the input bar or accessory row; ↑ on a hardware keyboard | Yes |
-| A panel | iPhone: the panel button, then the panel. iPad: it's in the dock | One tap (iPhone), zero (iPad) |
+| A panel | Its button on the peek rail; its badge shows news without opening | One tap |
 | Worlds, text size, diagnostics | The ⋯ menu | Yes |
 
 ## 7. Touch controls
@@ -217,17 +229,18 @@ At a regular horizontal size class:
 ### 7.1 Button pages
 The Mac's button model (D-97: groups of buttons, momentary or toggle, tint,
 icon, fired through `session.fire`) becomes **pages**. One group is one
-page. The tray shows one page at a time, and a horizontal swipe on the tray
+page. One page shows at a time, and a horizontal swipe on the buttons
 (never the output) turns it, with page dots for orientation.
 
-- **A fixed grid, not free placement.** Buttons flow into the tray's width.
-  BlowTorch's free placement needs a grid editor with rubber-band selection,
-  snap settings and per-button pixel sizes. That's the customisation surface
-  D-122 rules out.
+- **A fixed column, not free placement of buttons.** Buttons are pills sized
+  to their labels, stacked above the movement pad and aligned to the edge the
+  group is placed by (D-137, D-139). The group moves as a whole; buttons
+  don't. BlowTorch's free placement needs a grid editor with rubber-band
+  selection, snap settings and per-button pixel sizes. That's the
+  customisation surface D-122 rules out.
 - **A starter page ships for Aardwolf** for any world without buttons:
-  movement first (⚖︎ Q2), then `look`, `score` and a few others drawn from
-  BlowTorch's shipped default (a compass of N/E/S/W/U/D with `look` and
-  `score`).
+  `look`, `scan`, `score`, `inventory`, `equipment` and `affects`. Movement
+  moved to the pad (D-137).
 - **Editing on the device** is limited to add, change label and command,
   delete, and reorder, in a sheet reached by long-pressing a button
   (⚖︎ Q1). Tints, icons and new pages come from the Mac.
@@ -236,8 +249,12 @@ page. The tray shows one page at a time, and a horizontal swipe on the tray
   same scripting API (D-97).
 
 ### 7.2 Movement
-Movement is the most frequent touch action, so it's on the first page and
-reachable with one thumb. ⚖︎ Q2 picks its form. The two shipped precedents:
+Movement is the most frequent touch action, so it's always on screen and
+reachable with one thumb. **Settled by D-137 after the first iPad sitting:**
+a built-in pad in the bottom-right corner, a compass cross with look in the
+centre and up and down in the corners, its keys dimmed where the room has no
+exit and marked where a door is closed; dragging off a key opens the door.
+The two shipped precedents it was weighed against:
 - BlowTorch's compass of ordinary buttons, where dragging off N sends
   `open north`;
 - MUDRammer's radial pad, where you drag from its centre toward one of eight
@@ -257,11 +274,11 @@ reachable with one thumb. ⚖︎ Q2 picks its form. The two shipped precedents:
 ## 8. Panels and lenses
 
 - **Panels are glance surfaces** (DESIGN.md §3.4's last principle holds):
-  group, channels, room, and later the map (I7). Deep work, such as the
+  group, channels, character, and later the map (I7). Deep work, such as the
   Plugins and Worlds screens, happens in full sheets reached from the ⋯ menu.
-- **Lenses (I6) live where panels live:** a sheet on iPhone, a dock panel on
-  iPad, always views over the scrollback, with the stream one gesture away
-  (LENS_DESIGN.md §1).
+- **Lenses (I6) are peeks too:** cards over the scrollback, opened from the
+  rail, acted on while the game goes on, with the stream one gesture away
+  (LENS_DESIGN.md §1, D-139).
 
 ## 9. Anti-patterns (iOS additions)
 
@@ -271,9 +288,10 @@ On top of DESIGN.md §7:
   on the stream).
 - Panning the window for the keyboard instead of resizing the output.
 - Controls under 44 pt.
-- Anything a fight needs placed in a top corner.
+- Panels docked at a screen edge, taking it from the thumbs (D-139).
 - A manual "I have a hardware keyboard" setting.
-- Free-placement layout editors on a phone.
+- Free placement of individual buttons. Moving whole groups of controls, in
+  an arrange mode, is the player's ergonomics (D-139).
 - Hiding the connection state.
 
 ---
@@ -300,6 +318,10 @@ live play.
    horizontal swipes back near the stream)?
 5. **The iPad dock:** one trailing column of stacked, collapsible panels with
    a resizable width *(recommended)*, or Mac-style free splits on any edge?
+
+*Revisited after the first I5 sitting (D-139):* answers 4 and 5 are replaced
+by peeks on both devices, and the controls became movable groups. The
+research behind it is in `docs/plans/I5_PANELS_RETHINK.md`.
 
 **A correction made with this document** (port plan v0.11): the plan's §1.2
 credited BlowTorch with "long-press-anywhere buttons" and called it Aardwolf's

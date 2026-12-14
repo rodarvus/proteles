@@ -96,6 +96,7 @@ public struct ChatView: View {
                 in: Capsule()
             )
             .foregroundStyle(active ? Color.white : Color.primary)
+            .touchTarget()
         }
         .buttonStyle(.plain)
     }
@@ -136,6 +137,7 @@ public struct ChatView: View {
             Image(systemName: "ellipsis.circle")
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(.secondary)
+                .touchTarget()
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
@@ -162,16 +164,45 @@ public struct ChatView: View {
     @ViewBuilder
     private var content: some View {
         if model.filteredLines.isEmpty {
-            ContentUnavailableView(
-                "No Chat Yet",
-                systemImage: "bubble.left.and.bubble.right",
-                description: Text("Channel and tell messages appear here once you're connected.")
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(palette.defaultBackground).opacity(fillOpacity))
+            #if os(iOS)
+                // Plain text that scrolls: in a half-height sheet or a dock
+                // panel the message needs room to grow with Dynamic Type, and
+                // `ContentUnavailableView` stops scaling (the audit, I5).
+                ScrollView {
+                    VStack(spacing: 8) {
+                        Image(systemName: "bubble.left.and.bubble.right")
+                            .font(.title)
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                        Text("No Chat Yet")
+                            .font(.headline)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("Channel and tell messages appear here once you're connected.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding()
+                    .frame(maxWidth: .infinity)
+                }
+                .background(Color(palette.defaultBackground).opacity(fillOpacity))
+            #else
+                emptyState
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color(palette.defaultBackground).opacity(fillOpacity))
+            #endif
         } else {
             chatList
         }
+    }
+
+    private var emptyState: some View {
+        ContentUnavailableView(
+            "No Chat Yet",
+            systemImage: "bubble.left.and.bubble.right",
+            description: Text("Channel and tell messages appear here once you're connected.")
+        )
     }
 
     private var chatList: some View {

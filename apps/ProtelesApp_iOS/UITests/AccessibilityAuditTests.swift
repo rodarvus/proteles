@@ -41,18 +41,71 @@ final class AccessibilityAuditTests: XCTestCase {
         // With the keyboard down the button tray and the movement pad show
         // (D-137): audit them too.
         let hide = app.buttons["Hide keyboard"]
-        if hide.exists { hide.tap() }
+        if hide.exists, hide.isHittable { hide.tap() }
         XCTAssertTrue(app.otherElements["movement-pad"].waitForExistence(timeout: 5))
         // Audit once the keyboard has gone and the tray has settled, not
         // mid-animation.
-        let keyboardGone = NSPredicate(format: "count == 0")
-        expectation(for: keyboardGone, evaluatedWith: app.keyboards)
-        waitForExpectations(timeout: 5)
+        // Best effort: with a hardware keyboard the iPad keeps its
+        // shortcuts bar, which counts as a keyboard.
+        _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 5)
         Thread.sleep(forTimeInterval: 0.5)
         try app.performAccessibilityAudit { issue in
             guard issue.auditType == .dynamicType, let element = issue.element else { return false }
             return barFrame.contains(element.frame)
         }
+    }
+
+    /// Each peek card (I5, D-139), opened from the rail, one audit per card,
+    /// on whichever device runs the suite. The same Dynamic Type exemption
+    /// covers the navigation bar.
+    @MainActor
+    func testPeekCardsPassAudit() throws {
+        let app = launchWithControlsShowing()
+        let bars = app.navigationBars.allElementsBoundByIndex.map(\.frame)
+        for peek in ["channels", "group", "character"] {
+            let button = app.buttons["peek-\(peek)"]
+            XCTAssertTrue(button.waitForExistence(timeout: 5))
+            button.tap()
+            XCTAssertTrue(app.otherElements["peek-card"].waitForExistence(timeout: 5))
+            Thread.sleep(forTimeInterval: 0.5)
+            try app.performAccessibilityAudit { issue in
+                guard issue.auditType == .dynamicType, let element = issue.element else { return false }
+                return bars.contains { $0.contains(element.frame) }
+            }
+        }
+    }
+
+    /// Arrange mode (D-139): the handles, Reset and Done.
+    @MainActor
+    func testArrangeModePassesAudit() throws {
+        let app = launchWithControlsShowing()
+        app.buttons["session-menu"].tap()
+        XCTAssertTrue(app.buttons["arrange-controls"].waitForExistence(timeout: 5))
+        app.buttons["arrange-controls"].tap()
+        XCTAssertTrue(app.buttons["arrange-done"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.5)
+        let bars = app.navigationBars.allElementsBoundByIndex.map(\.frame)
+        try app.performAccessibilityAudit { issue in
+            guard issue.auditType == .dynamicType, let element = issue.element else { return false }
+            return bars.contains { $0.contains(element.frame) }
+        }
+        app.buttons["arrange-done"].tap()
+    }
+
+    /// The session screen with the software keyboard put away, so groups
+    /// anchored at the bottom (the phone's defaults) show.
+    @MainActor
+    private func launchWithControlsShowing() -> XCUIApplication {
+        let app = launch("-ProtelesUITestSessionScreen")
+        XCTAssertTrue(app.textFields["command-field"].waitForExistence(timeout: 15))
+        let hide = app.buttons["Hide keyboard"]
+        if hide.exists, hide.isHittable { hide.tap() }
+        // Best effort: with a hardware keyboard the iPad keeps its
+        // shortcuts bar, which counts as a keyboard.
+        _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 5)
+        XCTAssertTrue(app.otherElements["peek-rail"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.5)
+        return app
     }
 
     /// Launch without connecting (`-ProtelesUITest`), plus `extra`.

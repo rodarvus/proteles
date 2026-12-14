@@ -825,6 +825,10 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   layout (swipeable/sheet panels) and the iPad panel-dock layout (continuously
   resizable panes, Stage-Manager-safe); layout persistence per world.
   *Exit:* daily-drivable on iPad; iPhone good for a commute session.
+  *Revised by D-139 after the first sitting:* no dock on either device; the
+  panels are peeks (cards opened from a rail, non-modal); the controls move
+  as two groups, placed per device; the open peek is per world; the vitals
+  sit above the input.
 
 - **I7 — Mapper** (#101).
   Canvas map on touch (pan/zoom/tap-to-walk), texture cache via

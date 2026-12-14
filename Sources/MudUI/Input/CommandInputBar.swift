@@ -21,6 +21,19 @@
             HStack(spacing: 8) {
                 CommandTextFieldRepresentable(controller: controller)
                     .frame(height: height)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    // A visible box: with a hardware keyboard there's no
+                    // on-screen keyboard to say where typing goes, and the
+                    // bare field melted into the dark bar (I5 sitting).
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(Color(uiColor: .secondarySystemBackground))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(Color(uiColor: .separator), lineWidth: 0.5)
+                    )
                 historyButton
             }
             .padding(.leading, 12)

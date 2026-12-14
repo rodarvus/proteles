@@ -4,10 +4,12 @@ import MudOutputView_iOS
 import MudUI
 import SwiftUI
 
-/// The connected screen (I1, #95): the game output filling the space, the
-/// command field above the keyboard, and a toolbar with the world, the
-/// connection state, Disconnect (or Reconnect, after a drop), Worlds and
-/// Diagnostics.
+/// The connected screen (I1, #95): the game output with the controls over
+/// it, the vitals and the command field below, and a toolbar with the world,
+/// the connection state, Disconnect (or Reconnect, after a drop) and the ⋯
+/// menu. The controls (I5, D-139): the action group and the peek rail, each
+/// where the player placed it (per device), and the open peek's card (per
+/// world).
 struct SessionScreen: View {
     let model: ClientModel
     let live: SessionLiveState
@@ -26,9 +28,18 @@ struct SessionScreen: View {
     /// Keep the sent command in the field, selected, so Return resends it
     /// (the Mac's setting, under the same key).
     @AppStorage("autoRepeatCommand") private var keepLastCommand = false
-    /// Whether the software keyboard is up: the button tray shows while it
-    /// isn't (DESIGN_IOS.md §4).
+    /// Whether the software keyboard is up: a group anchored at the bottom
+    /// hides while it is (D-139).
     @State private var keyboard = KeyboardObserver()
+    /// This world's peek state: which peek is open, and its size.
+    @State private var layout = SessionLayout()
+    /// Where the controls sit on this device.
+    @State private var controls = ControlLayout.load(for: Self.device)
+    @State private var arranging = false
+
+    private static var device: ControlLayout.Device {
+        UIDevice.current.userInterfaceIdiom == .pad ? .pad : .phone
+    }
 
     var body: some View {
         NavigationStack {
@@ -45,18 +56,20 @@ struct SessionScreen: View {
                     onCommand: { [model] command in model.send(command) },
                     onFontSizeChange: { storedFontSize = Double($0) }
                 )
-                // The tray floats over the output's corner, translucent, rather
-                // than taking a band of the screen (#116).
-                .overlay(alignment: .bottomTrailing) {
-                    if !keyboard.softwareKeyboardVisible {
-                        ButtonTrayView(
-                            scripts: model.appSession.scripts,
-                            exits: model.appSession.actionableState.state.exits,
-                            onPadCommand: { model.send($0) },
-                            onReplaceInput: { model.commandLine.recall($0) }
-                        )
-                    }
+                .overlay {
+                    SessionControlsLayer(
+                        model: model,
+                        live: live,
+                        layout: $layout,
+                        controls: $controls,
+                        arranging: $arranging,
+                        device: Self.device,
+                        keyboardUp: keyboard.softwareKeyboardVisible
+                    )
                 }
+                // Just above the input, as on the Mac (D-139).
+                SessionHUD(state: live.connectionState, gmcp: live.gmcp)
+                    .accessibilityIdentifier("session-hud")
                 CommandInputBar(controller: model.commandLine)
             }
             .navigationTitle(worldName)
@@ -65,29 +78,24 @@ struct SessionScreen: View {
             .toolbar { toolbar }
             .overlay(alignment: .top) { resumeBanner }
         }
+        .task(id: model.worlds.activeProfile?.id) {
+            if let world = model.worlds.activeProfile?.id {
+                layout = SessionLayout.load(world: world)
+            }
+        }
+        .onChange(of: layout) { _, layout in
+            if let world = model.worlds.activeProfile?.id {
+                layout.save(world: world)
+            }
+        }
+        .onChange(of: controls) { _, controls in controls.save() }
+        .modifier(SessionObservers(
+            model: model,
+            live: live,
+            keyboard: keyboard,
+            keepLastCommand: keepLastCommand
+        ))
         .task { wireCommandLine() }
-        .onChange(of: keepLastCommand, initial: true) { _, keep in
-            model.commandLine.keepLastCommand = keep
-        }
-        .onChange(of: live.serverEchoing, initial: true) { _, echoOff in
-            model.commandLine.echoOff = echoOff
-        }
-        // Keyboard changes resize the output; noted so a recording can tie a
-        // main-thread stall to one (I4 sitting, 2026-12-14).
-        .onChange(of: keyboard.softwareKeyboardVisible) { _, visible in
-            Task { await model.session.recordNote("keyboard: on-screen keyboard \(visible ? "up" : "down")") }
-        }
-        .onChange(of: keyboard.hardwareKeyboardConnected) { _, connected in
-            Task {
-                await model.session
-                    .recordNote("keyboard: hardware keyboard \(connected ? "connected" : "disconnected")")
-            }
-        }
-        .onChange(of: live.connectionState, initial: true) { _, state in
-            if state == .connected {
-                Task { await model.seedStarterButtonsIfNeeded() }
-            }
-        }
         .sheet(isPresented: $showsWorlds) {
             ConnectionManagerView(model: model.worlds) { profile in
                 Task { await model.connect(to: profile) }
@@ -139,6 +147,13 @@ struct SessionScreen: View {
                 Toggle(isOn: $keepLastCommand) {
                     Label("Keep Last Command", systemImage: "arrow.uturn.backward")
                 }
+                Button {
+                    layout.close()
+                    arranging = true
+                } label: {
+                    Label("Arrange Controls", systemImage: "rectangle.3.group")
+                }
+                .accessibilityIdentifier("arrange-controls")
                 Section("Text Size") {
                     Button {
                         resize(by: 1)
@@ -227,5 +242,42 @@ struct SessionScreen: View {
         case .connected: "Connected"
         case .reconnecting: "Reconnecting…"
         }
+    }
+}
+
+/// The session screen's observers that don't touch its layout: the command
+/// line's settings, the keyboard notes, and the starter page on connect.
+private struct SessionObservers: ViewModifier {
+    let model: ClientModel
+    let live: SessionLiveState
+    let keyboard: KeyboardObserver
+    let keepLastCommand: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: keepLastCommand, initial: true) { _, keep in
+                model.commandLine.keepLastCommand = keep
+            }
+            .onChange(of: live.serverEchoing, initial: true) { _, echoOff in
+                model.commandLine.echoOff = echoOff
+            }
+            // Keyboard changes resize the output; noted so a recording can tie
+            // a main-thread stall to one (I4 sitting, 2026-12-14).
+            .onChange(of: keyboard.softwareKeyboardVisible) { _, visible in
+                Task {
+                    await model.session.recordNote("keyboard: on-screen keyboard \(visible ? "up" : "down")")
+                }
+            }
+            .onChange(of: keyboard.hardwareKeyboardConnected) { _, connected in
+                Task {
+                    await model.session
+                        .recordNote("keyboard: hardware keyboard \(connected ? "connected" : "disconnected")")
+                }
+            }
+            .onChange(of: live.connectionState, initial: true) { _, state in
+                if state == .connected {
+                    Task { await model.seedStarterButtonsIfNeeded() }
+                }
+            }
     }
 }
