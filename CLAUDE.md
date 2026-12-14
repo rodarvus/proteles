@@ -11,6 +11,7 @@ file covers how to work in the repo: the rules, the workflow, and the traps.
 - **macOS:** feature-complete for 1.0; the latest release is the newest `v*` tag
   (`gh release list`). The remaining 1.0 gate is UI/UX polish against
   **docs/DESIGN.md** (the UX north-star; `ux` label) plus live-play debugging.
+  The iOS UI's north-star is **docs/DESIGN_IOS.md**.
 - **Current arc: the iOS port** — governed by **docs/plans/IOS_PORT_PLAN.md**
   (decisions D-116–D-125). It opens with the macOS-side **Semantic Core arc**:
   S0a (semantic events, #82), S0b (actionable state, #84), S1 (sound on the event
@@ -177,7 +178,7 @@ handle it first; they encode years of protocol quirks and UX.
 - `plugins/search-and-destroy/`, `plugins/dinv/`, `plugins/leveldb/` — the
   plugins Proteles runs or reads.
 - iOS: `submodules/swiftterm/` (output-view template), `submodules/mudrammer/`
-  (shipped iOS MUD client), `submodules/blowtorch/` (Aardwolf's Android client,
+  (shipped iOS MUD client), `submodules/blowtorch/` (an Android MUD client,
   touch UX), `submodules/mudslinger/` (websocket→telnet proxy),
   `submodules/blink/` (keyboard/lifecycle; **GPL-3 — study only, never copy**).
 

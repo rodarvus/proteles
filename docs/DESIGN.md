@@ -314,6 +314,7 @@ The founding calls, settled (2026-06; folded into the principles above):
 5. **Stay Mac-pure.** No designing to a cross-platform lowest common denominator.
    If/when Proteles reaches iPad it gets its own approach — touch and the iPad's
    primitives differ enough that constraining the Mac app now would only dull it.
+   That approach is **[DESIGN_IOS.md](DESIGN_IOS.md)** (D-136).
 6. **Personality** *(clarified — this asked: should Proteles have a small visual
    identity, or look maximally like a stock system app?)*. Direction: **mostly
    system-native + neutral, with a light, consistent identity** — a coherent app

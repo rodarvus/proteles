@@ -475,9 +475,9 @@ All are git submodules, reference-only.
 - **iOS-port references** (D-116; see `docs/plans/IOS_PORT_PLAN.md`):
   `submodules/swiftterm/` (MIT — the native terminal-view template for
   `MudOutputView_iOS`), `submodules/mudrammer/` (MIT — the canonical shipped
-  iOS MUD client), `submodules/blowtorch/` (MIT — Aardwolf's official Android
-  client; touch-macro UX), `submodules/blink/` (**GPL-3, study only — never
-  copy code**; keyboard + session-resilience patterns), and
+  iOS MUD client), `submodules/blowtorch/` (MIT — an Android MUD client
+  with an Aardwolf-branded build; button-set touch UX), `submodules/blink/`
+  (**GPL-3, study only — never copy code**; keyboard + session-resilience patterns), and
   `submodules/mudslinger/` (MIT — the websocket→telnet proxy for the later
   session-proxy phase).
 

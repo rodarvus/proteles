@@ -1,4 +1,4 @@
-# Proteles on iOS — port plan (v0.8 — store presence as its own step)
+# Proteles on iOS — port plan (v0.11 — the iOS design north-star)
 
 > **Status: build started 2026-08-21, after the `0.8.8` release.** This is the
 > iOS port plan: what the research found, the product shape, and a
@@ -61,6 +61,14 @@
 >
 > **v0.10 changes (2026-12-10):** I3's exit is verified on the iPad, per
 > D-117 (there is no physical iPhone); it read "the user's actual phone".
+>
+> **v0.11 changes (2026-12-14, D-136):** the iOS design north-star is
+> [`docs/DESIGN_IOS.md`](../DESIGN_IOS.md), approved in principle; I4 and I5
+> build against it. Two claims about BlowTorch in §1.2 and §7 are corrected
+> from its source: it has no "long-press anywhere" button creation (a
+> long-press on a button opens its grid editor; the auto-create setting is
+> stored but never read), and nothing shows it is an official Aardwolf client
+> (its repo has an Aardwolf-branded build target).
 >
 > Remaining contested calls are marked **⚖︎** and collected in §6.
 
@@ -170,8 +178,9 @@ MudCore`, not real AppKit coupling.
    with server-held sessions (up to 24h) + replay-on-resume. Everything
    on-device died. Until we run/get a proxy: aggressive reconnect + batch refill.
 2. **The keyboard is the enemy; thumbs need first-class controls.** Button
-   pages (BlowTorch's long-press-anywhere buttons — and BlowTorch *is*
-   Aardwolf's official Android client), D-pads, swipe gestures, an accessory
+   pages (BlowTorch's button sets: tap sends, dragging off a button sends its
+   second command; v0.11 corrected two claims made here, see below), D-pads,
+   swipe gestures, an accessory
    row above the keyboard, persistent prompt + history.
 3. **Nobody authors triggers on a phone.** The credible pattern is importing/
    syncing the desktop config. Proteles' existing profile/scripts/plugin
@@ -801,7 +810,8 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   `DESIGN.md`, whose principle 5 keeps the macOS one Mac-pure: thumb reach,
   the stream-first iPhone shape, the dock on iPad, what's one gesture away,
   drawing on BlowTorch's and MUDRammer's touch lessons (§1.2). I4 and I5
-  build against it.
+  build against it. **Done:** [`docs/DESIGN_IOS.md`](../DESIGN_IOS.md),
+  approved in principle and validated live as I4 and I5 build (D-136).
 
 - **I4 — Command input & touch controls** (#98).
   The real command field (history recall, completion, ghost hint — engines
@@ -1008,8 +1018,8 @@ assumed); mobile landscape — MUDRammer (github.com/splinesoft/MUDRammer,
 pulled from the store 2025-03), MUDBasher (mud.kingfrat.com; hosted WebSocket
 keep-alive proxy, 24h server-held sessions), Mud Portal (screen-reader-first,
 2025), MudForge (mudvault.org; closed source), BlowTorch
-(github.com/blockda/BlowTorch; Aardwolf's official Android client is a custom
-build), Mukluk (delisted 2024-12), Mudblock (Flutter, by an Aardwolf player);
+(github.com/blockda/BlowTorch; its repo has an Aardwolf-branded build target,
+not evidence of an official client; see v0.11), Mukluk (delisted 2024-12), Mudblock (Flutter, by an Aardwolf player);
 references — SwiftTerm, SwiftTermApp/La Terminal, Blink Shell, a-Shell,
 Mudslinger, DecafMUD; platform — Apple's background-execution documentation and
 developer-forum guidance, App Store Review Guidelines 2.5.2/4.7 (2024
