@@ -20,6 +20,8 @@
         /// bottom sets it again. While set, new output and size changes (the
         /// keyboard, rotation) pin the view to the bottom.
         var followsBottom = true
+        /// The frame-by-frame re-check after a scroll to the bottom.
+        private var settleTask: Task<Void, Never>?
 
         /// Within this many points of the bottom, a reader's scroll counts as
         /// being at the bottom.
@@ -95,28 +97,58 @@
         /// laid out, and after a burst that estimate shrinks, so scrolling to
         /// the estimated end overshoots past the real one (seen in the
         /// Simulator: the last line alone at the top of an empty view; the
-        /// macOS view's tail reconciler exists for the same reason, #65). One
-        /// re-check follows, after layout has settled.
+        /// macOS view's tail reconciler exists for the same reason, #65).
+        /// Re-checks follow a frame apart until the position holds for two
+        /// frames, as the tail's layout and the view's content size settle.
         func scrollToBottom(settling: Bool = true) {
-            guard textStorage.length > 0, let layoutManager = textLayoutManager else { return }
+            moveToBottom()
+            guard settling else { return }
+            settleTask?.cancel()
+            settleTask = Task { @MainActor [weak self] in
+                // Each pass lays out more of the tail, which can move the last
+                // line again (a restored scrollback, or the keyboard animating
+                // the view's height). Re-check a frame apart until it holds
+                // for two frames running.
+                var steady = 0
+                for _ in 0..<Self.settlePasses {
+                    try? await Task.sleep(for: .milliseconds(16))
+                    guard let self, !Task.isCancelled, followsBottom else { return }
+                    steady = moveToBottom() ? 0 : steady + 1
+                    if steady >= 2 { return }
+                }
+            }
+        }
+
+        /// How many frames ``scrollToBottom(settling:)`` keeps re-checking.
+        static let settlePasses = 8
+
+        /// Scroll so the last line sits at the bottom. Returns whether the
+        /// view moved.
+        @discardableResult
+        private func moveToBottom() -> Bool {
+            guard textStorage.length > 0, let layoutManager = textLayoutManager else { return false }
+            // Bring the content size up to date with the text first: just
+            // after a large insert it still describes the old text.
+            layoutIfNeeded()
             let end = layoutManager.documentRange.endLocation
             var lastLineBottom: CGFloat?
             layoutManager.enumerateTextLayoutFragments(from: end, options: [.reverse, .ensuresLayout]) {
                 lastLineBottom = $0.layoutFragmentFrame.maxY
                 return false
             }
-            guard let lastLineBottom else { return }
+            guard let lastLineBottom else { return false }
             let visibleHeight = bounds.height - adjustedContentInset.bottom
             let target = lastLineBottom + textContainerInset.top + textContainerInset.bottom - visibleHeight
-            let offset = max(-adjustedContentInset.top, target)
-            if abs(contentOffset.y - offset) > 0.5 {
-                setContentOffset(CGPoint(x: contentOffset.x, y: offset), animated: false)
-            }
-            guard settling else { return }
-            Task { @MainActor [weak self] in
-                guard let self, followsBottom else { return }
-                scrollToBottom(settling: false)
-            }
+            // Never past the content as the view currently sizes it. Just
+            // after a large restore the size can still be stale (tiny); an
+            // offset beyond it gets clamped by UIKit later without the
+            // visible lines being laid out, leaving the view blank until the
+            // reader scrolls (the I3 build did this at launch, in the
+            // Simulator). The next pass moves on once the size catches up.
+            let offset = max(-adjustedContentInset.top, min(target, contentSize.height - visibleHeight))
+            guard abs(contentOffset.y - offset) > 0.5 else { return false }
+            setContentOffset(CGPoint(x: contentOffset.x, y: offset), animated: false)
+            return true
         }
 
         /// Drop the cached line elements; the storage changed.
