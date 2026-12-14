@@ -16,109 +16,111 @@ public enum MacroKeyOutcome: Sendable, Equatable {
     case replaceInput(String)
 }
 
-/// Command input field (auto-growing, multi-line capable).
-///
-/// On macOS this is an `NSTextView`-backed field (``CommandField``) so it
-/// can wrap, scroll, and intercept the keys SwiftUI's `TextField` swallows:
-///
-///   - **Tab / Shift-Tab → word completion.** Completes the *current word*
-///     (the token ending at the caret) from the live ``CompletionVocabulary``
-///     (room/group GMCP nouns, recent output words, command verbs/aliases),
-///     replacing just that word and keeping the rest of the line. The first
-///     Tab fills the best match; each further Tab cycles to the next, Shift-Tab
-///     the previous. Mirrors Mudlet's `TCommandLine` tab completion.
-///   - **Up / Down** walk the command history (``CommandHistory``), with
-///     the partially-typed line preserved — applied only on the keypress,
-///     never while typing.
-///   - **Esc** cancels an in-progress completion cycle.
-///   - **Enter** submits **exactly what's in the box** — nothing is ever
-///     auto-completed or auto-accepted behind your back (a bare Enter sends an
-///     empty line; MUDs use it to refresh prompts / page output). A multi-line
-///     buffer sends **one command per line**.
-///   - **Shift-Enter** inserts a newline instead of sending, and a pasted
-///     multi-line string keeps its newlines — so you can compose or paste a
-///     block of commands and send them in one Enter (#39). The field grows to
-///     fit (up to a few lines) and shrinks back after sending.
-///
-/// The as-you-type ghost hint (#13) shows only on a single-line buffer (its
-/// geometry tracks the caret on one row); a multi-line buffer hides it.
-///
-/// Focus: the field grabs first-responder on appear and whenever its
-/// window becomes key (⌘-tabbing back, closing the Worlds window), matching
-/// the previous `controlActiveState` behaviour.
-///
-/// Other platforms fall back to a plain SwiftUI `TextField` (there's no
-/// hardware-keyboard story to support yet).
-public struct CommandInputView: View {
-    private let onSubmit: (String) -> Void
-    private let onSubmitBatch: ([String]) -> Void
-    private let onMacroKey: (@MainActor (KeyChord, _ inputIsEmpty: Bool) -> MacroKeyOutcome)?
-    private let vocabulary: (@MainActor () -> CompletionVocabulary)?
-    private let spellChecking: Bool
-    private let ghostHint: Bool
-    private let autoRepeatLastCommand: Bool
-    private let commandInputEdits: AsyncStream<CommandInputEdit>?
+// Command input field (auto-growing, multi-line capable).
+//
+// On macOS this is an `NSTextView`-backed field (``CommandField``) so it
+// can wrap, scroll, and intercept the keys SwiftUI's `TextField` swallows:
+//
+//   - **Tab / Shift-Tab → word completion.** Completes the *current word*
+//     (the token ending at the caret) from the live ``CompletionVocabulary``
+//     (room/group GMCP nouns, recent output words, command verbs/aliases),
+//     replacing just that word and keeping the rest of the line. The first
+//     Tab fills the best match; each further Tab cycles to the next, Shift-Tab
+//     the previous. Mirrors Mudlet's `TCommandLine` tab completion.
+//   - **Up / Down** walk the command history (``CommandHistory``), with
+//     the partially-typed line preserved — applied only on the keypress,
+//     never while typing.
+//   - **Esc** cancels an in-progress completion cycle.
+//   - **Enter** submits **exactly what's in the box** — nothing is ever
+//     auto-completed or auto-accepted behind your back (a bare Enter sends an
+//     empty line; MUDs use it to refresh prompts / page output). A multi-line
+//     buffer sends **one command per line**.
+//   - **Shift-Enter** inserts a newline instead of sending, and a pasted
+//     multi-line string keeps its newlines — so you can compose or paste a
+//     block of commands and send them in one Enter (#39). The field grows to
+//     fit (up to a few lines) and shrinks back after sending.
+//
+// The as-you-type ghost hint (#13) shows only on a single-line buffer (its
+// geometry tracks the caret on one row); a multi-line buffer hides it.
+//
+// Focus: the field grabs first-responder on appear and whenever its
+// window becomes key (⌘-tabbing back, closing the Worlds window), matching
+// the previous `controlActiveState` behaviour.
+//
+// macOS only: iOS has its own field (``CommandInputBar`` over a
+// ``CommandLineController``, I4).
+#if os(macOS)
+    public struct CommandInputView: View {
+        private let onSubmit: (String) -> Void
+        private let onSubmitBatch: ([String]) -> Void
+        private let onMacroKey: (@MainActor (KeyChord, _ inputIsEmpty: Bool) -> MacroKeyOutcome)?
+        private let vocabulary: (@MainActor () -> CompletionVocabulary)?
+        private let spellChecking: Bool
+        private let ghostHint: Bool
+        private let autoRepeatLastCommand: Bool
+        private let commandInputEdits: AsyncStream<CommandInputEdit>?
 
-    /// - Parameters:
-    ///   - onSubmit: called with the line when the user presses Enter.
-    ///   - onMacroKey: given a key chord (and whether the input is empty),
-    ///     return `true` to indicate a macro consumed the keypress (the key is
-    ///     then swallowed, not typed). Used for keypad/chord navigation.
-    ///   - vocabulary: called on demand for the current completion vocabulary
-    ///     (live GMCP nouns + recent output words + verbs/aliases). `nil`
-    ///     disables word completion (only history recall remains).
-    ///   - spellChecking: show red spell-check squiggles as you type (visual
-    ///     only; never alters text). Auto-correct / smart quotes / dashes are
-    ///     *always* disabled on the command line regardless — they'd silently
-    ///     mangle commands like `cast 'armor'`.
-    public init(
-        onSubmit: @escaping (String) -> Void,
-        onSubmitBatch: (([String]) -> Void)? = nil,
-        onMacroKey: (@MainActor (KeyChord, _ inputIsEmpty: Bool) -> MacroKeyOutcome)? = nil,
-        vocabulary: (@MainActor () -> CompletionVocabulary)? = nil,
-        spellChecking: Bool = false,
-        ghostHint: Bool = true,
-        autoRepeatLastCommand: Bool = false,
-        commandInputEdits: AsyncStream<CommandInputEdit>? = nil
-    ) {
-        self.onSubmit = onSubmit
-        self.onSubmitBatch = onSubmitBatch ?? { lines in lines.forEach(onSubmit) }
-        self.onMacroKey = onMacroKey
-        self.vocabulary = vocabulary
-        self.spellChecking = spellChecking
-        self.ghostHint = ghostHint
-        self.autoRepeatLastCommand = autoRepeatLastCommand
-        self.commandInputEdits = commandInputEdits
-    }
+        /// - Parameters:
+        ///   - onSubmit: called with the line when the user presses Enter.
+        ///   - onMacroKey: given a key chord (and whether the input is empty),
+        ///     return `true` to indicate a macro consumed the keypress (the key is
+        ///     then swallowed, not typed). Used for keypad/chord navigation.
+        ///   - vocabulary: called on demand for the current completion vocabulary
+        ///     (live GMCP nouns + recent output words + verbs/aliases). `nil`
+        ///     disables word completion (only history recall remains).
+        ///   - spellChecking: show red spell-check squiggles as you type (visual
+        ///     only; never alters text). Auto-correct / smart quotes / dashes are
+        ///     *always* disabled on the command line regardless — they'd silently
+        ///     mangle commands like `cast 'armor'`.
+        public init(
+            onSubmit: @escaping (String) -> Void,
+            onSubmitBatch: (([String]) -> Void)? = nil,
+            onMacroKey: (@MainActor (KeyChord, _ inputIsEmpty: Bool) -> MacroKeyOutcome)? = nil,
+            vocabulary: (@MainActor () -> CompletionVocabulary)? = nil,
+            spellChecking: Bool = false,
+            ghostHint: Bool = true,
+            autoRepeatLastCommand: Bool = false,
+            commandInputEdits: AsyncStream<CommandInputEdit>? = nil
+        ) {
+            self.onSubmit = onSubmit
+            self.onSubmitBatch = onSubmitBatch ?? { lines in lines.forEach(onSubmit) }
+            self.onMacroKey = onMacroKey
+            self.vocabulary = vocabulary
+            self.spellChecking = spellChecking
+            self.ghostHint = ghostHint
+            self.autoRepeatLastCommand = autoRepeatLastCommand
+            self.commandInputEdits = commandInputEdits
+        }
 
-    /// Live editor height (one line by default; grows as lines are added, up to
-    /// ``CommandField/maxHeight``). Driven by the text view's own layout via the
-    /// `onHeightChange` callback.
-    @State private var fieldHeight: CGFloat = 20
+        /// Live editor height (one line by default; grows as lines are added, up to
+        /// ``CommandField/maxHeight``). Driven by the text view's own layout via the
+        /// `onHeightChange` callback.
+        @State private var fieldHeight: CGFloat = 20
 
-    public var body: some View {
-        CommandField(
-            onSubmit: onSubmit,
-            onSubmitBatch: onSubmitBatch,
-            onMacroKey: onMacroKey,
-            vocabulary: vocabulary,
-            spellChecking: spellChecking,
-            ghostHint: ghostHint,
-            autoRepeatLastCommand: autoRepeatLastCommand,
-            commandInputEdits: commandInputEdits,
-            onHeightChange: { fieldHeight = $0 }
-        )
-        .frame(height: fieldHeight)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(.background)
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(.separator)
-                .frame(height: 1)
+        public var body: some View {
+            CommandField(
+                onSubmit: onSubmit,
+                onSubmitBatch: onSubmitBatch,
+                onMacroKey: onMacroKey,
+                vocabulary: vocabulary,
+                spellChecking: spellChecking,
+                ghostHint: ghostHint,
+                autoRepeatLastCommand: autoRepeatLastCommand,
+                commandInputEdits: commandInputEdits,
+                onHeightChange: { fieldHeight = $0 }
+            )
+            .frame(height: fieldHeight)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(.background)
+            .overlay(alignment: .top) {
+                Rectangle()
+                    .fill(.separator)
+                    .frame(height: 1)
+            }
         }
     }
-}
+#endif
 
 #if os(macOS)
 

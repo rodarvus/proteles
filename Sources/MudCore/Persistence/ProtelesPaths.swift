@@ -179,6 +179,17 @@ public enum ProtelesPaths {
         try stateDirectory(fileManager: fileManager).appendingPathComponent("chat.sqlite")
     }
 
+    /// `State/history/<world id>.json` — a world's command history, which the
+    /// iOS command field keeps across launches (I4, #98).
+    public static func commandHistoryFile(
+        profileID: UUID,
+        fileManager: FileManager = .default
+    ) throws -> URL {
+        try stateDirectory(fileManager: fileManager)
+            .appendingPathComponent("history", isDirectory: true)
+            .appendingPathComponent("\(profileID.uuidString).json")
+    }
+
     /// `State/variables/<world>.json` — per-world script variables.
     public static func variablesFile(
         world: String,

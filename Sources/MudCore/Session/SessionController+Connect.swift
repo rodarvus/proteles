@@ -50,6 +50,7 @@ public extension SessionController {
         autologin = plan.map { AutologinState(plan: $0, phase: .awaitingUsername) }
         pluginsConnectFired = false // per-connection; pluginsLoaded persists across reconnects
         nawsEnabled = false // re-negotiated each connection; the window size itself persists
+        serverEcho = false // telnet options start afresh: a new connection echoes locally
         sentExitsTag = false
         richExitsCardinals = []
         richExitsCustomExits = []

@@ -26,6 +26,10 @@ final class ClientModel {
     /// slow-frame and summary notes in the transcript (I3, #97).
     @ObservationIgnored let diagnostics = PerformanceDiagnostics()
 
+    /// The command line (I4, #98): history, completion and the stash, one for
+    /// the app, with the active world's history.
+    @ObservationIgnored let commandLine = CommandLineController()
+
     /// Version, build and git provenance, as recordings print them.
     let build = BuildInfo.current()
 
@@ -43,11 +47,33 @@ final class ClientModel {
     /// autologin plan: the same steps as the macOS Worlds window.
     func connect(to profile: WorldProfile) async {
         await worlds.setActive(profile.id)
+        useActiveWorldHistory()
         SessionLogFiles.context.worldName = profile.name
         let plan = worlds.autologinPlan(for: profile)
         await session.disconnect()
         await appSession.scripts.load(forProfile: profile.id)
         try? await session.connect(to: profile.endpoint, autologin: plan)
+    }
+
+    /// Point the command line at the active world's saved history.
+    func useActiveWorldHistory() {
+        commandLine.useHistory(at: worlds.activeProfile.flatMap {
+            try? ProtelesPaths.commandHistoryFile(profileID: $0.id)
+        })
+    }
+
+    /// Give the active world's character the Aardwolf starter page the first
+    /// time its button bar is empty (D-136, I4). Once per world: a player who
+    /// later deletes every button isn't given them back.
+    func seedStarterButtonsIfNeeded() async {
+        guard let profile = worlds.activeProfile else { return }
+        let key = "starterButtonsSeeded.\(profile.id.uuidString)"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        let scripts = appSession.scripts
+        if scripts.buttonBar.isEmpty {
+            await scripts.updateButtonBar { $0 = .aardwolfStarter() }
+        }
+        UserDefaults.standard.set(true, forKey: key)
     }
 
     /// Reconnect to the active world.

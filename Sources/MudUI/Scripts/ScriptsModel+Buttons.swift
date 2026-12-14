@@ -129,6 +129,13 @@ public extension ScriptsModel {
         if button.isToggle { buttonToggleStates[id] = !isOn }
     }
 
+    /// Fire a button's flip (its second command, D-136): sent through the
+    /// session like the button's own action. No-op without a flip.
+    func fireButtonFlip(_ id: UUID) async {
+        guard let (_, button) = buttonBar.find(id), let flip = button.flip else { return }
+        await session.fire(flip.action)
+    }
+
     /// The id of the command button bound to `chord` that may fire right now,
     /// or `nil` (#40). Applies the same tier gate as macros so a bare-key hotkey
     /// only fires on an empty line in Navigation mode; modifier/function/keypad

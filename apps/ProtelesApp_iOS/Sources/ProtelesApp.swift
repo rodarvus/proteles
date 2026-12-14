@@ -1,3 +1,4 @@
+import MudOutputView_iOS
 import SwiftUI
 
 /// The iOS app (I1, #95): pick a world, connect, read the game, send
@@ -10,5 +11,42 @@ struct ProtelesApp: App {
         WindowGroup {
             RootView(model: model)
         }
+        .commands { SessionCommands(model: model) }
+    }
+}
+
+/// The session's commands in the iPadOS menu bar, with the Mac's shortcuts
+/// where the command exists on iOS (I4, #98; DESIGN_IOS.md §3.2): holding ⌘
+/// on a hardware keyboard shows them.
+struct SessionCommands: Commands {
+    let model: ClientModel
+    @AppStorage("navigationMode") private var navigationMode = false
+    @AppStorage("outputFontSize") private var storedFontSize = 0.0
+
+    var body: some Commands {
+        CommandMenu("Session") {
+            Button("Connect") {
+                Task { await model.reconnect() }
+            }
+            .keyboardShortcut("k", modifiers: [.command])
+            Toggle("Navigation Mode", isOn: $navigationMode)
+                .keyboardShortcut("n", modifiers: [.command, .option])
+        }
+        CommandGroup(after: .toolbar) {
+            Button("Larger Text") { resize(by: 1) }
+                .keyboardShortcut("+", modifiers: [.command])
+            Button("Smaller Text") { resize(by: -1) }
+                .keyboardShortcut("-", modifiers: [.command])
+            Button("Default Text Size") { storedFontSize = 0 }
+                .keyboardShortcut("0", modifiers: [.command])
+        }
+    }
+
+    /// The same steps as the session screen's Text Size menu.
+    @MainActor
+    private func resize(by step: CGFloat) {
+        let range = MudOutputView.fontSizeRange
+        let current = storedFontSize == 0 ? MudOutputView.defaultFontSize : CGFloat(storedFontSize)
+        storedFontSize = Double(min(max(current + step, range.lowerBound), range.upperBound))
     }
 }

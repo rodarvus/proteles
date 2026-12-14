@@ -137,6 +137,11 @@ public actor SessionController {
     /// Script/plugin edits to the live command input field (`SetCommand` /
     /// `PasteCommand`).
     public nonisolated let commandInputEdits: AsyncStream<CommandInputEdit>
+    /// Whether the game has echo off (a password prompt), on every change, so
+    /// the command field can mask what's typed and keep it out of history
+    /// (I4, #98; #113 for the Mac).
+    public nonisolated let echoStates: AsyncStream<Bool>
+    nonisolated let echoStatesContinuation: AsyncStream<Bool>.Continuation
     nonisolated let commandInputEditsContinuation: AsyncStream<CommandInputEdit>.Continuation
     /// Plugin `OpenBrowser(url)` requests — the app confirms (per plugin) before
     /// opening, since a plugin opening a browser is outward-facing.
@@ -314,7 +319,12 @@ public actor SessionController {
 
     /// True while the server is echoing (`WILL ECHO`, e.g. a password prompt);
     /// local echo of typed input is suppressed until it sends `WONT ECHO`.
-    var serverEcho = false
+    /// Each change is published on ``echoStates`` for the command field.
+    var serverEcho = false {
+        didSet {
+            if serverEcho != oldValue { echoStatesContinuation.yield(serverEcho) }
+        }
+    }
 
     /// NAWS (window size) state: whether the server negotiated it (`DO NAWS` →
     /// `WILL NAWS`), and the last dimensions we reported — so we re-send only on
@@ -511,6 +521,8 @@ public actor SessionController {
             AsyncStream<ButtonCommand>.makeStream(bufferingPolicy: .bufferingNewest(32))
         (commandInputEdits, commandInputEditsContinuation) =
             AsyncStream<CommandInputEdit>.makeStream(bufferingPolicy: .bufferingNewest(32))
+        (echoStates, echoStatesContinuation) =
+            AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingNewest(1))
         (openBrowserRequests, openBrowserRequestsContinuation) =
             AsyncStream<OpenBrowserRequest>.makeStream(bufferingPolicy: .bufferingNewest(8))
         (soundCues, soundCuesContinuation) =

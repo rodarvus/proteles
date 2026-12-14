@@ -23,6 +23,9 @@ public final class SessionLiveState {
     /// A resume note set at launch and flushed to the transcript on the first
     /// `.connected` (when the recorder is open), so resume is auditable (#42).
     @ObservationIgnored var pendingResumeNote: String?
+    /// True while the game has echo off (a password prompt). The iOS command
+    /// field masks what's typed and keeps it out of history (I4, #98).
+    public var serverEchoing = false
 
     /// Live GMCP snapshot, as an `@Observable` *reference* (#61): the wiring
     /// writes `gmcp.state` per update, but the root view never reads it — only

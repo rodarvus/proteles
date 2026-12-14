@@ -66,6 +66,12 @@ public struct SessionWiring: ViewModifier {
                     onGMCPState(snapshot)
                 }
             }
+            // The game's echo state, for the command field's masked entry (I4).
+            .task {
+                for await echoOff in session.echoStates {
+                    live.serverEchoing = echoOff
+                }
+            }
             // Feed recent output lines to the Tab-completion word source.
             .task {
                 for await line in await session.scrollbackStore.subscribe() {

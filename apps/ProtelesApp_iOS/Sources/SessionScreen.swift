@@ -1,4 +1,5 @@
 import MudAppCore
+import MudCore
 import MudOutputView_iOS
 import MudUI
 import SwiftUI
@@ -19,6 +20,13 @@ struct SessionScreen: View {
     /// The output's text size, remembered on this device; 0 means the
     /// device's default (I3).
     @AppStorage("outputFontSize") private var storedFontSize = 0.0
+    /// Bare keys on a hardware keyboard send movement while the line is empty
+    /// (the Mac's Navigation Mode, ⌥⌘N).
+    @AppStorage("navigationMode") private var navigationMode = false
+    /// Whether the software keyboard is up: the button tray shows while it
+    /// isn't (DESIGN_IOS.md §4).
+    @State private var keyboard = KeyboardObserver()
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
         NavigationStack {
@@ -35,16 +43,30 @@ struct SessionScreen: View {
                     onCommand: { [model] command in model.send(command) },
                     onFontSizeChange: { storedFontSize = Double($0) }
                 )
-                CommandInputView { command in
-                    lifecycle?.dismissBanner()
-                    model.send(command)
+                if !keyboard.softwareKeyboardVisible {
+                    ButtonTrayView(
+                        scripts: model.appSession.scripts,
+                        visibleRows: verticalSizeClass == .compact ? 1 : 2
+                    ) { text in
+                        model.commandLine.recall(text)
+                    }
                 }
+                CommandInputBar(controller: model.commandLine)
             }
             .navigationTitle(worldName)
             .navigationSubtitle(stateText)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .overlay(alignment: .top) { resumeBanner }
+        }
+        .task { wireCommandLine() }
+        .onChange(of: live.serverEchoing, initial: true) { _, echoOff in
+            model.commandLine.echoOff = echoOff
+        }
+        .onChange(of: live.connectionState, initial: true) { _, state in
+            if state == .connected {
+                Task { await model.seedStarterButtonsIfNeeded() }
+            }
         }
         .sheet(isPresented: $showsWorlds) {
             ConnectionManagerView(model: model.worlds) { profile in
@@ -91,6 +113,9 @@ struct SessionScreen: View {
                 } label: {
                     Label("Diagnostics", systemImage: "info.circle")
                 }
+                Toggle(isOn: $navigationMode) {
+                    Label("Navigation Mode", systemImage: "arrow.up.and.down.and.arrow.left.and.right")
+                }
                 Section("Text Size") {
                     Button {
                         resize(by: 1)
@@ -128,6 +153,32 @@ struct SessionScreen: View {
                 .background(.thinMaterial, in: Capsule())
                 .padding(.top, 8)
         }
+    }
+
+    /// Connect the command line to the session: sending, the completion
+    /// vocabulary, the user's key layers, and script edits of the line.
+    private func wireCommandLine() {
+        let line = model.commandLine
+        let scripts = model.appSession.scripts
+        let session = model.session
+        model.useActiveWorldHistory()
+        line.onSubmit = { [model, lifecycle] command in
+            lifecycle?.dismissBanner()
+            model.send(command)
+        }
+        line.vocabulary = { [live] in live.completionVocabulary(scripts: scripts) }
+        line.onMacroKey = { chord, inputIsEmpty in
+            MacroKeyDispatch.handle(
+                chord,
+                context: MacroContext(
+                    inputIsEmpty: inputIsEmpty,
+                    navigationModeOn: UserDefaults.standard.bool(forKey: "navigationMode")
+                ),
+                scripts: scripts,
+                session: session
+            )
+        }
+        line.bind(edits: session.commandInputEdits)
     }
 
     /// The output's text size: the remembered one, else the device default.

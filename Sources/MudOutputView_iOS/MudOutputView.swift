@@ -66,6 +66,12 @@
             coordinator.textView = textView
             coordinator.fontSize = fontSize
             coordinator.onFontSizeChange = onFontSizeChange
+            // iPhone: a downward drag on the output lowers the keyboard and the
+            // button tray comes back (DESIGN_IOS.md §4). Not on iPad, where
+            // scrolling back while typing is normal (MUDRammer did the same).
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                textView.keyboardDismissMode = .interactive
+            }
             textView.addGestureRecognizer(UIPinchGestureRecognizer(
                 target: coordinator,
                 action: #selector(Coordinator.pinched(_:))

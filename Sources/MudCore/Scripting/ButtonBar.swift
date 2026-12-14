@@ -129,6 +129,23 @@ public struct CommandButton: Codable, Sendable, Equatable, Identifiable {
     /// A key chord shown as a badge (display only — it doesn't bind the key; the
     /// real binding is a ``Macro``). Lets a button advertise its hotkey.
     public var hotkeyEcho: KeyChord?
+    /// A second command, sent by pressing the button and dragging off it
+    /// before letting go (BlowTorch's "flip"; D-136, I4 #98). Touch only:
+    /// the Mac keeps it in the model but doesn't show or fire it yet.
+    /// Optional, so files written before it load unchanged.
+    public var flip: Flip?
+
+    /// The flip: a label shown while the finger is off the button, and the
+    /// action sent on release there.
+    public struct Flip: Codable, Sendable, Equatable {
+        public var label: String
+        public var action: MacroAction
+
+        public init(label: String, action: MacroAction) {
+            self.label = label
+            self.action = action
+        }
+    }
 
     public enum Kind: Sendable, Equatable, Codable {
         /// Fires `action` on each click.
@@ -145,7 +162,8 @@ public struct CommandButton: Codable, Sendable, Equatable, Identifiable {
         kind: Kind = .momentary,
         tint: String? = nil,
         icon: String? = nil,
-        hotkeyEcho: KeyChord? = nil
+        hotkeyEcho: KeyChord? = nil,
+        flip: Flip? = nil
     ) {
         self.id = id
         self.label = label
@@ -154,6 +172,7 @@ public struct CommandButton: Codable, Sendable, Equatable, Identifiable {
         self.tint = tint
         self.icon = icon
         self.hotkeyEcho = hotkeyEcho
+        self.flip = flip
     }
 
     public var isToggle: Bool {
@@ -167,5 +186,29 @@ public struct CommandButton: Codable, Sendable, Equatable, Identifiable {
     public func action(currentlyOn: Bool) -> MacroAction {
         guard case .toggle(let off) = kind else { return action }
         return currentlyOn ? off : action
+    }
+}
+
+public extension ButtonBar {
+    /// The page a world gets on iOS when its character has no buttons (D-136,
+    /// I4 #98): movement first, each direction flipping to opening a door that
+    /// way, then the everyday looks at yourself and the room. Aardwolf has no
+    /// diagonal movement. Fresh ids on every call.
+    static func aardwolfStarter() -> ButtonBar {
+        let directions = [
+            ("N", "north"), ("E", "east"), ("S", "south"),
+            ("W", "west"), ("U", "up"), ("D", "down")
+        ]
+        let movement = directions.map { label, direction in
+            CommandButton(
+                label: label,
+                action: .command(direction),
+                flip: .init(label: "open \(label)", action: .command("open \(direction)"))
+            )
+        }
+        let looks = ["look", "scan", "score", "inventory", "equipment", "affects"].map {
+            CommandButton(label: $0, action: .command($0))
+        }
+        return ButtonBar(groups: [ButtonGroup(name: "Aardwolf", buttons: movement + looks)])
     }
 }
