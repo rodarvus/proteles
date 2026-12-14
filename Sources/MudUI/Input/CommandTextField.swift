@@ -113,12 +113,72 @@
             if isFirstResponder { reloadInputViews() }
         }
 
-        // MARK: - The accessory row
+        // MARK: - The row on the keyboard / the shortcuts bar
 
-        /// The row rides on the software keyboard only: with a hardware
-        /// keyboard attached its keys already do the row's job.
+        /// On iPad the field's shortcuts go where iPadOS puts every app's: the
+        /// system shortcuts bar (above the on-screen keyboard, and floating at
+        /// the bottom with a hardware keyboard). Its full-size keyboard already
+        /// has the symbols. On iPhone, which has no shortcuts bar, the field's
+        /// own row rides on the keyboard, and only on the on-screen one: with a
+        /// hardware keyboard its keys already do the row's job.
+        /// The shortcuts bar's groups as the system set them up.
+        private var systemShortcuts: (leading: [UIBarButtonItemGroup], trailing: [UIBarButtonItemGroup])?
+
+        private var usesShortcutsBar: Bool {
+            UIDevice.current.userInterfaceIdiom == .pad
+        }
+
         private func updateAccessory() {
-            inputAccessoryView = GCKeyboard.coalesced == nil ? accessoryBar : nil
+            if usesShortcutsBar {
+                inputAccessoryView = nil
+                configureShortcutsBar(candidates: [])
+            } else {
+                inputAccessoryView = GCKeyboard.coalesced == nil ? accessoryBar : nil
+            }
+        }
+
+        /// Show completion candidates (full words, best first) as chips on the
+        /// row or the shortcuts bar.
+        func show(candidates: [String]) {
+            if usesShortcutsBar {
+                configureShortcutsBar(candidates: candidates)
+            } else {
+                accessoryBar?.show(candidates: candidates)
+            }
+        }
+
+        /// The candidates only, beside the system's own buttons. History is on
+        /// the arrow keys and the input bar's ↑ button; the shortcuts bar is
+        /// for suggestions (I4 iPad sitting, 2026-12-14; #114 makes them good).
+        /// The bar is left exactly as the system set it up until there's a
+        /// suggestion: iPadOS decides whether to show it when the field takes
+        /// focus, and one customised to empty stays hidden.
+        private func configureShortcutsBar(candidates: [String]) {
+            let item = inputAssistantItem
+            if systemShortcuts == nil {
+                guard !candidates.isEmpty else { return }
+                systemShortcuts = (item.leadingBarButtonGroups, item.trailingBarButtonGroups)
+            }
+            let system = systemShortcuts ?? ([], [])
+            let chips = candidates.map { word in
+                barItem(title: word, label: word) { $0.accept(candidate: word) }
+            }
+            item.trailingBarButtonGroups = (chips.isEmpty
+                ? []
+                : [UIBarButtonItemGroup(barButtonItems: chips, representativeItem: nil)]) + system.trailing
+        }
+
+        private func barItem(
+            title: String,
+            label: String,
+            action: @escaping (CommandLineController) -> Void
+        ) -> UIBarButtonItem {
+            let item = UIBarButtonItem(title: title, primaryAction: UIAction { [weak self] _ in
+                guard let controller = self?.controller else { return }
+                action(controller)
+            })
+            item.accessibilityLabel = label
+            return item
         }
 
         @objc private func keyboardsChanged() {

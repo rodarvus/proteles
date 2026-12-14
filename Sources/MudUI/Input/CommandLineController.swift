@@ -205,14 +205,14 @@
             guard !echoOff, !line.isEmpty else {
                 field.ghostSuffix = nil
                 candidates = []
-                field.accessoryBar?.show(candidates: [])
+                field.show(candidates: [])
                 return
             }
             let vocabulary = vocabulary()
             let caret = line.count
             field.ghostSuffix = vocabulary.ghostSuffix(inLine: line, caret: caret)
             candidates = Array(vocabulary.completions(inLine: line, caret: caret).prefix(Self.candidateLimit))
-            field.accessoryBar?.show(candidates: candidates)
+            field.show(candidates: candidates)
         }
 
         private func saveHistory() {

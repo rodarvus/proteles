@@ -1,4 +1,5 @@
 #if os(iOS)
+    import GameController
     import MudCore
     import SwiftUI
     import UIKit
@@ -61,8 +62,15 @@
     @Observable
     public final class KeyboardObserver: NSObject {
         public private(set) var softwareKeyboardVisible = false
-        /// Shorter than this is the hardware-keyboard bar, not a keyboard.
-        private static let minimumHeight: CGFloat = 120
+        /// Whether a hardware keyboard is attached (GameController's report).
+        public private(set) var hardwareKeyboardConnected = GCKeyboard.coalesced != nil
+        /// Shorter than this is the shortcuts bar (with a hardware keyboard,
+        /// or the iPad's minimised keyboard), not a keyboard. The iPad's
+        /// floating bar reports up to ~175 pt and its full keyboard 400+ pt
+        /// (13-inch Simulator, I4); a phone's keyboard is never under 160 pt.
+        static func minimumHeight(_ idiom: UIUserInterfaceIdiom) -> CGFloat {
+            idiom == .pad ? 300 : 120
+        }
 
         override public init() {
             super.init()
@@ -73,6 +81,14 @@
                 name: UIResponder.keyboardWillChangeFrameNotification,
                 object: nil
             )
+            for name in [Notification.Name.GCKeyboardDidConnect, .GCKeyboardDidDisconnect] {
+                center.addObserver(
+                    self,
+                    selector: #selector(hardwareChanged(_:)),
+                    name: name,
+                    object: nil
+                )
+            }
             center.addObserver(
                 self,
                 selector: #selector(hidden(_:)),
@@ -89,7 +105,11 @@
                 .compactMap { ($0 as? UIWindowScene)?.screen.bounds }.first
                 ?? .zero
             let onScreen = frame.intersection(screen).height
-            softwareKeyboardVisible = onScreen >= Self.minimumHeight
+            softwareKeyboardVisible = onScreen >= Self.minimumHeight(UIDevice.current.userInterfaceIdiom)
+        }
+
+        @objc private func hardwareChanged(_: Notification) {
+            hardwareKeyboardConnected = GCKeyboard.coalesced != nil
         }
 
         @objc private func hidden(_: Notification) {

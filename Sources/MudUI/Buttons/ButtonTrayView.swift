@@ -14,6 +14,10 @@
         private let onReplaceInput: (String) -> Void
         @State private var page = 0
         @State private var editing: ButtonEditTarget?
+        /// The current page's buttons' laid-out height: the tray takes only
+        /// that, up to ``visibleRows``, so one row of buttons isn't framed in
+        /// two rows' space.
+        @State private var contentHeight: CGFloat = 0
 
         /// Rows the tray shows before a page scrolls inside it.
         private let visibleRows: CGFloat
@@ -77,9 +81,10 @@
                     }
                     addCell(group)
                 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            .frame(maxHeight: rowHeight * visibleRows - Self.spacing)
+            .frame(height: min(max(contentHeight, Self.cellHeight), rowHeight * visibleRows - Self.spacing))
         }
 
         private func addCell(_ group: ButtonGroup) -> some View {

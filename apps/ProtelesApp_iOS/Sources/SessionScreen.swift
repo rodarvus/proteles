@@ -63,6 +63,17 @@ struct SessionScreen: View {
         .onChange(of: live.serverEchoing, initial: true) { _, echoOff in
             model.commandLine.echoOff = echoOff
         }
+        // Keyboard changes resize the output; noted so a recording can tie a
+        // main-thread stall to one (I4 sitting, 2026-12-14).
+        .onChange(of: keyboard.softwareKeyboardVisible) { _, visible in
+            Task { await model.session.recordNote("keyboard: on-screen keyboard \(visible ? "up" : "down")") }
+        }
+        .onChange(of: keyboard.hardwareKeyboardConnected) { _, connected in
+            Task {
+                await model.session
+                    .recordNote("keyboard: hardware keyboard \(connected ? "connected" : "disconnected")")
+            }
+        }
         .onChange(of: live.connectionState, initial: true) { _, state in
             if state == .connected {
                 Task { await model.seedStarterButtonsIfNeeded() }
