@@ -836,6 +836,9 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   DB import** (shared `Aardwolf.db` + per-character overlay, D-111) so the real
   map arrives from the Mac. *Exit:* goto/walkto from the device works live on
   the user's own map.
+  *Added by D-139:* Aardwolf's text map (the drawn map the Mac floats
+  top-right, captured by the native plugin) arrives here too, as a peek beside
+  the graphical map.
 
 - **Before I8: store presence and the first external TestFlight round
   (D-134, amending D-131).** The App Store Connect record and store-name

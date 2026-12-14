@@ -144,7 +144,8 @@ are in the Character peek.
 
 ## 7. Verification
 
-**Measurement plan (agreed before building):**
+**Measurement plan (agreed before building; deferred by the user on
+2026-12-14 to #119, to run once I7 and I8 make play real):**
 - A/B on the iPad against a same-day Release control (`e9880546`): about ten
   minutes of fighting each, compared per kill on slow frames and `UI stall`
   notes, near-kill against elsewhere.
