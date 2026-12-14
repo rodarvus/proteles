@@ -24,6 +24,10 @@
         /// The side the group is anchored to: its buttons and pad align to
         /// it, so they sit by the screen's edge wherever the player put them.
         private let edge: HorizontalEdge
+        /// The tallest the button column may be here: less than
+        /// ``columnMaxHeight`` in a small window, so the column scrolls and
+        /// the pad stays (a Stage Manager window, I5).
+        private let maxColumnHeight: CGFloat
         @State private var page = 0
         /// The buttons' own height, so the column takes no more than it needs.
         @State private var buttonsHeight: CGFloat = 0
@@ -32,6 +36,16 @@
         /// Where the pad sits inside the group's frame: its bottom corner on
         /// the group's `edge`, under the button column. Peek cards keep clear
         /// of it.
+        /// The pad's size, and the space under the button column it takes
+        /// with the gap above it.
+        public static var padSize: CGSize {
+            MovementPadView.size
+        }
+
+        public static var padAndGapHeight: CGFloat {
+            MovementPadView.size.height + 8
+        }
+
         public static func padFrame(in group: CGRect, edge: HorizontalEdge) -> CGRect {
             let size = MovementPadView.size
             return CGRect(
@@ -53,12 +67,14 @@
             scripts: ScriptsModel,
             state: ActionableStateModel,
             edge: HorizontalEdge = .trailing,
+            maxColumnHeight: CGFloat = .infinity,
             onPadCommand: @escaping (String) -> Void,
             onReplaceInput: @escaping (String) -> Void
         ) {
             self.scripts = scripts
             self.state = state
             self.edge = edge
+            self.maxColumnHeight = maxColumnHeight
             self.onPadCommand = onPadCommand
             self.onReplaceInput = onReplaceInput
         }
@@ -96,7 +112,7 @@
                     } action: { _, height in
                         buttonsHeight = height
                     }
-                    .frame(height: min(buttonsHeight, Self.columnMaxHeight))
+                    .frame(height: max(0, min(buttonsHeight, Self.columnMaxHeight, maxColumnHeight)))
                 if groups.count > 1 { dots }
             }
             .fixedSize(horizontal: true, vertical: false)

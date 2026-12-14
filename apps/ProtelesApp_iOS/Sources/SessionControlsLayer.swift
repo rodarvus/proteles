@@ -70,6 +70,8 @@ struct SessionControlsLayer: View {
                         scripts: model.appSession.scripts,
                         state: model.appSession.actionableState,
                         edge: actionEdge,
+                        // The page dots take about 24 points under the column.
+                        maxColumnHeight: area.height - ButtonTrayView.padAndGapHeight - 24,
                         onPadCommand: { model.send($0) },
                         onReplaceInput: { model.commandLine.recall($0) }
                     )
