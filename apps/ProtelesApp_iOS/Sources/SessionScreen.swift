@@ -23,10 +23,12 @@ struct SessionScreen: View {
     /// Bare keys on a hardware keyboard send movement while the line is empty
     /// (the Mac's Navigation Mode, ⌥⌘N).
     @AppStorage("navigationMode") private var navigationMode = false
+    /// Keep the sent command in the field, selected, so Return resends it
+    /// (the Mac's setting, under the same key).
+    @AppStorage("autoRepeatCommand") private var keepLastCommand = false
     /// Whether the software keyboard is up: the button tray shows while it
     /// isn't (DESIGN_IOS.md §4).
     @State private var keyboard = KeyboardObserver()
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
         NavigationStack {
@@ -43,12 +45,16 @@ struct SessionScreen: View {
                     onCommand: { [model] command in model.send(command) },
                     onFontSizeChange: { storedFontSize = Double($0) }
                 )
-                if !keyboard.softwareKeyboardVisible {
-                    ButtonTrayView(
-                        scripts: model.appSession.scripts,
-                        visibleRows: verticalSizeClass == .compact ? 1 : 2
-                    ) { text in
-                        model.commandLine.recall(text)
+                // The tray floats over the output's corner, translucent, rather
+                // than taking a band of the screen (#116).
+                .overlay(alignment: .bottomTrailing) {
+                    if !keyboard.softwareKeyboardVisible {
+                        ButtonTrayView(
+                            scripts: model.appSession.scripts,
+                            exits: model.appSession.actionableState.state.exits,
+                            onPadCommand: { model.send($0) },
+                            onReplaceInput: { model.commandLine.recall($0) }
+                        )
                     }
                 }
                 CommandInputBar(controller: model.commandLine)
@@ -60,6 +66,9 @@ struct SessionScreen: View {
             .overlay(alignment: .top) { resumeBanner }
         }
         .task { wireCommandLine() }
+        .onChange(of: keepLastCommand, initial: true) { _, keep in
+            model.commandLine.keepLastCommand = keep
+        }
         .onChange(of: live.serverEchoing, initial: true) { _, echoOff in
             model.commandLine.echoOff = echoOff
         }
@@ -127,6 +136,9 @@ struct SessionScreen: View {
                 Toggle(isOn: $navigationMode) {
                     Label("Navigation Mode", systemImage: "arrow.up.and.down.and.arrow.left.and.right")
                 }
+                Toggle(isOn: $keepLastCommand) {
+                    Label("Keep Last Command", systemImage: "arrow.uturn.backward")
+                }
                 Section("Text Size") {
                     Button {
                         resize(by: 1)
@@ -178,6 +190,7 @@ struct SessionScreen: View {
             model.send(command)
         }
         line.vocabulary = { [live] in live.completionVocabulary(scripts: scripts) }
+        line.isServerEchoing = { session.isServerEchoing }
         line.onMacroKey = { chord, inputIsEmpty in
             MacroKeyDispatch.handle(
                 chord,

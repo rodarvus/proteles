@@ -80,6 +80,16 @@ public struct CommandLineState: Sendable, Equatable {
         cycle.end()
     }
 
+    /// What the field holds after sending `text`: the same line, when the
+    /// player keeps the last command (the Mac's opt-in setting, MUSHclient's
+    /// `auto_repeat`), so Return resends it and typing replaces it; else
+    /// empty. Never an empty line, a password typed with echo off, or a line
+    /// carrying one.
+    public static func lineAfterSubmit(_ text: String, keepLast: Bool, echoOff: Bool) -> String {
+        guard keepLast, !echoOff, !text.isEmpty, SensitiveCommands.masked(text) == nil else { return "" }
+        return text
+    }
+
     /// The most recent commands, newest first, for the history menu.
     public func recentCommands(limit: Int) -> [String] {
         Array(history.entries.reversed().prefix(max(limit, 0)))

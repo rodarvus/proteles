@@ -190,25 +190,46 @@ public struct CommandButton: Codable, Sendable, Equatable, Identifiable {
 }
 
 public extension ButtonBar {
-    /// The page a world gets on iOS when its character has no buttons (D-136,
-    /// I4 #98): movement first, each direction flipping to opening a door that
-    /// way, then the everyday looks at yourself and the room. Aardwolf has no
-    /// diagonal movement. Fresh ids on every call.
+    /// The page a world gets on iOS when its character has no buttons (D-137,
+    /// I4 #98): the everyday looks at yourself and the room. Movement is the
+    /// pad's, not the page's. Fresh ids on every call.
     static func aardwolfStarter() -> ButtonBar {
-        let directions = [
-            ("N", "north"), ("E", "east"), ("S", "south"),
-            ("W", "west"), ("U", "up"), ("D", "down")
-        ]
-        let movement = directions.map { label, direction in
-            CommandButton(
-                label: label,
-                action: .command(direction),
-                flip: .init(label: "open \(label)", action: .command("open \(direction)"))
-            )
-        }
         let looks = ["look", "scan", "score", "inventory", "equipment", "affects"].map {
             CommandButton(label: $0, action: .command($0))
         }
-        return ButtonBar(groups: [ButtonGroup(name: "Aardwolf", buttons: movement + looks)])
+        return ButtonBar(groups: [ButtonGroup(name: "Aardwolf", buttons: looks)])
+    }
+
+    /// The six direction buttons the first iOS starter page shipped (D-136),
+    /// each flipping to opening a door that way.
+    static let firstStarterDirections: [CommandButton] = [
+        ("N", "north"), ("E", "east"), ("S", "south"),
+        ("W", "west"), ("U", "up"), ("D", "down")
+    ].map { label, direction in
+        CommandButton(
+            label: label,
+            action: .command(direction),
+            flip: .init(label: "open \(label)", action: .command("open \(direction)"))
+        )
+    }
+
+    /// The bar without the first starter page's direction buttons, now that
+    /// the movement pad moves (D-137): only those still exactly as shipped
+    /// (label, kind, command, flip, tint, icon, hotkey). A direction the
+    /// player changed stays. Returns `nil` when there was nothing to remove.
+    func removingFirstStarterDirections() -> ButtonBar? {
+        func isStock(_ button: CommandButton) -> Bool {
+            Self.firstStarterDirections.contains { stock in
+                stock.label == button.label && stock.action == button.action && stock.kind == button.kind
+                    && stock.flip == button.flip && stock.tint == button.tint && stock.icon == button.icon
+                    && stock.hotkeyEcho == button.hotkeyEcho
+            }
+        }
+        guard groups.contains(where: { $0.buttons.contains(where: isStock) }) else { return nil }
+        var bar = self
+        for index in bar.groups.indices {
+            bar.groups[index].buttons.removeAll(where: isStock)
+        }
+        return bar
     }
 }

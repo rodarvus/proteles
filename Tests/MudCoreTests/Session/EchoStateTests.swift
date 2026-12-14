@@ -20,8 +20,10 @@ struct EchoStateTests {
 
         connection.injectInbound([255, 251, 1] + Array("Password: ".utf8)) // IAC WILL ECHO
         #expect(await next(&states) == true)
+        #expect(session.isServerEchoing)
         connection.injectInbound([255, 252, 1] + Array("Welcome.\r\n".utf8)) // IAC WONT ECHO
         #expect(await next(&states) == false)
+        #expect(!session.isServerEchoing)
         await session.disconnect()
     }
 

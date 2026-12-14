@@ -38,6 +38,14 @@
             }
         }
 
+        /// Reads the session's echo state synchronously, at the moment of
+        /// sending.
+        @ObservationIgnored public var isServerEchoing: (() -> Bool)?
+
+        /// Keep the sent command in the field, selected (the Mac's "Keep
+        /// command after sending" setting, shared through the same key).
+        @ObservationIgnored public var keepLastCommand = false
+
         /// The best completions for the word being typed (full words, best
         /// first), for the accessory row's chips.
         public private(set) var candidates: [String] = []
@@ -92,12 +100,17 @@
         /// and clear the field.
         func submit() {
             let text = field?.text ?? ""
+            // The session's own state at this moment, not only the observed
+            // one, which can miss a quick off-and-on (I4, 2026-12-14).
+            let echoOff = echoOff || (isServerEchoing?() ?? false)
             if state.submitted(text, echoOff: echoOff) {
                 recentCommands = state.recentCommands(limit: Self.recentLimit)
                 saveHistory()
             }
             onSubmit(text)
-            setText("")
+            let kept = CommandLineState.lineAfterSubmit(text, keepLast: keepLastCommand, echoOff: echoOff)
+            setText(kept)
+            if !kept.isEmpty { field?.selectAll(nil) }
         }
 
         /// ↑: the previous command.

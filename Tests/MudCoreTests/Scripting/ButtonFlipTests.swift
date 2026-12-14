@@ -31,25 +31,13 @@ struct ButtonFlipTests {
 
     @Test("A script's update keeps a button's flip")
     func scriptUpdateKeepsFlip() {
-        var bar = ButtonBar.aardwolfStarter()
+        var bar = ButtonBar(groups: [ButtonGroup(
+            name: "Aardwolf",
+            buttons: ButtonBar.firstStarterDirections
+        )])
         bar.apply(.add(group: "Aardwolf", label: "N", command: "run n"))
         let north = bar.button(label: "N")
         #expect(north?.action == .command("run n"))
         #expect(north?.flip?.action == .command("open north"))
-    }
-
-    @Test("The starter page: six directions that flip to opening a door, then the looks")
-    func starterPage() throws {
-        let bar = ButtonBar.aardwolfStarter()
-        let page = try #require(bar.groups.first)
-        #expect(bar.groups.count == 1)
-        #expect(page.buttons.map(\.label) == [
-            "N", "E", "S", "W", "U", "D",
-            "look", "scan", "score", "inventory", "equipment", "affects"
-        ])
-        #expect(page.buttons[0].action == .command("north"))
-        #expect(page.buttons[5].flip?.action == .command("open down"))
-        #expect(page.buttons[6].flip == nil)
-        #expect(ButtonBar.aardwolfStarter().groups[0].id != page.id)
     }
 }

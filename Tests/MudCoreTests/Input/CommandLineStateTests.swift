@@ -55,6 +55,16 @@ struct CommandLineStateTests {
         #expect(ended)
     }
 
+    @Test("Keeping the last command: the line stays, but never a password or an empty line")
+    func keepLast() {
+        #expect(CommandLineState.lineAfterSubmit("kill rat", keepLast: true, echoOff: false) == "kill rat")
+        #expect(CommandLineState.lineAfterSubmit("kill rat", keepLast: false, echoOff: false).isEmpty)
+        #expect(CommandLineState.lineAfterSubmit("hunter2", keepLast: true, echoOff: true).isEmpty)
+        #expect(CommandLineState.lineAfterSubmit("classchange hunter2 x", keepLast: true, echoOff: false)
+            .isEmpty)
+        #expect(CommandLineState.lineAfterSubmit("", keepLast: true, echoOff: false).isEmpty)
+    }
+
     @Test("Recent commands come newest first, limited")
     func recent() {
         var state = CommandLineState()

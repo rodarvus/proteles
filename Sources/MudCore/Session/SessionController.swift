@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Owns one MUD session: a ``NetworkConnection`` plus a ``LinePipeline``
 /// that turns received bytes into stored ``Line`` records.
@@ -322,8 +323,21 @@ public actor SessionController {
     /// Each change is published on ``echoStates`` for the command field.
     var serverEcho = false {
         didSet {
-            if serverEcho != oldValue { echoStatesContinuation.yield(serverEcho) }
+            guard serverEcho != oldValue else { return }
+            echoMirror.withLock { $0 = serverEcho }
+            echoStatesContinuation.yield(serverEcho)
         }
+    }
+
+    /// ``serverEcho`` readable without awaiting the actor, for the command
+    /// field to decide at the moment it sends whether the line was a password.
+    /// The stream alone can lag: an echo-off and echo-on in quick succession
+    /// can reach the UI as no change at all.
+    nonisolated let echoMirror = Mutex(false)
+
+    /// Whether the game has echo off right now (a password prompt).
+    public nonisolated var isServerEchoing: Bool {
+        echoMirror.withLock { $0 }
     }
 
     /// NAWS (window size) state: whether the server negotiated it (`DO NAWS` →

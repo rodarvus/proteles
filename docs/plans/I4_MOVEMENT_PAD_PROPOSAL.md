@@ -49,7 +49,9 @@ with missing exits dimmed**.
 ```
 
 - **A compass cross** with **look** in the centre, and **up/down** as a
-  column beside it.
+  column beside it. *Changed after the first sitting with the pad:* up sits
+  in the corner beside north and down in the corner beside south, which
+  saves a column and matches what players know from other clients.
 - **Keys are 52 pt square** with 4 pt gaps; the pad is about 164 × 164 pt.
   That's bigger than the 44 pt minimum on purpose: the user's complaint was
   aim.

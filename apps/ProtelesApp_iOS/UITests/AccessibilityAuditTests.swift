@@ -37,6 +37,22 @@ final class AccessibilityAuditTests: XCTestCase {
             guard issue.auditType == .dynamicType, let element = issue.element else { return false }
             return barFrame.contains(element.frame)
         }
+
+        // With the keyboard down the button tray and the movement pad show
+        // (D-137): audit them too.
+        let hide = app.buttons["Hide keyboard"]
+        if hide.exists { hide.tap() }
+        XCTAssertTrue(app.otherElements["movement-pad"].waitForExistence(timeout: 5))
+        // Audit once the keyboard has gone and the tray has settled, not
+        // mid-animation.
+        let keyboardGone = NSPredicate(format: "count == 0")
+        expectation(for: keyboardGone, evaluatedWith: app.keyboards)
+        waitForExpectations(timeout: 5)
+        Thread.sleep(forTimeInterval: 0.5)
+        try app.performAccessibilityAudit { issue in
+            guard issue.auditType == .dynamicType, let element = issue.element else { return false }
+            return barFrame.contains(element.frame)
+        }
     }
 
     /// Launch without connecting (`-ProtelesUITest`), plus `extra`.

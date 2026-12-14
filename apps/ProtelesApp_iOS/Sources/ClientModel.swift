@@ -67,9 +67,16 @@ final class ClientModel {
     /// later deletes every button isn't given them back.
     func seedStarterButtonsIfNeeded() async {
         guard let profile = worlds.activeProfile else { return }
+        let scripts = appSession.scripts
+        // The movement pad moves now (D-137): drop the first starter page's
+        // direction buttons, where they're still exactly as shipped.
+        if scripts.buttonBar.removingFirstStarterDirections() != nil {
+            await scripts.updateButtonBar { bar in
+                if let cleaned = bar.removingFirstStarterDirections() { bar = cleaned }
+            }
+        }
         let key = "starterButtonsSeeded.\(profile.id.uuidString)"
         guard !UserDefaults.standard.bool(forKey: key) else { return }
-        let scripts = appSession.scripts
         if scripts.buttonBar.isEmpty {
             await scripts.updateButtonBar { $0 = .aardwolfStarter() }
         }

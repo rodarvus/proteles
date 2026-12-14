@@ -2,50 +2,56 @@
     import MudCore
     import SwiftUI
 
-    /// The button tray (I4, #98; DESIGN_IOS.md §7.1): the world's buttons as
-    /// pages, one ``ButtonGroup`` per page, between the output and the input
-    /// bar. A horizontal swipe on the tray turns the page; the dots show where
+    /// The button tray (I4, #98; DESIGN_IOS.md §7.1, D-137): the movement pad
+    /// in the bottom-right corner, and the world's buttons in a right-aligned
+    /// column above it, one ``ButtonGroup`` per page. The tray floats over the
+    /// output's bottom-right corner rather than taking a band of the screen;
+    /// its controls are translucent, so the output shows through them (#116;
+    /// hardcoded dark styling for now, since the output is always dark).
+    ///
+    /// A horizontal swipe on a button turns the page; the dots show where
     /// you are. A tap fires a button through the session, as on the Mac; a
-    /// press dragged off a button that has a flip sends its second command;
-    /// a long press opens the editor.
+    /// press dragged off a button that has a flip sends its second command; a
+    /// long press opens the editor.
     public struct ButtonTrayView: View {
         private let scripts: ScriptsModel
+        /// The room's exits, for the pad (`nil`: not known).
+        private let exits: RoomExits?
+        /// Sends a pad command as if typed (aliases and the mapper apply).
+        private let onPadCommand: (String) -> Void
         /// A button's `replaceInput` action: put text in the command line.
         private let onReplaceInput: (String) -> Void
         @State private var page = 0
         @State private var editing: ButtonEditTarget?
-        /// The current page's buttons' laid-out height: the tray takes only
-        /// that, up to ``visibleRows``, so one row of buttons isn't framed in
-        /// two rows' space.
-        @State private var contentHeight: CGFloat = 0
 
-        /// Rows the tray shows before a page scrolls inside it.
-        private let visibleRows: CGFloat
         static let cellHeight: CGFloat = 44
         static let spacing: CGFloat = 6
+        /// The tallest the button column grows before it scrolls.
+        static let columnMaxHeight: CGFloat = 420
+        /// How opaque the tray's controls are over the output.
+        static let fillOpacity: Double = 0.5
 
         public init(
             scripts: ScriptsModel,
-            visibleRows: CGFloat = 2,
+            exits: RoomExits?,
+            onPadCommand: @escaping (String) -> Void,
             onReplaceInput: @escaping (String) -> Void
         ) {
             self.scripts = scripts
-            self.visibleRows = visibleRows
+            self.exits = exits
+            self.onPadCommand = onPadCommand
             self.onReplaceInput = onReplaceInput
         }
 
         public var body: some View {
-            VStack(spacing: 4) {
-                if let group = currentGroup {
-                    grid(group)
-                }
-                if groups.count > 1 { dots }
+            VStack(alignment: .trailing, spacing: 8) {
+                actionColumn
+                MovementPadView(states: MovementPad.states(for: exits), send: onPadCommand)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            .background(.bar)
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 30).onEnded { swiped($0.translation.width) })
+            .padding(8)
+            // Over the always-dark output, so the controls draw as dark mode
+            // whatever the system appearance (the editor sheet keeps it).
+            .environment(\.colorScheme, .dark)
             .sheet(item: $editing) { target in
                 ButtonEditorSheet(scripts: scripts, target: target)
             }
@@ -54,21 +60,25 @@
             .accessibilityIdentifier("button-tray")
         }
 
-        private var groups: [ButtonGroup] {
-            scripts.buttonBar.groups
+        /// The current page's buttons stacked right-aligned above the pad,
+        /// then the page dots; it scrolls past ``columnMaxHeight``.
+        private var actionColumn: some View {
+            VStack(alignment: .trailing, spacing: 2) {
+                ViewThatFits(in: .vertical) {
+                    buttons
+                    ScrollView(.vertical) { buttons }
+                        .defaultScrollAnchor(.bottom)
+                        .scrollIndicators(.hidden)
+                }
+                if groups.count > 1 { dots }
+            }
+            .frame(maxHeight: Self.columnMaxHeight, alignment: .bottom)
+            .fixedSize(horizontal: true, vertical: false)
         }
 
-        private var currentGroup: ButtonGroup? {
-            groups.isEmpty ? nil : groups[min(page, groups.count - 1)]
-        }
-
-        private func grid(_ group: ButtonGroup) -> some View {
-            let rowHeight = Self.cellHeight + Self.spacing
-            return ScrollView(.vertical) {
-                LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 58), spacing: Self.spacing)],
-                    spacing: Self.spacing
-                ) {
+        @ViewBuilder private var buttons: some View {
+            if let group = currentGroup {
+                VStack(alignment: .trailing, spacing: Self.spacing) {
                     ForEach(group.buttons) { button in
                         TrayButtonCell(
                             button: button,
@@ -81,10 +91,15 @@
                     }
                     addCell(group)
                 }
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .frame(height: min(max(contentHeight, Self.cellHeight), rowHeight * visibleRows - Self.spacing))
+        }
+
+        private var groups: [ButtonGroup] {
+            scripts.buttonBar.groups
+        }
+
+        private var currentGroup: ButtonGroup? {
+            groups.isEmpty ? nil : groups[min(page, groups.count - 1)]
         }
 
         private func addCell(_ group: ButtonGroup) -> some View {
@@ -92,8 +107,8 @@
                 editing = .new(group: group.id)
             } label: {
                 Image(systemName: "plus")
-                    .frame(maxWidth: .infinity, minHeight: Self.cellHeight)
-                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                    .frame(width: Self.cellHeight, height: Self.cellHeight)
+                    .background(Color.white.opacity(0.15), in: Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Add a button")
@@ -187,12 +202,14 @@
         private static let longPress: TimeInterval = 0.5
 
         var body: some View {
+            // A pill sized to its label: never shrunk or truncated (D-137).
             Text(flipping ? (button.flip?.label ?? button.label) : button.label)
                 .font(.system(.body, design: .monospaced))
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .frame(maxWidth: .infinity, minHeight: ButtonTrayView.cellHeight)
-                .background(background, in: RoundedRectangle(cornerRadius: 8))
+                .fixedSize()
+                .padding(.horizontal, 14)
+                .frame(minWidth: ButtonTrayView.cellHeight, minHeight: ButtonTrayView.cellHeight)
+                .background(background, in: Capsule())
                 .foregroundStyle(filled ? .white : .primary)
                 .scaleEffect(pressed ? 0.96 : 1)
                 .contentShape(Rectangle())
@@ -270,7 +287,7 @@
         private var background: Color {
             let tint = button.tint.map { Color(hex: $0) } ?? .accentColor
             if flipping { return .orange }
-            return filled ? tint.opacity(0.9) : tint.opacity(0.16)
+            return filled ? tint.opacity(0.9) : tint.opacity(ButtonTrayView.fillOpacity)
         }
     }
 #endif
