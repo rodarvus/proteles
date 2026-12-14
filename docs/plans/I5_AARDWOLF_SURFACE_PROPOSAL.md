@@ -1,6 +1,6 @@
 # I5 — Aardwolf surface & the two layouts: proposal
 
-Status: **approved** 2026-12-14, all questions as recommended (§9, D-138). Issue #99. Designed
+Status: **approved** 2026-12-14, all questions as recommended (§9, D-138). **Partly superseded** the same day by [`I5_PEEKS_PROPOSAL.md`](I5_PEEKS_PROPOSAL.md) (D-139): the iPad dock, the iPhone sheet and the HUD's place changed after the first sitting. Issue #99. Designed
 against [`docs/DESIGN_IOS.md`](../DESIGN_IOS.md) (D-136) and the movement pad
 and floating tray as built (D-137).
 
