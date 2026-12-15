@@ -39,14 +39,14 @@ enum MapperOutput {
 
     /// A clickable mapper row that speedwalks on click — the native equivalent
     /// of the reference's `Hyperlink("mapper goto <uid>", line, …)`. `foreground`
-    /// overrides the row colour (e.g. red for recall portals), defaulting to the
-    /// mapper note colour.
+    /// overrides the row colour (red for recall portals); with none, the row
+    /// takes the link colour, as the reference's `""` does.
     static func gotoRow(
         _ text: String, uid: String, hint: String? = nil, foreground: String? = nil
     ) -> ScriptEffect {
         .colourNote([NoteSegment(
             text: text,
-            foreground: foreground ?? noteColour,
+            foreground: foreground,
             link: LineLink(
                 action: .sendCommand("mapper goto \(uid)"),
                 hint: hint ?? "Click to speedwalk there"

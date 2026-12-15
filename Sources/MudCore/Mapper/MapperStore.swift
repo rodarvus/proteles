@@ -34,6 +34,14 @@ public final class MapperStore: Sendable {
     let dbQueue: DatabaseQueue
     let personalQueue: DatabaseQueue?
 
+    /// Closes both connections, so the files can be replaced (the iOS map
+    /// import, I7, D-140). Later reads and writes fail as a closed database
+    /// does; the store isn't reopened, a new one is made.
+    public func close() {
+        try? dbQueue.close()
+        try? personalQueue?.close()
+    }
+
     /// Our extension-schema version, stamped in `proteles_meta` (orthogonal
     /// to the MUSHclient `user_version`, which stays at the imported value).
     public static let protelesSchemaVersion = 1

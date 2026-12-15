@@ -178,12 +178,14 @@ public extension LuaRuntime {
         elapsed = proteles.lineInfo(line, 13),
       }
     end
-    -- Hyperlink(action, text, hint): clickable text → the native primitive
-    -- (action: URL → opens browser, else sent as a command). A pending prefix is
-    -- flushed first; inline composition with Tell/Note isn't supported.
-    function Hyperlink(action, text, hint)
+    -- Hyperlink(action, text, hint, fore, back): clickable text → the native
+    -- primitive (action: URL → opens browser, else sent as a command). An empty
+    -- fore takes the link colour, as in MUSHclient. A pending prefix is flushed
+    -- first; inline composition with Tell/Note isn't supported.
+    function Hyperlink(action, text, hint, fore, back)
       __proteles_flush_pending()
-      proteles.hyperlink(tostring(text or ""), tostring(action or ""), hint and tostring(hint) or nil)
+      proteles.hyperlink(tostring(text or ""), tostring(action or ""), hint and tostring(hint) or nil,
+                         fore and tostring(fore) or nil, back and tostring(back) or nil)
       return error_code.eOK
     end
     -- MakeHyperlink returns embedded style codes in MUSHclient; we have no such

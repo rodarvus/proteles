@@ -88,7 +88,7 @@ extension Mapper {
             text,
             uid: portal.touid,
             hint: "click here to run to \(portal.roomName ?? "N/A")\n[ \(portal.dir) ]",
-            foreground: portal.isRecall ? MapperOutput.errorColour : MapperOutput.noteColour
+            foreground: portal.isRecall ? MapperOutput.errorColour : nil
         )
     }
 

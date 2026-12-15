@@ -157,6 +157,12 @@ public actor Mapper {
     /// whenever the current room, graph, or area colours change.
     private var layoutSubscribers: [UUID: AsyncStream<MapLayout>.Continuation] = [:]
 
+    /// Closes the map's databases (``MapperStore/close()``): the session
+    /// detaches the mapper before an import replaces them.
+    public func close() {
+        store.close()
+    }
+
     public init(store: MapperStore) throws {
         self.store = store
         graph = try store.loadGraph()

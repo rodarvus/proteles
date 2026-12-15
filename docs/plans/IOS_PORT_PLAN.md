@@ -839,6 +839,10 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   *Added by D-139:* Aardwolf's text map (the drawn map the Mac floats
   top-right, captured by the native plugin) arrives here too, as a peek beside
   the graphical map.
+  *Shaped by D-140:* the import's first cut is one `.protelesmap` file (an
+  Apple Archive of the map databases) exported from the Mac's File menu and
+  opened on the device; an iCloud folder waits for I8. Tap selects, **Go**
+  walks, and the mapper's prompts (the portal level lock) ask as alerts.
 
 - **Before I8: store presence and the first external TestFlight round
   (D-134, amending D-131).** The App Store Connect record and store-name

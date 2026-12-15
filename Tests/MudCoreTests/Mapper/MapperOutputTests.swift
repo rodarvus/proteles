@@ -38,7 +38,7 @@ struct MapperOutputTests {
         guard case .colourNote(let segments) = MapperOutput.gotoRow("Aylor", uid: "32418"),
               let segment = segments.first
         else { Issue.record("expected a colourNote segment"); return }
-        #expect(segment.foreground == MapperOutput.noteColour)
+        #expect(segment.foreground == nil) // the link colour, as the reference's ""
         #expect(segment.link?.action == .sendCommand("mapper goto 32418"))
     }
 

@@ -213,9 +213,10 @@ public extension SessionController {
     /// A plugin's per-character data dir, `<plugin>/data/<character>/` (created),
     /// where its DB + state live (`GetInfo(66)`/`GetInfo(85)`).
     static func pluginDataDirectory(for codeDirectory: URL, character: String) -> URL {
-        let dataDir = codeDirectory
-            .appendingPathComponent("data", isDirectory: true)
-            .appendingPathComponent(character, isDirectory: true)
+        let dataDir = ProtelesPaths.characterFolder(
+            named: character,
+            in: codeDirectory.appendingPathComponent("data", isDirectory: true)
+        )
         try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
         return dataDir
     }

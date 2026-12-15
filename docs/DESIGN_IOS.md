@@ -102,8 +102,8 @@ buttons turns the page. A drag on a button sends its second command (⚖︎ Q3).
 Each surface ships finished for Aardwolf:
 - a starter button page,
 - a HUD showing the six bars,
-- a fixed set of panels (channels, group, character, and later the map and
-  lenses, the room among them), each a peek,
+- a fixed set of panels (channels, group, character, the map and the text
+  map, and later lenses, the room among them), each a peek,
 - controls placed well for the device by default, which the player can move
   (D-139).
 
@@ -174,6 +174,11 @@ Portrait, top to bottom, with the default placements:
   it, never a timer. On a phone it may cover some buttons, never the pad.
   Room information returns as a lens (#100): a plain room panel was tried
   and wasn't useful in play.
+- **The map is two peeks** (D-140): the graphical map, wider than the other
+  cards, and Aardwolf's own text map, sized to the drawing. On the graphical
+  map a tap selects a room and a strip shows its name, exits and note, with
+  **Go** to walk there; a long press opens the room's menu. A tap never
+  walks: on glass a mistaken tap would send you across the world (§3.3).
 - **Landscape** keeps the same shape; the groups keep their corners.
 - **Send jumps to the newest line** (BlowTorch and MUDRammer both do this).
   You typed because you're acting now.
@@ -274,8 +279,13 @@ The two shipped precedents it was weighed against:
 ## 8. Panels and lenses
 
 - **Panels are glance surfaces** (DESIGN.md §3.4's last principle holds):
-  group, channels, character, and later the map (I7). Deep work, such as the
-  Plugins and Worlds screens, happens in full sheets reached from the ⋯ menu.
+  group, channels, character, the map and the text map. Deep work, such as
+  the Plugins and Worlds screens, happens in full sheets reached from the ⋯
+  menu.
+- **The map comes from the Mac** (D-140): *Export Map for iPhone and iPad…*
+  writes one `.protelesmap` file; opening it on the device, or *Import Map…*
+  in the ⋯ menu, asks before replacing the map and keeps a backup of the
+  old one.
 - **Lenses (I6) are peeks too:** cards over the scrollback, opened from the
   rail, acted on while the game goes on, with the stream one gesture away
   (LENS_DESIGN.md §1, D-139).

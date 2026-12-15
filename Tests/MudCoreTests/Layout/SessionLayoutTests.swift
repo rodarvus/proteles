@@ -48,7 +48,7 @@ struct SessionLayoutTests {
         "Decoding drops unknown panels, and a first-I5-build layout (with its dock) decodes to the default"
     )
     func tolerantDecode() throws {
-        let json = #"{"openPeek": "room", "tall": ["channels", "map"]}"#
+        let json = #"{"openPeek": "room", "tall": ["channels", "lenses"]}"#
         let layout = try JSONDecoder().decode(SessionLayout.self, from: Data(json.utf8))
         #expect(layout.openPeek == nil)
         #expect(layout.isTall(.channels))

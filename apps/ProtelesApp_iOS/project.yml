@@ -30,6 +30,10 @@ targets:
       Release: Signing.xcconfig
     sources:
       - path: Sources
+      # The map's default textures (#11, I7): the same folder the Mac app
+      # bundles; a same-named file in Documents/MapImages/ overrides.
+      - path: ../ProtelesApp_macOS/Resources/DefaultMapTextures
+        type: folder
     scheme:
       testTargets:
         - ProtelesApp_iOSUITests
@@ -64,6 +68,18 @@ targets:
         # so plugins and databases can be added and recordings taken off.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
+        # The map file exported by the Mac (I7, D-140): Proteles opens it
+        # from AirDrop or Files and imports it.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.proteles.map
+            UTTypeDescription: Proteles Map
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [protelesmap]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Proteles Map
+            LSItemContentTypes: [com.proteles.map]
+            LSHandlerRank: Owner
         UILaunchScreen: {}
         # iPad: hardware keyboard and pointer events go to the app.
         UIApplicationSupportsIndirectInputEvents: true

@@ -6,17 +6,25 @@ import SwiftUI
 /// tiles coloured by type, up/down chevrons, one-way arrows. Pan (drag),
 /// zoom (pinch / toolbar), hover for a tooltip, click a room to speedwalk, or
 /// right-click for the full action menu.
+///
+/// On iOS (I7, D-140) a tap selects a room rather than walking (a mis-tap
+/// mustn't start a walk): the info strip shows it, with Go and a menu of the
+/// other actions; a long press opens the action menu for the room under the
+/// finger; the toolbar is a recenter button and a menu of the map toggles.
 public struct MapPanelView: View {
-    @Bindable private var model: MapPanelModel
+    @Bindable var model: MapPanelModel
     /// Theme palette for the continent bigmap's ANSI cell colours.
     @AppStorage("themeID") private var themeID = Theme.default.id
     @AppStorage("themeRevision") private var themeRevision = 0
 
-    @State private var zoom: CGFloat = 1
-    @State private var zoomStart: CGFloat = 1
+    @State private var zoom = MapZoom()
     @State private var pan: CGSize = .zero
     @State private var panStart: CGSize = .zero
+    /// The room under the pointer on the Mac; the selected room on iOS.
     @State private var hovered: PlacedRoom?
+    /// iOS: the room under the finger when it went down, for a long press's
+    /// menu (the selection doesn't change while panning).
+    @State private var pressed: PlacedRoom?
     @State private var editingNote: PlacedRoom?
     @State private var noteText = ""
 
@@ -85,7 +93,29 @@ public struct MapPanelView: View {
         return Theme.with(id: themeID).palette
     }
 
+    @ViewBuilder
     private var emptyState: some View {
+        #if os(iOS)
+            // The map arrives from the Mac (D-140); the import lives in the
+            // session's ⋯ menu. Wrapping text, for a phone-width card.
+            VStack(spacing: 8) {
+                Image(systemName: "map").font(.title2).foregroundStyle(.secondary)
+                Text("No Map Yet").font(.headline)
+                Text("The map fills in as you explore. To bring your Mac's map, "
+                    + "choose Export Map for iPhone and iPad there, then Import Map… in the ⋯ menu here.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #else
+            pointerEmptyState
+        #endif
+    }
+
+    private var pointerEmptyState: some View {
         VStack(spacing: 14) {
             ContentUnavailableView(
                 "No Map Yet",
@@ -103,7 +133,7 @@ public struct MapPanelView: View {
     private var mapBody: some View {
         GeometryReader { geo in
             let layout = model.layout
-            let geometry = MapGeometry(size: geo.size, zoom: zoom, pan: pan)
+            let geometry = MapGeometry(size: geo.size, zoom: zoom.scale, pan: pan)
             ZStack {
                 mapBackground(layout)
                 Canvas { context, _ in
@@ -129,36 +159,46 @@ public struct MapPanelView: View {
             .gesture(panGesture)
             .simultaneousGesture(zoomGesture)
             .simultaneousGesture(tapGesture(layout: layout, geometry: geometry))
-            .onContinuousHover { phase in
-                switch phase {
-                case .active(let point):
-                    hovered = room(at: point, layout: layout, geometry: geometry)
-                case .ended:
-                    hovered = nil
+            #if os(macOS)
+                .onContinuousHover { phase in
+                    switch phase {
+                    case .active(let point):
+                        hovered = room(at: point, layout: layout, geometry: geometry)
+                    case .ended:
+                        hovered = nil
+                    }
                 }
-            }
-            .contextMenu { contextMenu }
-            .overlay(alignment: .top) { header(layout) }
-            .overlay(alignment: .bottomLeading) { infoBar }
-            .overlay(alignment: .bottomTrailing) { toolbar }
-            .onChange(of: layout.current) {
-                // Recenter on the new current room.
-                pan = .zero
-                panStart = .zero
-            }
-            .alert(
-                "Note for \(editingNote?.name ?? "room")",
-                isPresented: Binding(get: { editingNote != nil }, set: { if !$0 { editingNote = nil } })
-            ) {
-                TextField("Room note", text: $noteText)
-                Button("Save") {
-                    if let room = editingNote { model.setNote(noteText, for: room.uid) }
-                    editingNote = nil
+            #else
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 0).onChanged { value in
+                        if value.translation == .zero {
+                            pressed = room(at: value.startLocation, layout: layout, geometry: geometry)
+                        }
+                    }
+                )
+            #endif
+                .contextMenu { contextMenu }
+                .overlay(alignment: .top) { header(layout) }
+                .overlay(alignment: .bottomLeading) { infoBar }
+                .overlay(alignment: .bottomTrailing) { toolbar }
+                .onChange(of: layout.current) {
+                    // Recenter on the new current room.
+                    pan = .zero
+                    panStart = .zero
                 }
-                Button("Cancel", role: .cancel) { editingNote = nil }
-            } message: {
-                Text("Notes mark a room on the map and are searchable with “mapper notes”.")
-            }
+                .alert(
+                    "Note for \(editingNote?.name ?? "room")",
+                    isPresented: Binding(get: { editingNote != nil }, set: { if !$0 { editingNote = nil } })
+                ) {
+                    TextField("Room note", text: $noteText)
+                    Button("Save") {
+                        if let room = editingNote { model.setNote(noteText, for: room.uid) }
+                        editingNote = nil
+                    }
+                    Button("Cancel", role: .cancel) { editingNote = nil }
+                } message: {
+                    Text("Notes mark a room on the map and are searchable with “mapper notes”.")
+                }
         }
     }
 
@@ -222,6 +262,15 @@ public struct MapPanelView: View {
     /// never covers the room under the cursor (the v1 floating tooltip did).
     @ViewBuilder
     private var infoBar: some View {
+        #if os(iOS)
+            if let room = hovered { selectionBar(room) }
+        #else
+            hoverBar
+        #endif
+    }
+
+    @ViewBuilder
+    private var hoverBar: some View {
         if let room = hovered {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
@@ -242,14 +291,24 @@ public struct MapPanelView: View {
         }
     }
 
-    private func label(_ key: String, _ value: String) -> some View {
+    func label(_ key: String, _ value: String) -> some View {
         (Text("\(key): ").foregroundStyle(.secondary) + Text(value))
             .font(.caption2).lineLimit(2)
     }
 
+    /// The room a context menu is for: under the pointer on the Mac, under
+    /// the finger that long-pressed on iOS.
+    private var menuRoom: PlacedRoom? {
+        #if os(iOS)
+            pressed ?? hovered
+        #else
+            hovered
+        #endif
+    }
+
     @ViewBuilder
     private var contextMenu: some View {
-        if let room = hovered {
+        if let room = menuRoom {
             Text(room.name)
             Button("Walk here") { model.walk(to: room.uid) }
             Button("Go here (portals)") { model.go(to: room.uid) }
@@ -263,11 +322,11 @@ public struct MapPanelView: View {
             Button("Recenter") { recenter() }
         } else {
             Button("Recenter") { recenter() }
-            Button("Reset zoom") { zoom = 1; zoomStart = 1 }
+            Button("Reset zoom") { setZoom(1) }
         }
     }
 
-    private func beginEditingNote(_ room: PlacedRoom) {
+    func beginEditingNote(_ room: PlacedRoom) {
         editingNote = room
         noteText = room.note ?? ""
     }
@@ -277,23 +336,28 @@ public struct MapPanelView: View {
     /// `~/Documents/Proteles/MapImages/`), else the plain palette colour.
     @ViewBuilder
     private func mapBackground(_ layout: MapLayout) -> some View {
-        #if os(macOS)
-            if let name = layout.areaTexture, let image = MapTextureCache.shared.image(named: name) {
-                Image(nsImage: image)
-                    .resizable(resizingMode: .tile)
-            } else {
-                MapPalette.background
-            }
-        #else
+        if let name = layout.areaTexture, let image = MapTextureCache.shared.image(named: name) {
+            Image(decorative: image, scale: 1)
+                .resizable(resizingMode: .tile)
+        } else {
             MapPalette.background
+        }
+    }
+
+    @ViewBuilder
+    private var toolbar: some View {
+        #if os(iOS)
+            touchToolbar
+        #else
+            pointerToolbar
         #endif
     }
 
-    private var toolbar: some View {
+    private var pointerToolbar: some View {
         VStack(spacing: 1) {
-            toolbarButton("plus") { setZoom(zoom * 1.25) }
+            toolbarButton("plus") { setZoom(zoom.scale * 1.25) }
             Divider().frame(width: 28)
-            toolbarButton("minus") { setZoom(zoom / 1.25) }
+            toolbarButton("minus") { setZoom(zoom.scale / 1.25) }
             Divider().frame(width: 28)
             toolbarButton("scope") { recenter() }
             Divider().frame(width: 28)
@@ -352,16 +416,21 @@ public struct MapPanelView: View {
 
     private var zoomGesture: some Gesture {
         MagnifyGesture()
-            .onChanged { setZoom(zoomStart * $0.magnification) }
-            .onEnded { _ in zoomStart = zoom }
+            .onChanged { zoom.pinch($0.magnification) }
+            .onEnded { _ in zoom.endPinch() }
     }
 
     private func tapGesture(layout: MapLayout, geometry: MapGeometry) -> some Gesture {
         SpatialTapGesture()
             .onEnded { value in
-                guard let room = room(at: value.location, layout: layout, geometry: geometry),
-                      room.uid != layout.current else { return }
-                model.go(to: room.uid)
+                #if os(iOS)
+                    // Select, don't walk: Go is on the selection bar.
+                    hovered = room(at: value.location, layout: layout, geometry: geometry)
+                #else
+                    guard let room = room(at: value.location, layout: layout, geometry: geometry),
+                          room.uid != layout.current else { return }
+                    model.go(to: room.uid)
+                #endif
             }
     }
 
@@ -373,12 +442,11 @@ public struct MapPanelView: View {
         }
     }
 
-    private func setZoom(_ value: CGFloat) {
-        zoom = min(max(value, 0.4), 3)
-        zoomStart = zoom
+    func setZoom(_ value: CGFloat) {
+        zoom.set(value)
     }
 
-    private func recenter() {
+    func recenter() {
         pan = .zero
         panStart = .zero
     }

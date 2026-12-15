@@ -33,6 +33,22 @@ struct HyperlinkAPITests {
         ])
     }
 
+    @Test("mush Hyperlink passes its colours through; empty means the link colour")
+    func mushHyperlinkColours() async throws {
+        let lua = try await shimmed()
+        let named = try await lua.run(#"Hyperlink("recall", "home", "hint", "red", "black")"#)
+        #expect(segments(named) == [NoteSegment(
+            text: "home",
+            foreground: "red",
+            background: "black",
+            link: LineLink(action: .sendCommand("recall"), hint: "hint")
+        )])
+        let empty = try await lua.run(#"Hyperlink("north", "go north", "hint", "", "")"#)
+        #expect(segments(empty) == [NoteSegment(
+            text: "go north", link: LineLink(action: .sendCommand("north"), hint: "hint")
+        )])
+    }
+
     @Test("LineLink(actionString:) classifies URLs vs commands")
     func actionStringClassification() {
         #expect(LineLink(actionString: "https://a.b").action == .openURL("https://a.b"))

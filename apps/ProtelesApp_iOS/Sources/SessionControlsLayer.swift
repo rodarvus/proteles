@@ -89,7 +89,8 @@ struct SessionControlsLayer: View {
                         avoiding: pad,
                         in: area,
                         tall: layout.isTall(panel),
-                        fitting: fitting
+                        fitting: fitting,
+                        maxWidth: panel.maxCardWidth
                     )
                     card(panel)
                         .frame(width: cardFrame.width, height: cardFrame.height)
@@ -329,6 +330,8 @@ private extension SessionLayout.Panel {
         case .channels: "bubble.left.and.bubble.right"
         case .group: "person.3"
         case .character: "person.text.rectangle"
+        case .map: "map"
+        case .textMap: "square.grid.3x3"
         }
     }
 }

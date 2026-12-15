@@ -125,9 +125,7 @@ public final class ScriptsModel {
             // Share the app's native dialog provider so the mapper can prompt
             // (e.g. the `mapper portal` level-lock) the same way the Lua
             // `utils.inputbox` path does — see ``Mapper/dialogProvider``.
-            #if os(macOS)
-                await mapper.setDialogProvider(makeScriptDialogProvider())
-            #endif
+            await mapper.setDialogProvider(makeScriptDialogProvider())
             await session.attachMapper(mapper)
         }
         // Attach the native Search-and-Destroy host (if installed): its own

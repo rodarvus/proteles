@@ -111,6 +111,12 @@ struct WorldEditorView: View {
             if profile.autologin != nil {
                 TextField("Character name", text: usernameBinding)
                     .textContentType(.username)
+                #if os(iOS)
+                    // Typed as the player spells it; Aardwolf names keep
+                    // their own capitals (DarkStar), so don't impose any.
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                #endif
                 SecureField("Password", text: $password)
                     .textContentType(.password)
                 Text("Sent at the login prompts. The password is stored in your Keychain.")

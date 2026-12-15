@@ -274,10 +274,39 @@ public enum ProtelesPaths {
         fileManager: FileManager = .default
     ) throws -> URL {
         try ensure(
-            databasesDirectory(fileManager: fileManager)
-                .appendingPathComponent(character, isDirectory: true),
+            characterFolder(
+                named: character,
+                in: databasesDirectory(fileManager: fileManager),
+                fileManager: fileManager
+            ),
             fileManager
         )
+    }
+
+    /// `parent/<character>`, reusing a folder already there whose name differs
+    /// only in capitals. Aardwolf takes a name in any case at login but keeps
+    /// the capitals the player chose (`DarkStar`), so one character can be
+    /// typed `darkstar` on one device and `DarkStar` on another. The Mac's disk
+    /// ignores case and iOS's does not; without this, iOS would split one
+    /// character's data across two folders.
+    public static func characterFolder(
+        named character: String,
+        in parent: URL,
+        fileManager: FileManager = .default
+    ) -> URL {
+        let entries = (try? fileManager.contentsOfDirectory(atPath: parent.path)) ?? []
+        let name = characterFolderNames(matching: character, among: entries).first ?? character
+        return parent.appendingPathComponent(name, isDirectory: true)
+    }
+
+    /// The names in `entries` that are `character` regardless of case, an
+    /// exact match first, the rest in order.
+    public static func characterFolderNames(matching character: String, among entries: [String]) -> [String] {
+        entries
+            .filter { $0.caseInsensitiveCompare(character) == .orderedSame }
+            .sorted { lhs, rhs in
+                (lhs == character) == (rhs == character) ? lhs < rhs : lhs == character
+            }
     }
 
     /// `Databases/<character>/<fileName>` — a specific per-character plugin DB.
@@ -312,9 +341,12 @@ public enum ProtelesPaths {
         fileManager: FileManager = .default
     ) throws -> URL {
         try ensure(
-            pluginDirectory(named: dirName, fileManager: fileManager)
-                .appendingPathComponent("data", isDirectory: true)
-                .appendingPathComponent(character, isDirectory: true),
+            characterFolder(
+                named: character,
+                in: pluginDirectory(named: dirName, fileManager: fileManager)
+                    .appendingPathComponent("data", isDirectory: true),
+                fileManager: fileManager
+            ),
             fileManager
         )
     }

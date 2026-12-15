@@ -256,6 +256,10 @@
             textView.font = baseFont
             textView.textContainer?.widthTracksTextView = true
             textView.textContainer?.lineFragmentPadding = 0
+            // Links keep the colour their line gives them (the builder
+            // underlines them), as in MUSHclient and on iOS; AppKit's default
+            // would paint every link system blue, over a script's own colour.
+            textView.linkTextAttributes = [.cursor: NSCursor.pointingHand]
         }
     }
 #endif

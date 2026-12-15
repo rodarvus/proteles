@@ -30,6 +30,7 @@ public enum PeekCardPlacement {
         in area: CGRect,
         tall: Bool,
         fitting content: CGSize? = nil,
+        maxWidth: CGFloat = PeekCardPlacement.maxWidth,
         gap: CGFloat = 8
     ) -> CGRect {
         let leading = rail.midX <= area.midX

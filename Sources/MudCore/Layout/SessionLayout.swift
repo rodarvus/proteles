@@ -12,6 +12,10 @@ public struct SessionLayout: Sendable, Equatable {
         case channels
         case group
         case character
+        /// The graphical map (I7, D-140).
+        case map
+        /// Aardwolf's drawn map (I7, D-140).
+        case textMap
 
         public var id: String {
             rawValue
@@ -20,7 +24,13 @@ public struct SessionLayout: Sendable, Equatable {
         /// Whether its card fits its content (group, character) rather than
         /// taking a compact or tall height (channels, a running log).
         public var fitsContent: Bool {
-            self != .channels
+            self != .channels && self != .map
+        }
+
+        /// The widest its card grows: the graphical map takes more room on an
+        /// iPad than the others (D-140).
+        public var maxCardWidth: Double {
+            self == .map ? 600 : 420
         }
 
         /// The panel's title, on its card and for VoiceOver.
@@ -29,6 +39,8 @@ public struct SessionLayout: Sendable, Equatable {
             case .channels: "Channels"
             case .group: "Group"
             case .character: "Character"
+            case .map: "Map"
+            case .textMap: "Text Map"
             }
         }
     }

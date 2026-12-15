@@ -154,6 +154,11 @@ struct SessionScreen: View {
                     Label("Arrange Controls", systemImage: "rectangle.3.group")
                 }
                 .accessibilityIdentifier("arrange-controls")
+                Button {
+                    model.mapImport.showsPicker = true
+                } label: {
+                    Label("Import Map…", systemImage: "map")
+                }
                 Section("Text Size") {
                     Button {
                         resize(by: 1)

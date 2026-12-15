@@ -81,6 +81,14 @@ targets:
         NSPrincipalClass: NSApplication
         NSSupportsAutomaticTermination: true
         NSSupportsSuddenTermination: true
+        # The map file the iOS app imports (I7, D-140): an Apple Archive of
+        # the mapper databases, written by File ▸ Export Map.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.proteles.map
+            UTTypeDescription: Proteles Map
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [protelesmap]
         # Sparkle auto-update (#23). INTERIM: feed on GitHub Pages until
         # proteles.net is registered (see docs/plans/AUTOUPDATE_AND_COPYOVER.md);
         # the URL moves to https://proteles.net/appcast.xml before 1.0. The

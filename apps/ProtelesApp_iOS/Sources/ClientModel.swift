@@ -22,6 +22,9 @@ final class ClientModel {
         resumePolicy: .afterSuspension
     )
 
+    /// Importing a map from the Mac (I7, D-140).
+    @ObservationIgnored let mapImport = MapImportFlow()
+
     /// The performance instruments (MudAppCore, shared with macOS): stall,
     /// slow-frame and summary notes in the transcript (I3, #97).
     @ObservationIgnored let diagnostics = PerformanceDiagnostics()

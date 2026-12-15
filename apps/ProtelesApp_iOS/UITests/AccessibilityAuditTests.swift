@@ -62,7 +62,7 @@ final class AccessibilityAuditTests: XCTestCase {
     func testPeekCardsPassAudit() throws {
         let app = launchWithControlsShowing()
         let bars = app.navigationBars.allElementsBoundByIndex.map(\.frame)
-        for peek in ["channels", "group", "character"] {
+        for peek in ["channels", "group", "character", "map", "textMap"] {
             let button = app.buttons["peek-\(peek)"]
             XCTAssertTrue(button.waitForExistence(timeout: 5))
             button.tap()

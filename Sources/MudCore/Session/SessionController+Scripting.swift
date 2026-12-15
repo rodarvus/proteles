@@ -347,6 +347,17 @@ public extension SessionController {
         }
     }
 
+    /// Detach the mapper and close its databases, so the files can be
+    /// replaced (the iOS map import, I7, D-140). The next world load attaches
+    /// a fresh mapper over whatever is on disk then.
+    func detachMapper() async {
+        mapperNotesTask?.cancel()
+        mapperNotesTask = nil
+        await mapper?.close()
+        mapper = nil
+        await scriptEngine?.setBridgedPlugin(Self.mapperBridgePluginID, installed: false)
+    }
+
     /// Stream of attached mappers — yields the current one immediately (if
     /// any) and again on each later attach. The map panel uses this to
     /// bind/rebind when a world loads.
@@ -487,7 +498,11 @@ public extension SessionController {
             text += segment.text
             let end = (text as NSString).length
             var style = StyleAttributes.default
-            if let fg = segment.foreground, let color = namedColor(fg) { style.foreground = color }
+            if let fg = segment.foreground, let color = namedColor(fg) {
+                style.foreground = color
+            } else if segment.link != nil {
+                style.foreground = hyperlinkColour
+            }
             if let bg = segment.background, let color = namedColor(bg) { style.background = color }
             applyNoteStyle(segment.noteStyle, to: &style)
             // A run is needed for a non-default style *or* a hyperlink (which
@@ -498,6 +513,10 @@ public extension SessionController {
         }
         return Line(id: LineID(0), text: text, runs: runs)
     }
+
+    /// The colour of a link whose script named none: MUSHclient's default
+    /// `hyperlink_colour`, `RGB(0, 128, 255)`.
+    internal static let hyperlinkColour = ANSIColor.rgb(red: 0, green: 128, blue: 255)
 
     /// Resolve a MUSHclient colour string to an ``ANSIColor``. `ColourNote` /
     /// `ColourTell` names are literal MUSHclient colour names, not theme-aware

@@ -494,7 +494,8 @@ public struct HTTPRequest: Sendable, Equatable {
 /// One coloured segment of a ``ScriptEffect/colourNote(_:)`` line. `text`
 /// is rendered with `foreground`/`background`, each a colour *name*
 /// (`"red"`, `"white"`, …) or a `#RRGGBB` hex string; `nil` means the
-/// terminal default for that channel. Resolved to concrete styling by the
+/// terminal default for that channel (for a link's foreground, the link
+/// colour). Resolved to concrete styling by the
 /// host.
 public struct NoteSegment: Sendable, Equatable {
     public let text: String

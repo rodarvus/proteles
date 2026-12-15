@@ -64,10 +64,11 @@ struct MapperPortalsTests {
         // The data row, field-formatted exactly per the reference fmt.
         #expect(out
             .contains("|   1 | aylor      | Aylor Inn            |   100 | nexus                |   0 |"))
-        // Level 0 ≤ reach(0) → clickable to the destination, default (green) colour.
+        // Level 0 ≤ reach(0) → clickable to the destination, in the link colour
+        // (the reference passes "" for an ordinary portal).
         let row = effects.first { firstSegment($0)?.link?.action == .sendCommand("mapper goto 100") }
         #expect(row != nil)
-        #expect(try firstSegment(#require(row))?.foreground == MapperOutput.noteColour)
+        #expect(try firstSegment(#require(row))?.foreground == nil)
     }
 
     @Test("a recall portal row renders red")

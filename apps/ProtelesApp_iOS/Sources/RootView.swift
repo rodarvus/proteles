@@ -40,6 +40,7 @@ struct RootView: View {
             }
         }
         .sessionWiring(model.appSession, live: live)
+        .modifier(MapImportPresenter(flow: model.mapImport, model: model, live: live))
         .onChange(of: live.connectionState) { _, state in
             if state != .disconnected { showsSession = true }
             lifecycle?.connectionChanged(to: state)

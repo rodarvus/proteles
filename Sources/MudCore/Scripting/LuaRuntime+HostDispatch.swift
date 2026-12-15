@@ -568,11 +568,14 @@ extension LuaRuntime {
         case .colourNote: effects.append(.colourNote(Self.noteSegments(arguments)))
         case .styledColourNote: effects.append(.colourNote(Self.styledNoteSegments(arguments)))
         case .hyperlink:
-            // proteles.hyperlink(text, action, hint?) → a one-segment clickable
-            // line. The action string is interpreted like MUSHclient's
-            // Hyperlink (URL → open, else send as a command).
+            // proteles.hyperlink(text, action, hint?, fore?, back?) → a
+            // one-segment clickable line. The action string is interpreted like
+            // MUSHclient's Hyperlink (URL → open, else send as a command); an
+            // empty colour is none, so the link colour applies.
             effects.append(.colourNote([NoteSegment(
                 text: Self.argString(arguments, 0),
+                foreground: Self.argOptionalString(arguments, 3).flatMap { $0.isEmpty ? nil : $0 },
+                background: Self.argOptionalString(arguments, 4).flatMap { $0.isEmpty ? nil : $0 },
                 link: LineLink(
                     actionString: Self.argString(arguments, 1),
                     hint: Self.argOptionalString(arguments, 2)

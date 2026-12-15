@@ -193,4 +193,17 @@ struct SessionControllerScriptingTests {
         ])
         #expect(unknown.runs.isEmpty)
     }
+
+    @Test("A link with no colour takes MUSHclient's link colour; a named colour wins")
+    func colourNoteLinkColour() {
+        let link = LineLink(action: .sendCommand("mapper goto 1"))
+        let line = SessionController.colourNoteLine([
+            NoteSegment(text: "plain", link: link),
+            NoteSegment(text: "recall", foreground: "red", link: link),
+            NoteSegment(text: "text", foreground: nil)
+        ])
+        #expect(line.runs.count == 2)
+        #expect(line.runs[0].style.foreground == .rgb(red: 0x00, green: 0x80, blue: 0xFF))
+        #expect(line.runs[1].style.foreground == .rgb(red: 0xFF, green: 0x00, blue: 0x00))
+    }
 }

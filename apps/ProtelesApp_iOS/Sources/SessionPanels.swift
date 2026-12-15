@@ -33,6 +33,34 @@ struct SessionPanelContent: View {
             scrolling {
                 InfoPanel(state: live.gmcp)
             }
+        case .map:
+            MapPanelView(model: model.appSession.map)
+        case .textMap:
+            textMap
+                // The shared view starts the model when it appears; with no
+                // map yet the card shows its own message instead, so start
+                // it here, or it would never see the first map.
+                .task { await model.appSession.asciiMap.start() }
+        }
+    }
+
+    @ViewBuilder private var textMap: some View {
+        if model.appSession.asciiMap.lines.isEmpty {
+            // Its own wrapping message: the shared view's empty state is
+            // sized for a Mac window, and ran off a narrow card.
+            Text("Aardwolf's map appears here once you're in the game and moving.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: 260, alignment: .leading)
+                .padding(14)
+        } else if measuring {
+            MapView(model: model.appSession.asciiMap).fixedSize()
+        } else {
+            // Both ways: a wide map scrolls rather than wrapping its art.
+            ScrollView([.vertical, .horizontal]) {
+                MapView(model: model.appSession.asciiMap)
+            }
         }
     }
 
