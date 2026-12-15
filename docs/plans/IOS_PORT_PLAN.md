@@ -863,6 +863,12 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   bundle over the iCloud-first mechanism (§2.4): profiles, scripts, plugin
   state, user plugins, S&D/dinv DBs.
   *Exit:* the user's real Mac setup runs on the iPad.
+  *Shaped by D-142:* one setup file from the Mac's File menu, opened on the
+  device, replaces its setup (no iCloud yet; passwords, buttons and keypad
+  stay per device); S&D travels in it; plugins are switched on and off and
+  added from Files, with no editing or source viewer; the Mac's editors come
+  to iOS for triggers, aliases, timers and macros. Transfer first, editors
+  second.
 
 - **I6 — Lenses (the semantic-stream UI experiment)** (#100).
   *Re-scoped by D-118:* the engine already exists (S0a events, S0b state —
@@ -1025,10 +1031,12 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
 
 **Still open (⚖︎):**
 1. **iCloud mechanism**: iCloud Drive app folder (proposed v1) vs CloudKit
-   sync (later-phase material) — settled by the I7 prototype.
+   sync (later-phase material). *For now (D-140, D-142):* one exported file,
+   opened on the device; iCloud no earlier than I10.
 2. **S&D distribution detail**: bundle (needs the author's blessing?) vs
    Files-import vs download-on-request with in-app source viewing under 4.7.
-   Wanted before I8, which now also gates I6 (D-131).
+   *For now (D-142):* S&D travels in the setup file; the App Store answer is
+   I10's (D-141).
 3. **Location-keepalive** (Blink precedent): offer as an opt-in power feature
    pre-proxy, or skip entirely? (Proposed: skip for 1.0.)
 
