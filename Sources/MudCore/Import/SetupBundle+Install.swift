@@ -12,8 +12,8 @@ public extension SetupBundle {
     /// replace. Every file the device itself would carry (``isCarried(_:)``)
     /// moves to `Backups/setup-<time>/`, keeping its path and its SQLite
     /// sidecars; then the setup's files are copied in. What the setup never
-    /// carries stays: recordings, the button bar and keypad, the command
-    /// history, the Mac-only preferences, passwords.
+    /// carries stays: recordings, the keypad, the command history, the
+    /// Mac-only preferences, passwords.
     ///
     /// A character folder in the file goes into every folder of the device
     /// with that name in any capitals (`darkstar` into `DarkStar`), or a new

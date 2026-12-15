@@ -864,11 +864,13 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   state, user plugins, S&D/dinv DBs.
   *Exit:* the user's real Mac setup runs on the iPad.
   *Shaped by D-142:* one setup file from the Mac's File menu, opened on the
-  device, replaces its setup (no iCloud yet; passwords, buttons and keypad
-  stay per device); S&D travels in it; plugins are switched on and off and
-  added from Files, with no editing or source viewer; the Mac's editors come
-  to iOS for triggers, aliases, timers and macros. Transfer first, editors
-  second.
+  device, replaces its setup (no iCloud yet; passwords and the keypad stay
+  per device); S&D travels in it; plugins are switched on and off and added
+  from Files, with no editing or source viewer; the Mac's editors come to
+  iOS for triggers, aliases and timers. Transfer first, editors second.
+  *Then D-143:* on iOS buttons take the place of macros, each with an
+  optional key, edited only in the Scripts sheet's Buttons tab; the Mac's
+  macros arrive as a page of buttons.
 
 - **I6 — Lenses (the semantic-stream UI experiment)** (#100).
   *Re-scoped by D-118:* the engine already exists (S0a events, S0b state —

@@ -1,5 +1,6 @@
 import MudAppCore
 import MudCore
+import MudUI
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -64,7 +65,13 @@ final class SetupImportFlow {
         // keeps the file it opened, which the install moves into the backup.
         await model.session.detachMapper()
         let result = await Task.detached(priority: .userInitiated) {
-            Result { try SetupBundle.install(staged, into: ProtelesPaths.home()) }
+            Result {
+                let home = try ProtelesPaths.home()
+                let installed = try SetupBundle.install(staged, into: home)
+                // iOS has one kind of quick command: buttons (D-143).
+                try MacroButtonImport.convert(home: home)
+                return installed
+            }
         }.value
         await model.worlds.load()
         completedImports += 1
@@ -154,7 +161,8 @@ struct SetupImportPresenter: ViewModifier {
                     : " Proteles disconnects first."
                 Text(SetupImportFlow.summary(staged.manifest)
                     + " This device's worlds, scripts, plugins, map and databases are replaced; "
-                    + "the current ones are kept as a backup. Buttons and passwords stay as they are."
+                    + "the current ones are kept as a backup. Your Mac's buttons come too, and its "
+                    + "macros become a Macros page of buttons. Passwords stay on the Mac."
                     + disconnect)
             }
             // The modern form: the older `alert(item:)` with an `Alert` set off

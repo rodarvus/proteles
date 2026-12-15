@@ -76,7 +76,7 @@ struct LibraryPluginRowView: View {
 
     private var sourceLabel: String {
         switch plugin.origin {
-        case .file: "From your Mac"
+        case .file: PluginsDetailText.fromFile
         case .url: "From a URL"
         }
     }
@@ -212,12 +212,16 @@ struct LibraryPluginDetail: View {
                 .foregroundStyle(plugin.enabled ? Color.green : .secondary)
 
                 HStack(spacing: 10) {
-                    Button("Reveal in Finder", systemImage: "folder", action: onReveal)
-                        .help("Open the plugin's folder in the Finder")
-                    Button(updateLabel, systemImage: "arrow.triangle.2.circlepath", action: onUpdate)
-                        .help(updateHelp)
-                    Button("Export…", systemImage: "square.and.arrow.up", action: onExport)
-                        .help("Zip the plugin to share (its per-character data is excluded)")
+                    // iOS has no Finder, no file update and no zip export
+                    // (D-142): plugins are added on the Mac or from Files.
+                    #if os(macOS)
+                        Button("Reveal in Finder", systemImage: "folder", action: onReveal)
+                            .help("Open the plugin's folder in the Finder")
+                        Button(updateLabel, systemImage: "arrow.triangle.2.circlepath", action: onUpdate)
+                            .help(updateHelp)
+                        Button("Export…", systemImage: "square.and.arrow.up", action: onExport)
+                            .help("Zip the plugin to share (its per-character data is excluded)")
+                    #endif
                     Button("Remove", systemImage: "trash", role: .destructive, action: onRemove)
                         .help("Remove the plugin and delete its folder")
                 }
@@ -225,13 +229,8 @@ struct LibraryPluginDetail: View {
                 .controlSize(.small)
 
                 if !plugin.parsed {
-                    Label(
-                        "The plugin's files couldn't be found or parsed. "
-                            + "Use “\(updateLabel)” to re-point it at the plugin's "
-                            + "files, or Remove it.",
-                        systemImage: "exclamationmark.triangle.fill"
-                    )
-                    .foregroundStyle(.orange)
+                    Label(unparsedAdvice, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
                 }
 
                 if !plugin.commandHints.isEmpty {
@@ -249,13 +248,15 @@ struct LibraryPluginDetail: View {
                     }
                 }
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("LOCATION").font(.caption.bold()).foregroundStyle(.secondary)
-                    Text(plugin.directory.path).font(.callout.monospaced())
-                        .textSelection(.enabled).lineLimit(2).truncationMode(.middle)
-                    Text("Lives in your Plugins folder — open it to hand-edit, or zip it to share.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
+                #if os(macOS)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("LOCATION").font(.caption.bold()).foregroundStyle(.secondary)
+                        Text(plugin.directory.path).font(.callout.monospaced())
+                            .textSelection(.enabled).lineLimit(2).truncationMode(.middle)
+                        Text("Lives in your Plugins folder — open it to hand-edit, or zip it to share.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                #endif
 
                 if let report {
                     ReportBody(report: report)
@@ -269,9 +270,18 @@ struct LibraryPluginDetail: View {
 
     private var sourceLine: String {
         switch plugin.origin {
-        case .file: "Added from your Mac"
+        case .file: PluginsDetailText.addedFromFile
         case .url(let url): "From \(url)"
         }
+    }
+
+    private var unparsedAdvice: String {
+        #if os(macOS)
+            "The plugin's files couldn't be found or parsed. "
+                + "Use “\(updateLabel)” to re-point it at the plugin's files, or Remove it."
+        #else
+            "The plugin's files couldn't be found or parsed. Remove it, then add it again."
+        #endif
     }
 
     private var updateLabel: String {
@@ -438,4 +448,16 @@ struct FindingRow: View {
         case .warning: .orange
         }
     }
+}
+
+/// Where a file-added plugin came from, in each app's words: the Mac adds
+/// from its own disk; iOS from Files or with the setup from the Mac (D-142).
+enum PluginsDetailText {
+    #if os(macOS)
+        static let fromFile = "From your Mac"
+        static let addedFromFile = "Added from your Mac"
+    #else
+        static let fromFile = "From a file"
+        static let addedFromFile = "Added from a file"
+    #endif
 }

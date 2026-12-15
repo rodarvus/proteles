@@ -5,7 +5,6 @@ import SwiftUI
 /// ``ScriptsModel/binding(forAlias:)``.
 struct AliasEditorView: View {
     @Binding var alias: Alias
-    @State private var showOptions = false
 
     var body: some View {
         Form {
@@ -13,8 +12,10 @@ struct AliasEditorView: View {
                 Picker("Type", selection: patternKind) {
                     ForEach(PatternKind.allCases) { Text($0.label).tag($0) }
                 }
-                TextField("Pattern", text: patternText)
-                    .font(.body.monospaced())
+                NamedField("Pattern") {
+                    TextField("Pattern", text: patternText)
+                        .font(.body.monospaced())
+                }
                 Toggle("Case sensitive", isOn: $alias.caseSensitive)
                 if alias.pattern.isInvalid(caseSensitive: alias.caseSensitive) {
                     Label(
@@ -44,13 +45,19 @@ struct AliasEditorView: View {
             }
 
             Section {
-                DisclosureGroup("Options", isExpanded: $showOptions) {
-                    Toggle("Enabled", isOn: $alias.enabled)
-                    Toggle("Keep evaluating later aliases", isOn: $alias.keepEvaluating)
-                    Toggle("One-shot (remove after firing)", isOn: $alias.oneShot)
+                Toggle("Enabled", isOn: $alias.enabled)
+                Toggle("Keep evaluating later aliases", isOn: $alias.keepEvaluating)
+                Toggle("One-shot (remove after firing)", isOn: $alias.oneShot)
+                NamedField("Sequence") {
                     TextField("Sequence", value: $alias.sequence, format: .number.grouping(.never))
+                }
+                NamedField("Group") {
                     TextField("Group", text: $alias.group.orEmpty())
                 }
+            } header: {
+                Text("Options")
+            } footer: {
+                Text(ScriptEditorText.sequenceAndGroup("aliases"))
             }
         }
         .formStyle(.grouped)

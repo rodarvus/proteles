@@ -20,7 +20,7 @@ struct CommandButtonEditor: View {
             Section("Preview") {
                 HStack(spacing: 12) {
                     VStack(spacing: 2) {
-                        CommandButtonCell(button: button, isOn: false) {}
+                        previewCell(isOn: false)
                         if button.isToggle {
                             Text("off").font(.caption2).foregroundStyle(.secondary)
                         }
@@ -28,7 +28,7 @@ struct CommandButtonEditor: View {
                     .frame(maxWidth: 180)
                     if button.isToggle {
                         VStack(spacing: 2) {
-                            CommandButtonCell(button: button, isOn: true) {}
+                            previewCell(isOn: true)
                             Text("on").font(.caption2).foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: 180)
@@ -39,7 +39,9 @@ struct CommandButtonEditor: View {
             }
 
             Section("Button") {
-                TextField("Label", text: $button.label)
+                NamedField("Label") {
+                    TextField("Label", text: $button.label)
+                }
                 Picker("Action", selection: kind(for: \.action)) {
                     Text("Send command").tag(MacroActionKind.command)
                     Text("Run Lua script").tag(MacroActionKind.script)
@@ -74,19 +76,27 @@ struct CommandButtonEditor: View {
                 }
             }
 
+            #if os(iOS)
+                ButtonFlipSection(button: $button)
+            #endif
+
             Section("Appearance") {
                 tintSwatches
                 ButtonSymbolPicker(symbol: $button.icon)
             }
 
-            Section("Hotkey badge") {
-                Toggle("Show a hotkey badge", isOn: showsHotkey)
-                if showsHotkey.wrappedValue {
-                    KeyChordRecorder(chord: hotkeyBinding)
-                    Text("Display only — bind the real key in Macros.")
-                        .font(.caption).foregroundStyle(.secondary)
+            #if os(macOS)
+                Section("Hotkey badge") {
+                    Toggle("Show a hotkey badge", isOn: showsHotkey)
+                    if showsHotkey.wrappedValue {
+                        KeyChordRecorder(chord: hotkeyBinding)
+                        Text("Display only — bind the real key in Macros.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
-            }
+            #else
+                ButtonKeySection(button: $button)
+            #endif
         }
         .formStyle(.grouped)
         .navigationTitle(button.label.isEmpty ? "Button" : button.label)
@@ -150,13 +160,16 @@ struct CommandButtonEditor: View {
                     } label: {
                         Circle()
                             .fill(tint.hex.map { Color(hex: $0) } ?? Color.accentColor)
-                            .frame(width: 18, height: 18)
+                            .frame(width: Self.swatchSize, height: Self.swatchSize)
                             .overlay(
                                 Circle().strokeBorder(
                                     .primary.opacity(button.tint == tint.hex ? 0.7 : 0),
                                     lineWidth: 2
                                 )
                             )
+                            // A full-size touch target around the swatch.
+                            .frame(minWidth: Self.swatchTarget, minHeight: Self.swatchTarget)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .help(tint.name)
@@ -165,6 +178,25 @@ struct CommandButtonEditor: View {
                 }
             }
         }
+    }
+
+    #if os(macOS)
+        private static let swatchSize: CGFloat = 18
+        private static let swatchTarget: CGFloat = 18
+    #else
+        private static let swatchSize: CGFloat = 26
+        private static let swatchTarget: CGFloat = 44
+    #endif
+
+    /// The preview in each app's own button: the Mac's command-bar tile, or
+    /// the iOS tray's pill.
+    @ViewBuilder
+    private func previewCell(isOn: Bool) -> some View {
+        #if os(iOS)
+            TrayButtonCell(button: button, isOn: isOn, onFire: {}, onFlip: {}, onSwipe: { _ in })
+        #else
+            CommandButtonCell(button: button, isOn: isOn) {}
+        #endif
     }
 
     private var showsHotkey: Binding<Bool> {

@@ -31,15 +31,18 @@ private extension TimerSchedule {
 /// ``ScriptsModel/binding(forTimer:)``.
 struct TimerEditorView: View {
     @Binding var timer: MudTimer
-    @State private var showOptions = false
 
     var body: some View {
         Form {
-            Section("Schedule") {
+            Section {
                 Picker("When", selection: scheduleKind) {
                     ForEach(ScheduleKind.allCases) { Text($0.label).tag($0) }
                 }
                 scheduleFields
+            } header: {
+                Text("Schedule")
+            } footer: {
+                if let note = scheduleNote { Text(note) }
             }
 
             Section("Action") {
@@ -47,21 +50,25 @@ struct TimerEditorView: View {
                     Text("Send to MUD").tag(false)
                     Text("Run Lua script").tag(true)
                 }
-                TextField(
-                    actionIsScript.wrappedValue ? "Script (Lua)" : "Send",
-                    text: actionText,
-                    axis: .vertical
+                CommandBodyEditor(
+                    title: actionIsScript.wrappedValue ? "Script (Lua)" : "Send to MUD",
+                    text: actionText
                 )
-                .font(.body.monospaced())
-                .lineLimit(1...8)
             }
 
             Section {
-                DisclosureGroup("Options", isExpanded: $showOptions) {
-                    Toggle("Enabled", isOn: $timer.enabled)
+                Toggle("Enabled", isOn: $timer.enabled)
+                NamedField("Label") {
                     TextField("Label", text: $timer.label.orEmpty())
+                }
+                NamedField("Group") {
                     TextField("Group", text: $timer.group.orEmpty())
                 }
+            } header: {
+                Text("Options")
+            } footer: {
+                Text("Label names the timer in the list. "
+                    + "Group: a name to switch several timers on or off together.")
             }
         }
         .formStyle(.grouped)
@@ -72,14 +79,37 @@ struct TimerEditorView: View {
     private var scheduleFields: some View {
         switch timer.schedule {
         case .after:
-            TextField("Delay (seconds)", value: afterDelay, format: .number)
+            NamedField("Delay (seconds)") {
+                TextField("Delay (seconds)", value: afterDelay, format: .number)
+            }
         case .every:
-            TextField("Interval (seconds)", value: everyInterval, format: .number)
-            TextField("First-fire offset (seconds)", value: everyOffset, format: .number)
+            NamedField("Every (seconds)") {
+                TextField("Every (seconds)", value: everyInterval, format: .number)
+            }
+            NamedField("First fire after (seconds)") {
+                TextField("First fire after (seconds)", value: everyOffset, format: .number)
+            }
         case .atTimeOfDay:
-            TextField("Hour (0–23)", value: atHour, format: .number.grouping(.never))
-            TextField("Minute (0–59)", value: atMinute, format: .number.grouping(.never))
-            TextField("Second", value: atSecond, format: .number)
+            NamedField("Hour (0–23)") {
+                TextField("Hour (0–23)", value: atHour, format: .number.grouping(.never))
+            }
+            NamedField("Minute (0–59)") {
+                TextField("Minute (0–59)", value: atMinute, format: .number.grouping(.never))
+            }
+            NamedField("Second (0–59)") {
+                TextField("Second (0–59)", value: atSecond, format: .number)
+            }
+        }
+    }
+
+    /// What the schedule's numbers mean, in words: the first fire of an
+    /// interval timer is easy to misread (0 means a full interval, not now).
+    private var scheduleNote: String? {
+        switch timer.schedule {
+        case .after: "Fires once, this many seconds after it starts, then removes itself."
+        case .every: "Fires every interval. The first fire comes after “First fire after”, "
+            + "or one full interval when that is 0."
+        case .atTimeOfDay: "Fires once a day at this time, on this device's clock."
         }
     }
 

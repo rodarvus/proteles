@@ -87,6 +87,19 @@ final class ClientModel {
     }
 
     /// Reconnect to the active world.
+    /// Point the Plugins sheet at the active world, as the Mac's Plugins
+    /// window does when it opens: per-world switches, and a core-feature
+    /// change reloads the world's scripts (D-107).
+    func preparePlugins() async {
+        guard let id = worlds.activeProfileID else { return }
+        let plugins = appSession.plugins
+        let scripts = appSession.scripts
+        await plugins.prepare(profileID: id)
+        plugins.resyncWorld = { await scripts.load(forProfile: id) }
+        await plugins.refreshNative()
+        await plugins.refresh()
+    }
+
     func reconnect() async {
         guard let active = worlds.activeProfile else { return }
         await connect(to: active)

@@ -221,12 +221,21 @@ extension ScriptsView {
     }
 
     /// The detail column's placeholder when nothing is selected.
+    @ViewBuilder
     func unavailable(_ title: String, systemImage: String) -> some View {
-        ContentUnavailableView(
-            title,
-            systemImage: systemImage,
-            description: Text("Select an item from the list, or add a new one.")
-        )
+        #if os(iOS)
+            EmptyStateView(
+                title: title,
+                systemImage: systemImage,
+                description: "Select an item from the list, or add a new one."
+            )
+        #else
+            ContentUnavailableView(
+                title,
+                systemImage: systemImage,
+                description: Text("Select an item from the list, or add a new one.")
+            )
+        #endif
     }
 
     /// The list column's placeholder when a kind has no items at all —
@@ -239,12 +248,22 @@ extension ScriptsView {
         addLabel: String,
         add: @escaping () async -> Void
     ) -> some View {
-        ContentUnavailableView {
-            Label(title, systemImage: systemImage)
-        } description: {
-            Text(blurb)
-        } actions: {
-            Button(addLabel) { Task { await add() } }
-        }
+        #if os(iOS)
+            EmptyStateView(title: title, systemImage: systemImage, description: blurb) {
+                // A full-size touch target, not a link-height one.
+                Button(addLabel) { Task { await add() } }
+                    .buttonStyle(.borderedProminent)
+                    .tint(EmptyStateView<EmptyView>.actionTint)
+                    .controlSize(.large)
+            }
+        #else
+            ContentUnavailableView {
+                Label(title, systemImage: systemImage)
+            } description: {
+                Text(blurb)
+            } actions: {
+                Button(addLabel) { Task { await add() } }
+            }
+        #endif
     }
 }

@@ -84,7 +84,7 @@ switches plugins on and off. Authoring stays on the Mac.
 | Worlds | `Settings/worlds.json` | without passwords (§4.4) |
 | Plugin registry | `Settings/plugin-library.json` | which plugins exist and which are on per world |
 | Built-in features | `Settings/coreFeatures.json`, `Settings/themes.json` | |
-| Scripts | `Scripts/**` except `buttonBar.json`, `keypad.json` | triggers, aliases, timers, macros, `scope.json`, `_shared/` |
+| Scripts | `Scripts/**` except `keypad.json` | triggers, aliases, timers, macros, buttons, `scope.json`, `_shared/`; on import the macros become buttons (D-143) |
 | Plugins | `Plugins/**` | code and `data/<character>/`; S&D included |
 | Map | `Databases/Aardwolf.db`, `Databases/<character>/Aardwolf-personal.db` | as I7 |
 | S&D data | `Databases/SnDdb.db` | |
@@ -98,8 +98,8 @@ Recordings, logs, diagnostics, scrollback, chat history, the device's command
 history (`State/history/`, iOS-only), `Backups/` and old
 database backups (gigabytes, device-local); `Settings/preferences.json` and
 `notification-rules.json` (the Mac's own preferences); `Sounds/` (I9); **the
-button bar and keypad** (*call*: per-device ergonomics; the iPad's tray keeps
-its own buttons); **passwords**.
+keypad** (iOS has the movement pad); **passwords**. *(The button bar was
+per-device here until D-143: buttons now travel, and macros become buttons.)*
 
 ### 4.4 Passwords
 

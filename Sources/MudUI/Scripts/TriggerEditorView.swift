@@ -6,7 +6,6 @@ import SwiftUI
 /// running session immediately.
 struct TriggerEditorView: View {
     @Binding var trigger: Trigger
-    @State private var showOptions = false
 
     var body: some View {
         Form {
@@ -14,8 +13,10 @@ struct TriggerEditorView: View {
                 Picker("Type", selection: patternKind) {
                     ForEach(PatternKind.allCases) { Text($0.label).tag($0) }
                 }
-                TextField("Pattern", text: patternText)
-                    .font(.body.monospaced())
+                NamedField("Pattern") {
+                    TextField("Pattern", text: patternText)
+                        .font(.body.monospaced())
+                }
                 Toggle("Case sensitive", isOn: $trigger.caseSensitive)
                 if trigger.pattern.isInvalid(caseSensitive: trigger.caseSensitive) {
                     Label(
@@ -56,14 +57,20 @@ struct TriggerEditorView: View {
             }
 
             Section {
-                DisclosureGroup("Options", isExpanded: $showOptions) {
-                    Toggle("Enabled", isOn: $trigger.enabled)
-                    Toggle("Gag (hide the matched line)", isOn: $trigger.gag)
-                    Toggle("Keep evaluating later triggers", isOn: $trigger.continueEvaluation)
-                    Toggle("One-shot (remove after firing)", isOn: $trigger.oneShot)
+                Toggle("Enabled", isOn: $trigger.enabled)
+                Toggle("Gag (hide the matched line)", isOn: $trigger.gag)
+                Toggle("Keep evaluating later triggers", isOn: $trigger.continueEvaluation)
+                Toggle("One-shot (remove after firing)", isOn: $trigger.oneShot)
+                NamedField("Sequence") {
                     TextField("Sequence", value: $trigger.sequence, format: .number.grouping(.never))
+                }
+                NamedField("Group") {
                     TextField("Group", text: $trigger.group.orEmpty())
                 }
+            } header: {
+                Text("Options")
+            } footer: {
+                Text(ScriptEditorText.sequenceAndGroup("triggers"))
             }
         }
         .formStyle(.grouped)

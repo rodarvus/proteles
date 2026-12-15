@@ -15,8 +15,10 @@ extension SetupBundle {
     static let settingsFiles: Set = ["worlds.json", "plugin-library.json", "coreFeatures.json", "themes.json"]
     /// The `State/` folders whose files travel.
     static let stateFolders: Set = ["variables", "modules", "plugins", "characters"]
-    /// Per-device: each device keeps its own button bar and keypad.
-    static let deviceScriptFiles: Set = ["buttonBar.json", "keypad.json"]
+    /// Per-device: the keypad (iOS has the movement pad). The button bar
+    /// travels: on iOS buttons are the one quick command, and the Mac's
+    /// macros join them (D-143).
+    static let deviceScriptFiles: Set = ["keypad.json"]
     /// Where the setup's character folders sit: `Scripts/<c>`, `Databases/<c>`
     /// and `Plugins/<plugin>/data/<c>`. Nil for paths with none.
     static func characterComponentIndex(_ components: [String]) -> Int? {

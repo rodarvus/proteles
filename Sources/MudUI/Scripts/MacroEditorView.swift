@@ -30,9 +30,15 @@ struct MacroEditorView: View {
                 )
             }
 
-            Section("Options") {
+            Section {
                 Toggle("Enabled", isOn: $macro.enabled)
-                TextField("Name", text: $macro.name.orEmpty())
+                NamedField("Name") {
+                    TextField("Name", text: $macro.name.orEmpty())
+                }
+            } header: {
+                Text("Options")
+            } footer: {
+                Text("Name shows in the list in place of the key.")
             }
         }
         .formStyle(.grouped)

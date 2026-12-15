@@ -61,7 +61,11 @@ public struct PluginsView: View {
     @State private var isAdding = false
     @State private var urlPromptShown = false
     @State private var urlText = ""
-    @State private var presentedError: PluginsError?
+    @State var presentedError: PluginsError?
+    /// iOS: the Files picker for Add from Files (I8, D-142).
+    @State private var filesPickerShown = false
+    /// Closes the sheet the iOS app shows this in.
+    @Environment(\.dismiss) private var dismiss
     /// A library plugin staged for removal, awaiting confirmation (§3.7).
     @State private var removalCandidate: LibraryPluginRow?
 
@@ -77,43 +81,51 @@ public struct PluginsView: View {
         } detail: {
             detail
         }
+        #if os(macOS)
         .frame(minWidth: 760, minHeight: 440)
+        #endif
         .navigationTitle("Plugins")
-        .sheet(item: $pendingAdd) { pending in
-            AddPluginReportSheet(
-                pending: pending,
-                isAdding: isAdding,
-                onAdd: { finishAdd(pending) },
-                onCancel: { cancelAdd(pending) }
-            )
-        }
-        .sheet(isPresented: $urlPromptShown) { urlPromptSheet }
-        .alert(item: $presentedError) { error in
-            Alert(
-                title: Text(error.title),
-                message: Text("\(error.advice)\n\n\(error.detail)"),
-                dismissButton: .default(Text("OK"))
-            )
-        }
-        .alert("Couldn’t Change Module", isPresented: moduleErrorPresented) {
-            Button("OK") { model.moduleError = nil }
-        } message: {
-            Text("The setting could not be saved, so the live module was left unchanged.\n\n"
-                + (model.moduleError ?? "Unknown error"))
-        }
-        .confirmationDialog(
-            removalCandidate.map { "Remove the plugin “\($0.name)”?" } ?? "",
-            isPresented: confirmingRemoval,
-            titleVisibility: .visible,
-            presenting: removalCandidate
-        ) { plugin in
-            Button("Remove Plugin", role: .destructive) {
-                Task { await model.remove(pluginID: plugin.id) }
+        #if os(iOS)
+            // One plugin at a time: its folder, or a single-file `.xml`.
+            .fileImporter(isPresented: $filesPickerShown, allowedContentTypes: [.folder, .xml]) { result in
+                if case .success(let url) = result { stageFromFiles(url) }
             }
-        } message: { _ in
-            Text("This unloads it and deletes its folder — including any data "
-                + "it saved — from your Plugins library. You can't undo this.")
-        }
+        #endif
+            .sheet(item: $pendingAdd) { pending in
+                AddPluginReportSheet(
+                    pending: pending,
+                    isAdding: isAdding,
+                    onAdd: { finishAdd(pending) },
+                    onCancel: { cancelAdd(pending) }
+                )
+            }
+            .sheet(isPresented: $urlPromptShown) { urlPromptSheet }
+            .alert(item: $presentedError) { error in
+                Alert(
+                    title: Text(error.title),
+                    message: Text("\(error.advice)\n\n\(error.detail)"),
+                    dismissButton: .default(Text("OK"))
+                )
+            }
+            .alert("Couldn’t Change Module", isPresented: moduleErrorPresented) {
+                Button("OK") { model.moduleError = nil }
+            } message: {
+                Text("The setting could not be saved, so the live module was left unchanged.\n\n"
+                    + (model.moduleError ?? "Unknown error"))
+            }
+            .confirmationDialog(
+                removalCandidate.map { "Remove the plugin “\($0.name)”?" } ?? "",
+                isPresented: confirmingRemoval,
+                titleVisibility: .visible,
+                presenting: removalCandidate
+            ) { plugin in
+                Button("Remove Plugin", role: .destructive) {
+                    Task { await model.remove(pluginID: plugin.id) }
+                }
+            } message: { _ in
+                Text("This unloads it and deletes its folder — including any data "
+                    + "it saved — from your Plugins library. You can't undo this.")
+            }
     }
 
     // MARK: - Columns
@@ -127,6 +139,11 @@ public struct PluginsView: View {
         }
         .navigationSplitViewColumnWidth(min: 160, ideal: 180)
         .onChange(of: category) { _, _ in model.selection = nil }
+        #if os(iOS)
+            // The selected category's blue on the grey highlight only nearly
+            // passed the audit's contrast bar; a slightly darker blue clears it.
+            .tint(EmptyStateView<EmptyView>.actionTint)
+        #endif
     }
 
     private var categoryContent: some View {
@@ -139,11 +156,23 @@ public struct PluginsView: View {
         }
         .navigationSplitViewColumnWidth(min: 240, ideal: 280)
         .toolbar {
+            // On the list column, which a phone opens straight onto and an
+            // iPad always shows (not the category column a phone skips).
+            #if os(iOS)
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .close) { dismiss() }
+                        .accessibilityIdentifier("sheet-close")
+                }
+            #endif
             ToolbarItemGroup(placement: .primaryAction) {
                 Menu {
-                    Button("From your Mac…", action: beginAddFromMac)
-                        .keyboardShortcut("n", modifiers: .command)
-                    Button("From a URL…") { urlText = ""; urlPromptShown = true }
+                    #if os(macOS)
+                        Button("From your Mac…", action: beginAddFromMac)
+                            .keyboardShortcut("n", modifiers: .command)
+                        Button("From a URL…") { urlText = ""; urlPromptShown = true }
+                    #else
+                        Button("From Files…", action: beginAddFromMac)
+                    #endif
                 } label: {
                     Label("Add Plugin…", systemImage: "plus")
                 }
@@ -188,14 +217,28 @@ public struct PluginsView: View {
     @ViewBuilder
     private var libraryList: some View {
         if model.libraryPlugins.isEmpty {
-            ContentUnavailableView {
-                Label("No Plugins", systemImage: "puzzlepiece.extension")
-            } description: {
-                Text("Add a MUSHclient plugin — from your Mac or a URL — "
-                    + "to get started.")
-            } actions: {
-                Button("Add from your Mac…", action: beginAddFromMac)
-            }
+            #if os(macOS)
+                ContentUnavailableView {
+                    Label("No Plugins", systemImage: "puzzlepiece.extension")
+                } description: {
+                    Text("Add a MUSHclient plugin — from your Mac or a URL — "
+                        + "to get started.")
+                } actions: {
+                    Button("Add from your Mac…", action: beginAddFromMac)
+                }
+            #else
+                EmptyStateView(
+                    title: "No Plugins",
+                    systemImage: "puzzlepiece.extension",
+                    description: "Plugins come over from your Mac with Import from Mac, "
+                        + "or add one from Files."
+                ) {
+                    Button("Add from Files…", action: beginAddFromMac)
+                        .buttonStyle(.borderedProminent)
+                        .tint(EmptyStateView<EmptyView>.actionTint)
+                        .controlSize(.large)
+                }
+            #endif
         } else {
             List(selection: $model.selection) {
                 ForEach(model.sortedLibrary) { plugin in
@@ -235,11 +278,19 @@ public struct PluginsView: View {
                 onRemove: { removalCandidate = plugin }
             )
         } else {
-            ContentUnavailableView(
-                "Nothing Selected",
-                systemImage: "puzzlepiece.extension",
-                description: Text("Select an item to see what it does, or add a plugin.")
-            )
+            #if os(macOS)
+                ContentUnavailableView(
+                    "Nothing Selected",
+                    systemImage: "puzzlepiece.extension",
+                    description: Text("Select an item to see what it does, or add a plugin.")
+                )
+            #else
+                EmptyStateView(
+                    title: "Nothing Selected",
+                    systemImage: "puzzlepiece.extension",
+                    description: "Select an item to see what it does, or add a plugin."
+                )
+            #endif
         }
     }
 
@@ -301,6 +352,8 @@ public struct PluginsView: View {
             guard let first = groups.first else { return }
             pendingQueue = Array(groups.dropFirst())
             stageFileGroup(first)
+        #else
+            filesPickerShown = true
         #endif
     }
 
@@ -371,7 +424,7 @@ public struct PluginsView: View {
     }
 
     /// Build the report for staged sources and show the confirm sheet.
-    private func stage(sources: [URL], displayName: String, origin: PluginOrigin?, tempDir: URL?) {
+    func stage(sources: [URL], displayName: String, origin: PluginOrigin?, tempDir: URL?) {
         let (_, report) = model.report(forSources: sources)
         pendingAdd = PendingAdd(
             sources: sources, displayName: displayName, report: report, origin: origin, tempDir: tempDir

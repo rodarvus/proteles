@@ -12,10 +12,18 @@ extension ScriptsView {
     @ToolbarContentBuilder
     private func scopeToggleItem(_ kind: ScriptScope.Kind) -> some ToolbarContent {
         ToolbarItem(placement: .automatic) {
-            Toggle("Shared", isOn: Binding(
+            Toggle(isOn: Binding(
                 get: { model.scriptScope.isGlobal(kind) },
                 set: { on in Task { await model.setScriptGlobal(kind, on) } }
-            ))
+            )) {
+                // An icon on iOS, where the sheet's narrow list column
+                // otherwise clips the word.
+                #if os(iOS)
+                    Label("Shared across characters", systemImage: "person.2").labelStyle(.iconOnly)
+                #else
+                    Text("Shared")
+                #endif
+            }
             .toggleStyle(.switch)
             .help("Share these \(kind.rawValue) across all your characters "
                 + "(Scripts/_shared) instead of keeping them per-character.")
@@ -46,9 +54,9 @@ extension ScriptsView {
                     triggersList
                 }
             }
-            .searchable(text: $triggerQuery, placement: .sidebar, prompt: "Filter")
+            .searchable(text: $triggerQuery, placement: Self.filterPlacement, prompt: "Filter")
             .searchFocused($filterFocus, equals: .triggers)
-            .navigationSplitViewColumnWidth(min: 200, ideal: 240)
+            .navigationSplitViewColumnWidth(min: 200, ideal: Self.listWidth)
             .toolbar {
                 itemToolbar(
                     isActive: selectedTab == .triggers,
@@ -125,9 +133,9 @@ extension ScriptsView {
                     aliasesList
                 }
             }
-            .searchable(text: $aliasQuery, placement: .sidebar, prompt: "Filter")
+            .searchable(text: $aliasQuery, placement: Self.filterPlacement, prompt: "Filter")
             .searchFocused($filterFocus, equals: .aliases)
-            .navigationSplitViewColumnWidth(min: 200, ideal: 240)
+            .navigationSplitViewColumnWidth(min: 200, ideal: Self.listWidth)
             .toolbar {
                 itemToolbar(
                     isActive: selectedTab == .aliases,
@@ -204,9 +212,9 @@ extension ScriptsView {
                     timersList
                 }
             }
-            .searchable(text: $timerQuery, placement: .sidebar, prompt: "Filter")
+            .searchable(text: $timerQuery, placement: Self.filterPlacement, prompt: "Filter")
             .searchFocused($filterFocus, equals: .timers)
-            .navigationSplitViewColumnWidth(min: 200, ideal: 240)
+            .navigationSplitViewColumnWidth(min: 200, ideal: Self.listWidth)
             .toolbar {
                 itemToolbar(
                     isActive: selectedTab == .timers,
@@ -283,9 +291,9 @@ extension ScriptsView {
                     macrosList
                 }
             }
-            .searchable(text: $macroQuery, placement: .sidebar, prompt: "Filter")
+            .searchable(text: $macroQuery, placement: Self.filterPlacement, prompt: "Filter")
             .searchFocused($filterFocus, equals: .macros)
-            .navigationSplitViewColumnWidth(min: 200, ideal: 240)
+            .navigationSplitViewColumnWidth(min: 200, ideal: Self.listWidth)
             .toolbar {
                 itemToolbar(
                     isActive: selectedTab == .macros,
@@ -408,5 +416,8 @@ extension ScriptsView {
             .help("Delete (⌫ in the list)")
             .disabled(!canModify)
         }
+        #if os(iOS)
+            doneItem
+        #endif
     }
 }

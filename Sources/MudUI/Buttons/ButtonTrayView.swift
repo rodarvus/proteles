@@ -31,7 +31,6 @@
         @State private var page = 0
         /// The buttons' own height, so the column takes no more than it needs.
         @State private var buttonsHeight: CGFloat = 0
-        @State private var editing: ButtonEditTarget?
 
         /// Where the pad sits inside the group's frame: its bottom corner on
         /// the group's `edge`, under the button column. Peek cards keep clear
@@ -87,9 +86,6 @@
             // Over the always-dark output, so the controls draw as dark mode
             // whatever the system appearance (the editor sheet keeps it).
             .environment(\.colorScheme, .dark)
-            .sheet(item: $editing) { target in
-                ButtonEditorSheet(scripts: scripts, target: target)
-            }
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Buttons")
             .accessibilityIdentifier("button-tray")
@@ -127,11 +123,9 @@
                             isOn: scripts.buttonToggleStates[button.id] ?? false,
                             onFire: { fire(button, flip: false) },
                             onFlip: { fire(button, flip: true) },
-                            onEdit: { editing = .button(button.id, group: group.id) },
                             onSwipe: swiped
                         )
                     }
-                    addCell(group)
                 }
             }
         }
@@ -142,18 +136,6 @@
 
         private var currentGroup: ButtonGroup? {
             groups.isEmpty ? nil : groups[min(page, groups.count - 1)]
-        }
-
-        private func addCell(_ group: ButtonGroup) -> some View {
-            Button {
-                editing = .new(group: group.id)
-            } label: {
-                Image(systemName: "plus")
-                    .frame(width: Self.cellHeight, height: Self.cellHeight)
-                    .background(Color.white.opacity(0.15), in: Capsule())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Add a button")
         }
 
         private var dots: some View {
@@ -202,29 +184,15 @@
         }
     }
 
-    /// What the editor sheet edits: an existing button, or a new one for a
-    /// page.
-    enum ButtonEditTarget: Identifiable, Hashable {
-        case button(UUID, group: UUID)
-        case new(group: UUID)
-
-        var id: String {
-            switch self {
-            case .button(let id, _): "button-\(id)"
-            case .new(let group): "new-\(group)"
-            }
-        }
-    }
-
     /// One tray button: tap fires; a press dragged off it sends its flip (when
-    /// it has one), showing the flip's label while off; a long press edits; a
-    /// horizontal swipe that starts on a button without a flip turns the page.
+    /// it has one), showing the flip's label while off; a horizontal swipe
+    /// that starts on a button without a flip turns the page. Buttons are
+    /// edited in ⋯ › Scripts › Buttons, not here (D-143).
     struct TrayButtonCell: View {
         let button: CommandButton
         let isOn: Bool
         let onFire: () -> Void
         let onFlip: () -> Void
-        let onEdit: () -> Void
         let onSwipe: (CGFloat) -> Void
 
         /// While a finger is down on the button (resets itself if the touch
@@ -232,16 +200,11 @@
         @GestureState private var pressed = false
         /// While a finger that started on a button with a flip is off it.
         @GestureState private var flipping = false
-        /// Where and when the current touch started, to tell a long press
-        /// (which opens the editor) from a tap.
-        @State private var touchStart: (location: CGPoint, time: Date)?
         @State private var size: CGSize = .zero
         @State private var fired = 0
 
         /// How far outside the button a finger may stray and still count as on it.
         private static let slop: CGFloat = 12
-        /// A hold this long is the editor's long press, not a tap.
-        private static let longPress: TimeInterval = 0.5
 
         var body: some View {
             // A pill sized to its label: never shrunk or truncated (D-137).
@@ -257,9 +220,6 @@
                 .contentShape(Rectangle())
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
                 .gesture(press)
-                .simultaneousGesture(
-                    LongPressGesture(minimumDuration: Self.longPress).onEnded { _ in onEdit() }
-                )
                 .sensoryFeedback(.impact(weight: .light), trigger: fired)
                 .sensoryFeedback(.selection, trigger: flipping)
                 .accessibilityElement()
@@ -271,7 +231,6 @@
                     if let flip = button.flip {
                         Button(flip.label) { onFlip() }
                     }
-                    Button("Edit") { onEdit() }
                 }
         }
 
@@ -281,17 +240,8 @@
                 .updating($flipping) { drag, state, _ in
                     state = button.flip != nil && !isInside(drag.location)
                 }
-                .onChanged { drag in
-                    if touchStart?.location != drag.startLocation {
-                        touchStart = (drag.startLocation, drag.time)
-                    }
-                }
                 .onEnded { drag in
-                    let held = touchStart.map { drag.time.timeIntervalSince($0.time) } ?? 0
-                    touchStart = nil
                     if isInside(drag.location) {
-                        // A long press already opened the editor.
-                        guard held < Self.longPress else { return }
                         fired += 1
                         onFire()
                     } else if button.flip != nil {

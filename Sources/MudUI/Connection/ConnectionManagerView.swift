@@ -102,7 +102,8 @@ private struct WorldRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if needsPassword {
-                    Label("No password saved", systemImage: "key")
+                    // The key inline, so a narrow list wraps it as text.
+                    Text("\(Image(systemName: "key")) No password saved")
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }

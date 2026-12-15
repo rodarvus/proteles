@@ -46,6 +46,8 @@ public struct ScriptsView: View {
     /// the reason the deployment floor moved to macOS 15 / `searchFocused`).
     /// ⌘F proper is Find-in-scrollback on the main window (D-104).
     @FocusState var filterFocus: Tab?
+    /// Closes the sheet the iOS app shows this in (I8, D-142).
+    @Environment(\.dismiss) var dismiss
 
     public init(model: ScriptsModel) {
         self.model = model
@@ -62,20 +64,23 @@ public struct ScriptsView: View {
             timersTab
                 .tabItem { Label("Timers", systemImage: "timer") }
                 .tag(Tab.timers)
-            macrosTab
-                .tabItem { Label("Macros", systemImage: "keyboard") }
-                .tag(Tab.macros)
-            keypadTab
-                .tabItem { Label("Keypad", systemImage: "square.grid.3x3") }
-                .tag(Tab.keypad)
-            buttonsTab
-                .tabItem { Label("Buttons", systemImage: "rectangle.grid.2x2") }
-                .tag(Tab.buttons)
-            variablesTab
-                .tabItem { Label("Variables", systemImage: "curlybraces") }
-                .tag(Tab.variables)
+            // iOS edits four kinds: buttons take the place of macros, each
+            // with an optional key (D-143); the movement pad replaces the
+            // keypad, and variables get no screen (D-142).
+            #if os(macOS)
+                macrosTab
+                    .tabItem { Label("Macros", systemImage: "keyboard") }
+                    .tag(Tab.macros)
+                macTabs
+            #else
+                buttonsTab
+                    .tabItem { Label("Buttons", systemImage: "rectangle.grid.2x2") }
+                    .tag(Tab.buttons)
+            #endif
         }
+        #if os(macOS)
         .frame(minWidth: 620, minHeight: 420)
+        #endif
         .navigationTitle("Scripts")
         // Backs Edit ▸ Filter Scripts (⌥⌘F): focus this window's frontmost
         // filter field. Republished on every state change, so the captured
@@ -101,6 +106,48 @@ public struct ScriptsView: View {
             Text(request.message)
         }
     }
+
+    #if os(macOS)
+        /// The tabs only the Mac edits.
+        @ViewBuilder private var macTabs: some View {
+            keypadTab
+                .tabItem { Label("Keypad", systemImage: "square.grid.3x3") }
+                .tag(Tab.keypad)
+            buttonsTab
+                .tabItem { Label("Buttons", systemImage: "rectangle.grid.2x2") }
+                .tag(Tab.buttons)
+            variablesTab
+                .tabItem { Label("Variables", systemImage: "curlybraces") }
+                .tag(Tab.variables)
+        }
+    #endif
+
+    // The list column's ideal width: wider on iOS, where the sheet's
+    // toolbar (Shared, Add, Duplicate, Delete) rides on that column.
+    #if os(macOS)
+        static let listWidth: CGFloat = 240
+    #else
+        static let listWidth: CGFloat = 360
+    #endif
+
+    // Where the filter field sits: the Mac's sidebar; on iOS, always shown
+    // under the bar (left to collapse, it squashed above an empty list).
+    #if os(macOS)
+        static let filterPlacement = SearchFieldPlacement.sidebar
+    #else
+        static let filterPlacement = SearchFieldPlacement.navigationBarDrawer(displayMode: .always)
+    #endif
+
+    #if os(iOS)
+        /// The sheet's close button: iOS 26's ✕, which keeps its contrast on
+        /// the glass toolbar, where a text Done failed the audit.
+        @ToolbarContentBuilder var doneItem: some ToolbarContent {
+            ToolbarItem(placement: .cancellationAction) {
+                Button(role: .close) { dismiss() }
+                    .accessibilityIdentifier("sheet-close")
+            }
+        }
+    #endif
 
     /// The tabs that have a filter field (only Keypad doesn't — 17 keys
     /// need no search).

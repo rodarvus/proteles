@@ -30,8 +30,7 @@ extension ScriptsView {
                     emptyList(
                         "No Button Groups",
                         systemImage: "rectangle.grid.2x2",
-                        blurb: "Buttons appear in the command-bar panel — group "
-                            + "related commands into a named page.",
+                        blurb: Self.buttonsBlurb,
                         addLabel: "Add Group",
                         add: { await model.addButtonGroup() }
                     )
@@ -41,9 +40,9 @@ extension ScriptsView {
                     buttonsList
                 }
             }
-            .searchable(text: $buttonQuery, placement: .sidebar, prompt: "Filter")
+            .searchable(text: $buttonQuery, placement: Self.filterPlacement, prompt: "Filter")
             .searchFocused($filterFocus, equals: .buttons)
-            .navigationSplitViewColumnWidth(min: 220, ideal: 260)
+            .navigationSplitViewColumnWidth(min: 220, ideal: Self.listWidth)
             .toolbar { buttonsToolbar }
         } detail: {
             if let id = model.selectedButtonID, let binding = model.binding(forButton: id) {
@@ -181,6 +180,19 @@ extension ScriptsView {
             }
             .help("Add a button group/page")
         }
+        #if os(iOS)
+            doneItem
+        #endif
+    }
+
+    /// What the empty Buttons tab says buttons are, in each app's words.
+    static var buttonsBlurb: String {
+        #if os(macOS)
+            "Buttons appear in the command-bar panel — group related commands into a named page."
+        #else
+            "Buttons appear beside the movement pad, a page at a time. "
+                + "Add a group for a page, then its buttons."
+        #endif
     }
 
     // MARK: - Helpers

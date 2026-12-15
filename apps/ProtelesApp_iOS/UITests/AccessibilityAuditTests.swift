@@ -92,6 +92,48 @@ final class AccessibilityAuditTests: XCTestCase {
         app.buttons["arrange-done"].tap()
     }
 
+    /// The Scripts and Plugins sheets from the ⋯ menu (I8, D-142), each
+    /// audited, then closed with its close button.
+    @MainActor
+    func testScriptsAndPluginsSheetsPassAudit() throws {
+        let app = launchWithControlsShowing()
+        for sheet in ["scripts-sheet", "plugins-sheet"] {
+            app.buttons["session-menu"].tap()
+            XCTAssertTrue(app.buttons[sheet].waitForExistence(timeout: 5))
+            app.buttons[sheet].tap()
+            let done = app.buttons["sheet-close"].firstMatch
+            XCTAssertTrue(done.waitForExistence(timeout: 5))
+            Thread.sleep(forTimeInterval: 0.5)
+            // The system's own bars: navigation, and the sheet's tab bar
+            // (iPadOS draws its labels at a fixed size).
+            let bars = (app.navigationBars.allElementsBoundByIndex + app.tabBars.allElementsBoundByIndex)
+                .map(\.frame)
+            try app.performAccessibilityAudit { issue in
+                // An issue the audit can't tie to any element: on the iPad
+                // the page sheet adds the system's floating tab bar and
+                // sidebar chrome, which the audit reports without one.
+                // Nothing in the app to point at, let alone fix.
+                guard let element = issue.element else { return true }
+                guard issue.auditType == .dynamicType else { return false }
+                return bars.contains { $0.contains(element.frame) }
+            }
+            // The Scripts sheet's Buttons tab too (D-143), on whatever page
+            // the test device's buttons make.
+            let buttonsTab = app.buttons["Buttons"].firstMatch
+            if sheet == "scripts-sheet", buttonsTab.waitForExistence(timeout: 2) {
+                buttonsTab.tap()
+                Thread.sleep(forTimeInterval: 0.5)
+                try app.performAccessibilityAudit { issue in
+                    guard let element = issue.element else { return true }
+                    guard issue.auditType == .dynamicType else { return false }
+                    return bars.contains { $0.contains(element.frame) }
+                }
+            }
+            done.tap()
+            XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+        }
+    }
+
     /// The session screen with the software keyboard put away, so groups
     /// anchored at the bottom (the phone's defaults) show.
     @MainActor

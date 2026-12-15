@@ -60,13 +60,14 @@ struct SetupBundleTests {
         let carried = [
             "Settings/worlds.json", "Settings/plugin-library.json", "Settings/coreFeatures.json",
             "Scripts/scope.json", "Scripts/Alpha/triggers.json", "Scripts/_shared/aliases.json",
+            "Scripts/Alpha/buttonBar.json",
             "Plugins/p/p.xml", "Plugins/p/data/Alpha/state.db", "Databases/Aardwolf.db", "Databases/SnDdb.db",
             "Databases/Alpha/dinv.db", "Databases/Alpha/Aardwolf-personal.db", "State/variables/W.json",
             "State/modules/W.json", "State/characters/alpha.json", "State/bigmaps.json", "MapImages/grass.png"
         ]
         let left = [
-            "Settings/preferences.json", "Settings/notification-rules.json", "Scripts/Alpha/buttonBar.json",
-            "Scripts/Alpha/keypad.json", "Databases/Alpha/dinv.backup-2026.db",
+            "Settings/preferences.json", "Settings/notification-rules.json", "Scripts/Alpha/keypad.json",
+            "Databases/Alpha/dinv.backup-2026.db",
             "Databases/Alpha/dinv.db.bak-1",
             "Databases/Alpha/backup/dinv.db", "Databases/Backups/map/Aardwolf.db",
             "Databases/Aardwolf.db-wal",
@@ -109,12 +110,13 @@ struct SetupBundleTests {
         try dinv.close()
         #expect(manifest.worlds == ["Aardwolf", "Test Port"])
         #expect(manifest.characters == ["alpha"])
-        #expect(manifest.fileCount == 6)
+        #expect(manifest.fileCount == 7)
 
         let device = try temporaryFolder("device")
         try write(worlds(["Old"]), "Settings/worlds.json", in: device)
         try write("device triggers", "Scripts/Alpha/triggers.json", in: device)
         try write("device buttons", "Scripts/Alpha/buttonBar.json", in: device)
+        try write("device keypad", "Scripts/Alpha/keypad.json", in: device)
         try write("<old/>", "Plugins/old/old.xml", in: device)
         try write("device recording", "Recordings/d.log", in: device)
         try write("[]", "State/history/W.json", in: device)
@@ -130,7 +132,8 @@ struct SetupBundleTests {
         #expect(try fileManager
             .contentsOfDirectory(atPath: device.appendingPathComponent("Scripts").path) == ["Alpha"])
         #expect(read("Scripts/Alpha/triggers.json", in: device) == "mac triggers")
-        #expect(read("Scripts/Alpha/buttonBar.json", in: device) == "device buttons")
+        #expect(read("Scripts/Alpha/buttonBar.json", in: device) == "mac buttons")
+        #expect(read("Scripts/Alpha/keypad.json", in: device) == "device keypad")
         #expect(try value("Databases/Aardwolf.db", in: device) == "shared")
         #expect(try value("Databases/Alpha/dinv.db", in: device) == "mac dinv")
         #expect(read("Plugins/p/p.xml", in: device) == "<plugin/>")

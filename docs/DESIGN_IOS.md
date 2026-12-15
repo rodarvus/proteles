@@ -246,9 +246,15 @@ page. One page shows at a time, and a horizontal swipe on the buttons
 - **A starter page ships for Aardwolf** for any world without buttons:
   `look`, `scan`, `score`, `inventory`, `equipment` and `affects`. Movement
   moved to the pad (D-137).
-- **Editing on the device** is limited to add, change label and command,
-  delete, and reorder, in a sheet reached by long-pressing a button
-  (⚖︎ Q1). Tints, icons and new pages come from the Mac.
+- **Buttons are edited in one place: ⋯ › Scripts › Buttons** (D-143), like
+  triggers, aliases and timers: add, edit, delete and reorder buttons and
+  pages, with label, command, toggle, drag-off flip, tint, icon and an
+  optional key. The tray only shows and fires them; it no longer edits in
+  place (D-143 replaces ⚖︎ Q1's long-press sheet).
+- **Buttons take the place of macros on iOS** (D-143). A button may carry a
+  key, which fires it from a hardware keyboard as a macro's key does on the
+  Mac. The Mac's macros arrive with the setup as a *Macros* page of buttons,
+  keeping their keys.
 - **Buttons and scripts agree.** A button fires exactly as typing its command
   would, as on the Mac (DESIGN.md §3.5). Plugins drive buttons through the
   same scripting API (D-97).
@@ -286,7 +292,8 @@ The two shipped precedents it was weighed against:
   iPad…* writes one `.proteles` file with the worlds, scripts, plugins, map
   and databases; opening it on the device, or *Import from Mac…* on the
   world list or in the ⋯ menu, asks before replacing this device's setup
-  and keeps a backup. Passwords, buttons and the keypad stay per device; a
+  and keeps a backup. The Mac's buttons come too, and its macros become a
+  page of buttons (D-143). Passwords and the keypad stay per device; a
   world with no password here is marked in the list.
 - **Lenses (I6) are peeks too:** cards over the scrollback, opened from the
   rail, acted on while the game goes on, with the stream one gesture away

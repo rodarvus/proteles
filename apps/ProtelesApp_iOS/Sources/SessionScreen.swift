@@ -19,6 +19,9 @@ struct SessionScreen: View {
     let onLeave: () -> Void
     @State private var showsWorlds = false
     @State private var showsDiagnostics = false
+    /// The Mac's Scripts and Plugins screens, as sheets (I8, D-142).
+    @State private var showsScripts = false
+    @State private var showsPlugins = false
     /// The output's text size, remembered on this device; 0 means the
     /// device's default (I3).
     @AppStorage("outputFontSize") private var storedFontSize = 0.0
@@ -104,6 +107,16 @@ struct SessionScreen: View {
         .sheet(isPresented: $showsDiagnostics) {
             DiagnosticsView(model: model)
         }
+        // Page-sized: room on an iPad for the list beside its editor.
+        .sheet(isPresented: $showsScripts) {
+            ScriptsView(model: model.appSession.scripts)
+                .presentationSizing(.page)
+        }
+        .sheet(isPresented: $showsPlugins) {
+            PluginsView(model: model.appSession.plugins)
+                .presentationSizing(.page)
+                .task { await model.preparePlugins() }
+        }
     }
 
     @ToolbarContentBuilder
@@ -141,6 +154,18 @@ struct SessionScreen: View {
                 } label: {
                     Label("Diagnostics", systemImage: "info.circle")
                 }
+                Button {
+                    showsScripts = true
+                } label: {
+                    Label("Scripts", systemImage: "bolt")
+                }
+                .accessibilityIdentifier("scripts-sheet")
+                Button {
+                    showsPlugins = true
+                } label: {
+                    Label("Plugins", systemImage: "puzzlepiece.extension")
+                }
+                .accessibilityIdentifier("plugins-sheet")
                 Toggle(isOn: $navigationMode) {
                     Label("Navigation Mode", systemImage: "arrow.up.and.down.and.arrow.left.and.right")
                 }

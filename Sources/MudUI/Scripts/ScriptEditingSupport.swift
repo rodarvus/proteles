@@ -107,6 +107,30 @@ struct CommandBodyEditor: View {
     }
 }
 
+/// A field with its name always shown beside it, on both platforms. The
+/// Mac's grouped forms already showed a field's title as a label; iOS
+/// showed it only as placeholder text, gone once the field had a value,
+/// which left numbers and names unexplained in the editors.
+struct NamedField<Field: View>: View {
+    let name: String
+    let field: Field
+
+    init(_ name: String, @ViewBuilder field: () -> Field) {
+        self.name = name
+        self.field = field()
+    }
+
+    var body: some View {
+        LabeledContent(name) {
+            field
+                .labelsHidden()
+            #if os(iOS)
+                .multilineTextAlignment(.trailing)
+            #endif
+        }
+    }
+}
+
 extension Binding where Value == String? {
     /// Bridge an optional-string model field to a `TextField`: an empty
     /// field reads/writes as `nil`.
@@ -115,5 +139,14 @@ extension Binding where Value == String? {
             get: { wrappedValue ?? "" },
             set: { wrappedValue = $0.isEmpty ? nil : $0 }
         )
+    }
+}
+
+/// Footer wording the script editors share.
+enum ScriptEditorText {
+    /// What Sequence and Group mean, for triggers or aliases.
+    static func sequenceAndGroup(_ kind: String) -> String {
+        "Sequence sets the order: lower numbers are checked first. "
+            + "Group: a name to switch several \(kind) on or off together."
     }
 }
