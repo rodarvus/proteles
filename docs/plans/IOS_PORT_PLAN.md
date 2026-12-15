@@ -1,4 +1,4 @@
-# Proteles on iOS — port plan (v0.11 — the iOS design north-star)
+# Proteles on iOS — port plan (v0.12 — store presence moves to I10)
 
 > **Status: build started 2026-08-21, after the `0.8.8` release.** This is the
 > iOS port plan: what the research found, the product shape, and a
@@ -70,6 +70,12 @@
 > stored but never read), and nothing shows it is an official Aardwolf client
 > (its repo has an Aardwolf-branded build target).
 >
+> **v0.12 changes (2026-12-15, D-141):** the store step (App Store Connect
+> record, distribution signing, upload script, internal and external
+> TestFlight) leaves its place before I8 and joins I10: App Store work waits
+> until the iOS app nears the Mac's features. I8 therefore designs plugin
+> import without Beta App Review's verdict. The iOS app icon lands now.
+>
 > Remaining contested calls are marked **⚖︎** and collected in §6.
 
 ---
@@ -78,7 +84,7 @@
 
 Port Proteles to iPhone + iPad as a native SwiftUI/UIKit app over the existing
 `MudCore`, delivered incrementally in small phases, each ending in a build the user
-manually tests (development-signed until the store step before I8, D-134). The macOS app is untouched and its build stays
+manually tests (development-signed until I10, D-134, D-141). The macOS app is untouched and its build stays
 fully independent (sibling app target; conditional package products).
 
 The research (three tracks: codebase audit, mobile-MUD landscape, platform
@@ -741,7 +747,7 @@ S0a commit was checked against iOS.
 
 Numbering `I0…I10`, mirroring the macOS build-out's shape. Delivery cadence
 per phase: build → install (the Simulator, or the iPad by development
-signing; TestFlight from the store step before I8, D-134) → user live-tests
+signing; TestFlight from I10, D-141) → user live-tests
 against the script → feedback issues filed → next phase.
 
 The list below is in running order, which since D-131 differs from the
@@ -768,7 +774,8 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
     commit is checked against iOS from day one. macOS gates unchanged.
   - **I0b — the app-shell slice, deferred until I1 needs it** (#94). App target,
     `ProtelesPaths` abstraction, named and versioned per D-132. (The
-    TestFlight pipeline moved to its own step before I8, D-134.)
+    TestFlight pipeline moved to its own step before I8, D-134, and then
+    into I10, D-141.)
     It also moves the session glue iOS needs out of the macOS app target:
     the session wiring in `ContentView`, resume, `NotificationController`,
     the cue and speech controllers, and the completion caches, with no
@@ -844,11 +851,10 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   opened on the device; an iCloud folder waits for I8. Tap selects, **Go**
   walks, and the mapper's prompts (the portal level lock) ask as alerts.
 
-- **Before I8: store presence and the first external TestFlight round
-  (D-134, amending D-131).** The App Store Connect record and store-name
-  check, distribution signing, an upload script, internal TestFlight, then an
-  external round, so Beta App Review sees the Lua surface it will judge
-  before I8 designs plugin import.
+- ~~**Before I8: store presence and the first external TestFlight round**
+  (D-134, amending D-131).~~ *Moved into I10 by D-141:* App Store work waits
+  until the iOS app nears the Mac's features. Only the app icon landed
+  early.
 
 - **I8 — Scripting, plugins & Mac transfer** (#102).
   Scripts editors (portable forms) sized to each device; bundled native
@@ -885,9 +891,12 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   intact rather than deleted.
 
 - **I10 — App Store release engineering** (#104).
-  Review posture for the Lua surface (informed by the external round before
-  I8, D-134) (reviewer notes, 4.7 index if needed, fallback
-  bundled-only build), screenshots per device class, privacy label, launch.
+  Store presence first (moved here by D-141 from before I8): the App Store
+  Connect record and store-name check, distribution signing, an upload
+  script, the privacy manifest, internal then external TestFlight. Then the
+  review posture for the Lua surface (reviewer notes, 4.7 index if needed,
+  fallback bundled-only build), screenshots per device class, privacy label,
+  launch.
   *Exit:* Proteles on the App Store.
 
 - **Later (post-iOS-1.0, separate plans):** the **session proxy / websockets /
@@ -915,8 +924,7 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   the normal four macOS gates and is live-verified in daily play before the
   iOS UI phases consume it.
 - Per-phase **manual test scripts** for the user's testing (the Simulator and
-  development-signed iPad installs; TestFlight internal from the store step,
-  D-134), mirroring the macOS live-debugging
+  development-signed iPad installs; TestFlight from I10, D-141), mirroring the macOS live-debugging
   loop: recordings stay on (`SessionTranscript` works as-is on iOS), and live
   divergence is diagnosed from transcripts, not assumptions.
 - **Device reality (D-117):** the physical device is an iPad Pro 14″; iPhone
@@ -1005,6 +1013,10 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   I0b, #87, I1, I2, I3, the iOS design north-star, I4, I5, I7, the store
   step with external TestFlight, I8, I6, I9, I10 (§4, §4b; D-134 moved the
   external round from after I1).
+
+**Resolved (2026-12-15, D-141):**
+- ~~Where does the store step run?~~ → **inside I10**, not before I8. The
+  running order is now I7, I8, I6, I9, I10.
 
 **Resolved (2026-12-09, D-132):**
 - ~~Naming/versioning~~ → **"Proteles"**, bundle ID `com.proteles.ProtelesApp`
