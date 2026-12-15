@@ -282,10 +282,12 @@ The two shipped precedents it was weighed against:
   group, channels, character, the map and the text map. Deep work, such as
   the Plugins and Worlds screens, happens in full sheets reached from the ⋯
   menu.
-- **The map comes from the Mac** (D-140): *Export Map for iPhone and iPad…*
-  writes one `.protelesmap` file; opening it on the device, or *Import Map…*
-  in the ⋯ menu, asks before replacing the map and keeps a backup of the
-  old one.
+- **The setup comes from the Mac** (D-140, D-142): *Export for iPhone and
+  iPad…* writes one `.proteles` file with the worlds, scripts, plugins, map
+  and databases; opening it on the device, or *Import from Mac…* on the
+  world list or in the ⋯ menu, asks before replacing this device's setup
+  and keeps a backup. Passwords, buttons and the keypad stay per device; a
+  world with no password here is marked in the list.
 - **Lenses (I6) are peeks too:** cards over the scrollback, opened from the
   rail, acted on while the game goes on, with the stream one gesture away
   (LENS_DESIGN.md §1, D-139).

@@ -155,9 +155,9 @@ struct SessionScreen: View {
                 }
                 .accessibilityIdentifier("arrange-controls")
                 Button {
-                    model.mapImport.showsPicker = true
+                    model.setupImport.showsPicker = true
                 } label: {
-                    Label("Import Map…", systemImage: "map")
+                    Label("Import from Mac…", systemImage: "square.and.arrow.down")
                 }
                 Section("Text Size") {
                     Button {

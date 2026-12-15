@@ -28,7 +28,8 @@ public struct ConnectionManagerView: View {
                 ForEach(model.profiles) { profile in
                     WorldRow(
                         profile: profile,
-                        isActive: profile.id == model.activeProfileID
+                        isActive: profile.id == model.activeProfileID,
+                        needsPassword: model.withoutPassword.contains(profile.id)
                     )
                     .tag(profile.id)
                 }
@@ -82,11 +83,13 @@ public struct ConnectionManagerView: View {
     }
 }
 
-/// One row in the worlds list: name, host:port subtitle, and a green
-/// dot when this is the active world.
+/// One row in the worlds list: name, host:port subtitle, a green dot when
+/// this is the active world, and a note when autologin has no password saved
+/// here (after a setup import, D-142).
 private struct WorldRow: View {
     let profile: WorldProfile
     let isActive: Bool
+    let needsPassword: Bool
 
     var body: some View {
         HStack(spacing: 8) {
@@ -98,6 +101,11 @@ private struct WorldRow: View {
                 Text("\(profile.host.isEmpty ? "—" : profile.host):\(String(profile.port))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if needsPassword {
+                    Label("No password saved", systemImage: "key")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
             }
             Spacer()
         }
@@ -117,6 +125,7 @@ private struct WorldRow: View {
 
     private var axLabel: String {
         let endpoint = "\(profile.host.isEmpty ? "no host" : profile.host), port \(profile.port)"
-        return isActive ? "\(name), \(endpoint), active world" : "\(name), \(endpoint)"
+        let password = needsPassword ? ", no password saved" : ""
+        return (isActive ? "\(name), \(endpoint), active world" : "\(name), \(endpoint)") + password
     }
 }

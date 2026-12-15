@@ -123,7 +123,7 @@ struct ProtelesCommands: Commands {
             Divider()
 
             Button("Import from MUSHclient…") { importFromMUSHclient() }
-            Button("Export Map for iPhone and iPad…") { MapExport.run() }
+            Button("Export for iPhone and iPad…") { SetupExport.run() }
         }
 
         // Tools: the editor/inspector windows. A dedicated menu (between View

@@ -118,7 +118,7 @@ public struct MapPanelView: View {
                 Image(systemName: "map").font(.title2).foregroundStyle(.secondary)
                 Text("No Map Yet").font(.headline)
                 Text("The map fills in as you explore. To bring your Mac's map, "
-                    + "choose Export Map for iPhone and iPad there, then Import Map… in the ⋯ menu here.")
+                    + "choose Export for iPhone and iPad there, then Import from Mac… here.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

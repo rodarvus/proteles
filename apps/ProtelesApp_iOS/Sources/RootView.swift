@@ -40,7 +40,9 @@ struct RootView: View {
             }
         }
         .sessionWiring(model.appSession, live: live)
-        .modifier(MapImportPresenter(flow: model.mapImport, model: model, live: live))
+        .modifier(SetupImportPresenter(flow: model.setupImport, model: model, live: live))
+        // An import replaces the worlds: back to the list to pick one.
+        .onChange(of: model.setupImport.completedImports) { showsSession = false }
         .onChange(of: live.connectionState) { _, state in
             if state != .disconnected { showsSession = true }
             lifecycle?.connectionChanged(to: state)
@@ -87,6 +89,12 @@ private struct WorldListScreen: View {
             // A bar of its own below the list, so it never covers a row.
             .safeAreaInset(edge: .bottom) {
                 HStack {
+                    Button {
+                        model.setupImport.showsPicker = true
+                    } label: {
+                        Label("Import from Mac…", systemImage: "square.and.arrow.down")
+                    }
+                    .accessibilityIdentifier("import-setup-button")
                     Spacer()
                     Button {
                         showsDiagnostics = true

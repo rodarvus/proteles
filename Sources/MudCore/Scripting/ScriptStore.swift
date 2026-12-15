@@ -276,10 +276,17 @@ public actor ScriptStore {
     /// The directory a kind lives in: `Scripts/<character>/` or, if shared,
     /// `Scripts/_shared/`. Created on demand.
     private func scopedDirectory(for kind: ScriptScope.Kind) -> URL {
-        let sub = scope.isGlobal(kind) ? Self.sharedDir : character
-        let url = directory.appendingPathComponent(sub, isDirectory: true)
+        let url = scope.isGlobal(kind)
+            ? directory.appendingPathComponent(Self.sharedDir, isDirectory: true)
+            : characterDirectory
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
+    }
+
+    /// `Scripts/<character>/`, reusing a folder already there in other
+    /// capitals: iOS's disk tells `darkstar` from `DarkStar` (D-142).
+    private var characterDirectory: URL {
+        ProtelesPaths.characterFolder(named: character, in: directory)
     }
 
     private func path(for kind: ScriptScope.Kind) -> URL {
@@ -289,7 +296,7 @@ public actor ScriptStore {
     /// The button bar's file — always under the per-character directory (it has
     /// no ``ScriptScope`` sharing toggle). Created on demand.
     private func buttonBarURL() -> URL {
-        let url = directory.appendingPathComponent(character, isDirectory: true)
+        let url = characterDirectory
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url.appendingPathComponent("buttonBar.json")
     }
@@ -312,7 +319,7 @@ public actor ScriptStore {
     }
 
     private func keypadURL() -> URL {
-        let url = directory.appendingPathComponent(character, isDirectory: true)
+        let url = characterDirectory
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url.appendingPathComponent("keypad.json")
     }

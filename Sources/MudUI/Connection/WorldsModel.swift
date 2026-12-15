@@ -25,6 +25,12 @@ public final class WorldsModel {
     /// The row currently selected in the Connection Manager list.
     public var selectedID: UUID?
 
+    /// Worlds that log in automatically but have no password saved on this
+    /// device: autologin sends only the name. After a setup import from the
+    /// Mac every world starts this way, since passwords stay in the Mac's
+    /// Keychain (D-142).
+    public private(set) var withoutPassword: Set<UUID> = []
+
     private let store: ProfileStore
     private let credentials: CredentialStore
     /// Kept pointed at the active profile's transport so the session's
@@ -114,6 +120,14 @@ public final class WorldsModel {
     /// Store (or clear, when empty) the autologin password for `id`.
     public func setPassword(_ password: String, for id: UUID) {
         credentials.setPassword(password, forAccount: Autologin.passwordAccount(for: id))
+        updatePasswordGaps()
+    }
+
+    private func updatePasswordGaps() {
+        withoutPassword = Set(profiles.filter { profile in
+            let name = profile.autologin?.username.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return !name.isEmpty && password(for: profile.id).isEmpty
+        }.map(\.id))
     }
 
     /// Resolve the connect-time autologin instruction for `profile`,
@@ -128,6 +142,7 @@ public final class WorldsModel {
     private func refresh() async {
         profiles = await store.profiles
         activeProfileID = await store.activeProfileID
+        updatePasswordGaps()
         // Keep the transport selector aligned with the active world (#ws).
         transportSelector?.set(activeProfile?.transport ?? .direct)
     }

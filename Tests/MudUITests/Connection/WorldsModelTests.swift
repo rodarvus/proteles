@@ -20,6 +20,24 @@ struct WorldsModelTests {
         #expect(model.selectedID == model.activeProfileID)
     }
 
+    @Test("A world that logs in automatically with no password here is marked, until one is saved")
+    func marksMissingPassword() async throws {
+        let url = temporaryStoreURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = ProfileStore(url: url)
+        try await store.load()
+        var imported = WorldProfile(name: "Imported", host: "aardmud.org", port: 4000)
+        imported.autologin = Autologin(username: "darkstar")
+        try await store.add(imported)
+
+        let model = WorldsModel(store: store, credentials: InMemoryCredentialStore())
+        await model.load()
+        #expect(model.withoutPassword == [imported.id])
+
+        model.setPassword("test-only", for: imported.id)
+        #expect(model.withoutPassword.isEmpty)
+    }
+
     @Test("addProfile appends and selects the new profile")
     func addProfileSelectsNew() async {
         let url = temporaryStoreURL()

@@ -68,17 +68,17 @@ targets:
         # so plugins and databases can be added and recordings taken off.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
-        # The map file exported by the Mac (I7, D-140): Proteles opens it
+        # The setup file exported by the Mac (I8, D-142): Proteles opens it
         # from AirDrop or Files and imports it.
         UTExportedTypeDeclarations:
-          - UTTypeIdentifier: com.proteles.map
-            UTTypeDescription: Proteles Map
+          - UTTypeIdentifier: com.proteles.setup
+            UTTypeDescription: Proteles Setup
             UTTypeConformsTo: [public.data]
             UTTypeTagSpecification:
-              public.filename-extension: [protelesmap]
+              public.filename-extension: [proteles]
         CFBundleDocumentTypes:
-          - CFBundleTypeName: Proteles Map
-            LSItemContentTypes: [com.proteles.map]
+          - CFBundleTypeName: Proteles Setup
+            LSItemContentTypes: [com.proteles.setup]
             LSHandlerRank: Owner
         UILaunchScreen: {}
         # iPad: hardware keyboard and pointer events go to the app.
