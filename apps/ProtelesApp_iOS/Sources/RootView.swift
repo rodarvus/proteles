@@ -34,6 +34,13 @@ struct RootView: View {
                 SessionScreen(model: model, live: live, lifecycle: lifecycle) { showsSession = false }
             } else {
                 WorldListScreen(model: model) { profile in
+                    // End editing first (#121): Connect pressed straight after
+                    // typing a password left the world editor's Password field
+                    // focused as the screen changed, and the keyboard bar kept
+                    // offering the saved password to the command field.
+                    UIApplication.shared.sendAction(
+                        #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil
+                    )
                     showsSession = true
                     Task { await model.connect(to: profile) }
                 }
