@@ -90,7 +90,8 @@ struct SessionControlsLayer: View {
                         in: area,
                         tall: layout.isTall(panel),
                         fitting: fitting,
-                        maxWidth: panel.maxCardWidth
+                        maxWidth: panel.maxCardWidth,
+                        square: panel.hasSquareCard
                     )
                     card(panel)
                         .frame(width: cardFrame.width, height: cardFrame.height)

@@ -33,6 +33,11 @@ public struct SessionLayout: Sendable, Equatable {
             self == .map ? 600 : 420
         }
 
+        /// Whether its card is square at both sizes: the map grows both ways.
+        public var hasSquareCard: Bool {
+            self == .map
+        }
+
         /// The panel's title, on its card and for VoiceOver.
         public var title: String {
             switch self {

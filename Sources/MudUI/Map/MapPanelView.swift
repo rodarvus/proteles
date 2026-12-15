@@ -97,7 +97,23 @@ public struct MapPanelView: View {
     private var emptyState: some View {
         #if os(iOS)
             // The map arrives from the Mac (D-140); the import lives in the
-            // session's ⋯ menu. Wrapping text, for a phone-width card.
+            // session's ⋯ menu. Wrapping text, for a phone-width card; on a
+            // card too short for it (the phone's square card), it scrolls
+            // rather than squeezing its lines.
+            GeometryReader { proxy in
+                ScrollView {
+                    touchEmptyMessage
+                        .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
+        #else
+            pointerEmptyState
+        #endif
+    }
+
+    #if os(iOS)
+        private var touchEmptyMessage: some View {
             VStack(spacing: 8) {
                 Image(systemName: "map").font(.title2).foregroundStyle(.secondary)
                 Text("No Map Yet").font(.headline)
@@ -106,14 +122,11 @@ public struct MapPanelView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
             }
+            .fixedSize(horizontal: false, vertical: true)
             .padding(16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        #else
-            pointerEmptyState
-        #endif
-    }
+        }
+    #endif
 
     private var pointerEmptyState: some View {
         VStack(spacing: 14) {

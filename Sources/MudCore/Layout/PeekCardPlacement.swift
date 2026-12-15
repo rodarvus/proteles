@@ -23,7 +23,8 @@ public enum PeekCardPlacement {
     ///
     /// A card given `fitting`, its content's size, is that size instead,
     /// within the widest and the tall height (the group and character
-    /// peeks); `tall` then doesn't apply.
+    /// peeks); `tall` then doesn't apply. A `square` card (the map) is as
+    /// wide as it is high, at either size, within the widest.
     public static func frame(
         beside rail: CGRect,
         avoiding pad: CGRect?,
@@ -31,6 +32,7 @@ public enum PeekCardPlacement {
         tall: Bool,
         fitting content: CGSize? = nil,
         maxWidth: CGFloat = PeekCardPlacement.maxWidth,
+        square: Bool = false,
         gap: CGFloat = 8
     ) -> CGRect {
         let leading = rail.midX <= area.midX
@@ -42,8 +44,9 @@ public enum PeekCardPlacement {
             width = min(widest, max(minimumFitWidth, content.width.rounded(.up)))
             height = min(area.height, (area.height * tallShare).rounded(), content.height.rounded(.up))
         } else {
-            width = widest
-            height = min(area.height, (area.height * (tall ? tallShare : compactShare)).rounded())
+            let high = min(area.height, (area.height * (tall ? tallShare : compactShare)).rounded())
+            width = square ? min(widest, high) : widest
+            height = square ? width : high
         }
         let origin = CGPoint(
             x: leading ? rail.maxX + gap : rail.minX - gap - width,

@@ -79,4 +79,18 @@ struct PeekCardPlacementTests {
         #expect(card.minX == 52)
         #expect(card.intersects(pad))
     }
+
+    @Test("A square card (the map) is as wide as it is high, small or large, within the widest")
+    func square() {
+        let area = CGRect(x: 8, y: 8, width: 1300, height: 760)
+        let rail = CGRect(x: 8, y: 8, width: 44, height: 200)
+        func card(tall: Bool, maxWidth: CGFloat = 600) -> CGRect {
+            PeekCardPlacement.frame(
+                beside: rail, avoiding: nil, in: area, tall: tall, maxWidth: maxWidth, square: true
+            )
+        }
+        #expect(card(tall: false).size == CGSize(width: 342, height: 342))
+        #expect(card(tall: true).size == CGSize(width: 600, height: 600))
+        #expect(card(tall: true, maxWidth: 300).size == CGSize(width: 300, height: 300))
+    }
 }
