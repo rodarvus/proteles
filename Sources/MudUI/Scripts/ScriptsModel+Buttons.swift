@@ -11,6 +11,8 @@ public extension ScriptsModel {
     /// `Sendable`.
     func updateButtonBar(_ transform: (inout ButtonBar) -> Void) async {
         guard let store else { return }
+        // An editor's edits land first, so this starts from the latest bar.
+        await finishButtonEdits()
         var bar = await store.buttonBar
         transform(&bar)
         try? await store.setButtonBar(bar)
@@ -33,7 +35,7 @@ public extension ScriptsModel {
     }
 
     func addButton(toGroup groupID: UUID) async {
-        let button = CommandButton(label: "New", action: .command(""))
+        let button = CommandButton(label: CommandButtonEditor.newLabel, action: .command(""))
         await updateButtonBar { bar in
             guard let index = bar.groups.firstIndex(where: { $0.id == groupID }) else { return }
             bar.groups[index].buttons.append(button)
@@ -82,15 +84,14 @@ public extension ScriptsModel {
                 self?.buttonBar.find(id)?.button ?? CommandButton(label: "", action: .command(""))
             },
             set: { [weak self] newValue in
-                guard let self else { return }
-                Task { await self.updateButtonBar { bar in
+                self?.editButtonBar { bar in
                     for group in bar.groups.indices {
                         if let button = bar.groups[group].buttons.firstIndex(where: { $0.id == id }) {
                             bar.groups[group].buttons[button] = newValue
                             return
                         }
                     }
-                } }
+                }
             }
         )
     }
@@ -100,12 +101,11 @@ public extension ScriptsModel {
         Binding(
             get: { [weak self] in self?.buttonBar.groups.first { $0.id == id }?.name ?? "" },
             set: { [weak self] newValue in
-                guard let self else { return }
-                Task { await self.updateButtonBar { bar in
+                self?.editButtonBar { bar in
                     if let index = bar.groups.firstIndex(where: { $0.id == id }) {
                         bar.groups[index].name = newValue
                     }
-                } }
+                }
             }
         )
     }

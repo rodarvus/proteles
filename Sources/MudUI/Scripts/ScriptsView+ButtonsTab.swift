@@ -46,7 +46,9 @@ extension ScriptsView {
             .toolbar { buttonsToolbar }
         } detail: {
             if let id = model.selectedButtonID, let binding = model.binding(forButton: id) {
-                CommandButtonEditor(button: binding)
+                CommandButtonEditor(button: binding, onDelete: Self.editorDeletes ? {
+                    deleteRequest = .button(binding.wrappedValue)
+                } : nil)
             } else {
                 unavailable("No Button Selected", systemImage: "rectangle.grid.2x2")
             }

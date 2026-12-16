@@ -31,6 +31,8 @@ public final class ScriptsModel {
     public private(set) var keypad = Keypad()
     /// Transient on/off state for toggle buttons (not persisted).
     public var buttonToggleStates: [UUID: Bool] = [:]
+    /// The latest button-bar edit's save; each waits for the one before.
+    @ObservationIgnored private var buttonSave: Task<Void, Never>?
     /// The world's scoped variables (≈ MUSHclient Get/SetVariable), flattened
     /// for the Variables tab (#69). `internal(set)` so `ScriptsModel+Variables`
     /// can refresh it from its own file.
@@ -410,6 +412,26 @@ public final class ScriptsModel {
               let store = try? MapperStore(url: url)
         else { return nil }
         return try? Mapper(store: store)
+    }
+
+    /// Edit the button bar as the trigger, alias and timer editors edit
+    /// theirs: this copy changes now, so a field bound to it keeps what was
+    /// typed, and the save follows, in order, each writing the latest bar.
+    /// (Saving first and reading the bar back reset an editor's field
+    /// between keystrokes, dropping typed characters.)
+    func editButtonBar(_ transform: (inout ButtonBar) -> Void) {
+        transform(&buttonBar)
+        let previous = buttonSave
+        buttonSave = Task { [weak self] in
+            await previous?.value
+            guard let self, let store else { return }
+            try? await store.setButtonBar(buttonBar)
+        }
+    }
+
+    /// Waits for button-bar edits still being saved.
+    func finishButtonEdits() async {
+        await buttonSave?.value
     }
 
     func refresh() async {

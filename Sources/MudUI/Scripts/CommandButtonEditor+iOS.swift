@@ -48,8 +48,16 @@
         var body: some View {
             Section {
                 if let key = button.hotkeyEcho {
-                    LabeledContent("Key", value: KeyChordFormatter.describe(key))
-                    Button("Remove Key", role: .destructive) { button.hotkeyEcho = nil }
+                    // A quiet Clear in the row: the button's own delete is
+                    // the red row at the foot of the editor.
+                    LabeledContent("Key") {
+                        HStack(spacing: 12) {
+                            Text(KeyChordFormatter.describe(key))
+                            Button("Clear") { button.hotkeyEcho = nil }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Clear the key")
+                        }
+                    }
                 } else {
                     LabeledContent("Key", value: "None")
                 }

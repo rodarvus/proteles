@@ -63,6 +63,7 @@ struct TimerEditorView: View {
                 }
                 NamedField("Group") {
                     TextField("Group", text: $timer.group.orEmpty())
+                        .gameTextInput()
                 }
             } header: {
                 Text("Options")

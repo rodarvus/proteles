@@ -5,6 +5,17 @@ import SwiftUI
 /// ``ScriptsModel/binding(forButton:)`` — every edit persists + re-mirrors.
 struct CommandButtonEditor: View {
     @Binding var button: CommandButton
+    /// Asks to delete the button (iOS: a "Delete Button" row at the foot of
+    /// the editor, where iOS puts it). `nil` shows no row.
+    var onDelete: (() -> Void)?
+
+    /// A new button's label. Focusing a label that still reads this empties
+    /// the field, so typing replaces it without erasing it first; leaving it
+    /// empty puts it back. (Selecting it instead, through SwiftUI's text
+    /// selection binding, made the field drop fast keystrokes.)
+    static let newLabel = "New"
+
+    @FocusState private var labelFocused: Bool
 
     /// Preset tints (avoids a Color↔hex round-trip); `nil` = the default accent.
     private static let tints: [(name: String, hex: String?)] = [
@@ -41,6 +52,15 @@ struct CommandButtonEditor: View {
             Section("Button") {
                 NamedField("Label") {
                     TextField("Label", text: $button.label)
+                        .autocorrectionDisabled()
+                        .focused($labelFocused)
+                        .onChange(of: labelFocused) { _, focused in
+                            if focused, button.label == Self.newLabel {
+                                button.label = ""
+                            } else if !focused, button.label.isEmpty {
+                                button.label = Self.newLabel
+                            }
+                        }
                 }
                 Picker("Action", selection: kind(for: \.action)) {
                     Text("Send command").tag(MacroActionKind.command)
@@ -51,12 +71,6 @@ struct CommandButtonEditor: View {
                         ? "Script (Lua)" : "Command",
                     text: text(for: \.action)
                 )
-                if kind(for: \.action).wrappedValue == .command {
-                    Text("Runs through aliases and ;-stacking, as if typed. "
-                        + "Each line sends separately; ;; sends a literal ;.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
             }
 
             Section("Toggle") {
@@ -96,6 +110,12 @@ struct CommandButtonEditor: View {
                 }
             #else
                 ButtonKeySection(button: $button)
+                if let onDelete {
+                    Section {
+                        Button("Delete Button", role: .destructive, action: onDelete)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
             #endif
         }
         .formStyle(.grouped)

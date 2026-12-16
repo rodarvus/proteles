@@ -14,7 +14,8 @@ struct TriggerEditorView: View {
                     ForEach(PatternKind.allCases) { Text($0.label).tag($0) }
                 }
                 NamedField("Pattern") {
-                    TextField("Pattern", text: patternText)
+                    TextField("Pattern", text: patternText.typedAsIs)
+                        .gameTextInput()
                         .font(.body.monospaced())
                 }
                 Toggle("Case sensitive", isOn: $trigger.caseSensitive)
@@ -66,6 +67,7 @@ struct TriggerEditorView: View {
                 }
                 NamedField("Group") {
                     TextField("Group", text: $trigger.group.orEmpty())
+                        .gameTextInput()
                 }
             } header: {
                 Text("Options")

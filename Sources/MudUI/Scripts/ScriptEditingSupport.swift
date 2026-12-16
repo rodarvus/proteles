@@ -98,12 +98,47 @@ struct CommandBodyEditor: View {
             Text(title)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            TextEditor(text: $text)
+            TextEditor(text: $text.typedAsIs)
+                .gameTextInput()
                 .font(.body.monospaced())
                 .frame(minHeight: 44, maxHeight: 150)
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.quaternary))
         }
         .padding(.vertical, 2)
+    }
+}
+
+/// Game text as typed: iOS's smart punctuation, which SwiftUI's text fields
+/// can't turn off, put back to what the keys say. A command or pattern with
+/// a curly quote never matches what the game sends or expects.
+enum GameText {
+    static func straightened(_ text: String) -> String {
+        guard text.contains(where: { "‘’‚“”„—".contains($0) }) else { return text }
+        return text
+            .replacing(/[‘’‚]/, with: "'")
+            .replacing(/[“”„]/, with: "\"")
+            .replacing("—", with: "--")
+    }
+}
+
+extension Binding<String> {
+    /// This text with iOS's smart quotes and dashes undone as it's typed.
+    var typedAsIs: Binding<String> {
+        Binding(get: { wrappedValue }, set: { wrappedValue = GameText.straightened($0) })
+    }
+}
+
+extension View {
+    /// Text the game reads (commands, scripts, patterns, group names): no
+    /// automatic capitals or corrections, which "fought" typed commands on
+    /// iOS. Smart quotes are undone by ``Binding/typedAsIs``.
+    func gameTextInput() -> some View {
+        #if os(iOS)
+            textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+        #else
+            autocorrectionDisabled()
+        #endif
     }
 }
 

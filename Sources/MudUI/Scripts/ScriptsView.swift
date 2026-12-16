@@ -130,6 +130,14 @@ public struct ScriptsView: View {
         static let listWidth: CGFloat = 360
     #endif
 
+    // The button editor ends with a "Delete Button" row on iOS, where iOS
+    // puts an item's delete; the Mac deletes from the list and toolbar.
+    #if os(macOS)
+        static let editorDeletes = false
+    #else
+        static let editorDeletes = true
+    #endif
+
     // Where the filter field sits: the Mac's sidebar; on iOS, always shown
     // under the bar (left to collapse, it squashed above an empty list).
     #if os(macOS)

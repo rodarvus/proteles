@@ -39,6 +39,24 @@ struct ButtonBarModelTests {
         return (model, groupID)
     }
 
+    @Test("typing through the editor's binding keeps every keystroke, then saves the latest")
+    func bindingKeepsKeystrokes() async throws {
+        let (model, _) = try await Self.makeSeededModel()
+        let id = try #require(model.buttonBar.groups.first?.buttons.first?.id)
+        let binding = try #require(model.binding(forButton: id))
+        // Keystrokes faster than a save: each must read back at once, or the
+        // field is reset to the old text and the next keystroke lands on it.
+        for typed in ["c", "ca", "cas", "cast"] {
+            var button = binding.wrappedValue
+            button.action = .command(typed)
+            binding.wrappedValue = button
+            #expect(binding.wrappedValue.action.text == typed)
+        }
+        await model.finishButtonEdits()
+        await model.refresh()
+        #expect(model.buttonBar.find(id)?.button.action.text == "cast")
+    }
+
     @Test("duplicateButton: copy lands after the original, fresh id, selected")
     func duplicate() async throws {
         let (model, groupID) = try await Self.makeSeededModel()
