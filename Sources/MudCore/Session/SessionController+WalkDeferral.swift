@@ -97,7 +97,7 @@ extension SessionController {
     func sendWalkAwareBatch(_ commands: [String]) async {
         for (index, command) in commands.enumerated() {
             let armBefore = await mapper?.walkArmGeneration ?? 0
-            try? await send(command)
+            try? await submit(command)
             if await holdBatchIfWalkArmed(armBefore: armBefore, remaining: Array(commands[(index + 1)...])) {
                 return
             }

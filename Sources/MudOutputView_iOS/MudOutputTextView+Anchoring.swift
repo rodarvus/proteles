@@ -55,10 +55,12 @@
                 + textContainerInset.top - adjustedContentInset.top
             let lowest = -adjustedContentInset.top
             let highest = max(lowest, contentSize.height - bounds.height + adjustedContentInset.bottom)
+            isScrollingItself = true
             setContentOffset(
                 CGPoint(x: contentOffset.x, y: min(max(lowest, wanted), highest)),
                 animated: false
             )
+            isScrollingItself = false
             return target.survived
         }
 

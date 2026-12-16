@@ -96,6 +96,11 @@ public actor SessionController {
     /// Actionable-state snapshots (S0b, #84) for the State inspector. Newest-only.
     public nonisolated let actionableStates: AsyncStream<ActionableState>
     nonisolated let actionableStatesContinuation: AsyncStream<ActionableState>.Continuation
+    /// One element per command the player sends (typed, a button, a link,
+    /// a panel action), not per line a script sends. The iOS output view
+    /// returns to the newest line on each (DESIGN_IOS §6). Newest-only.
+    public nonisolated let userCommands: AsyncStream<Void>
+    nonisolated let userCommandsContinuation: AsyncStream<Void>.Continuation
     /// Global quests you can join (D-144), for the iOS S&D card. Newest-only.
     public nonisolated let joinableGlobalQuests: AsyncStream<[JoinableGlobalQuest]>
     nonisolated let joinableGlobalQuestsContinuation: AsyncStream<[JoinableGlobalQuest]>.Continuation
@@ -517,15 +522,14 @@ public actor SessionController {
         connectionStates = stream
         connectionStatesContinuation = continuation
         continuation.yield(.disconnected)
-        let (models, modelsContinuation) = AsyncStream<String>.makeStream(
-            bufferingPolicy: .bufferingNewest(1)
-        )
-        publishedModels = models
-        publishedModelsContinuation = modelsContinuation
+        (publishedModels, publishedModelsContinuation) =
+            AsyncStream<String>.makeStream(bufferingPolicy: .bufferingNewest(1))
         (publishedConsider, publishedConsiderContinuation) =
             AsyncStream<ConsiderSnapshot>.makeStream(bufferingPolicy: .bufferingNewest(1))
         (actionableStates, actionableStatesContinuation) =
             AsyncStream<ActionableState>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        (userCommands, userCommandsContinuation) =
+            AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
         (joinableGlobalQuests, joinableGlobalQuestsContinuation) =
             AsyncStream<[JoinableGlobalQuest]>.makeStream(bufferingPolicy: .bufferingNewest(1))
         // Buffer several so a multi-window draw pass (one update per window)

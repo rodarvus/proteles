@@ -19,6 +19,7 @@ public extension SessionController {
     /// multi-line body into separate commands. A `.script` runs as Lua in the
     /// user script environment and its effects are applied.
     func fire(_ action: MacroAction) async {
+        noteUserCommand() // a key or button press is the player acting
         switch action {
         case .send(let command):
             // Raw send, via the .send effect so multi-line + `;`-stacking (and

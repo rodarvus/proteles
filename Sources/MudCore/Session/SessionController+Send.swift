@@ -7,6 +7,19 @@ public extension SessionController {
     /// verbatim; `\r\n` appended). Tracks `quit` so the ensuing server close is
     /// a clean logout, not a dropped link that would autoreconnect.
     func send(_ submittedCommand: String) async throws {
+        noteUserCommand()
+        try await submit(submittedCommand)
+    }
+
+    /// The player sent something: tell ``userCommands``.
+    internal func noteUserCommand() {
+        userCommandsContinuation.yield()
+    }
+
+    /// ``send(_:)`` without announcing a player command: for commands the
+    /// session releases itself (a batch held behind a walk), which must not
+    /// move the reader's view.
+    internal func submit(_ submittedCommand: String) async throws {
         // Typed input cuts stale speech (community canon, `tts enter` toggles)
         // - including the bare "press Enter to shut it up" reflex.
         interruptSpeechForTypedCommand()

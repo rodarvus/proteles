@@ -15,11 +15,34 @@
         /// Called with the command of a tapped `proteles-cmd:` link (I3).
         public var onCommand: ((String) -> Void)?
 
-        /// Whether the view keeps the newest line in sight. The reader's own
-        /// scrolling sets it: scrolling up clears it, scrolling back to the
-        /// bottom sets it again. While set, new output and size changes (the
-        /// keyboard, rotation) pin the view to the bottom.
-        var followsBottom = true
+        /// Whether the view keeps the newest line in sight. While set, new
+        /// output and size changes (the keyboard, rotation) pin the view to
+        /// the bottom.
+        ///
+        /// Only the reader decides it: a drag clears it as it begins, and
+        /// it's set again if the drag, or the flick it starts, comes to rest
+        /// at the bottom. A send or the ⤓ button sets it too
+        /// (``returnToNewest(reason:)``). Scrolls in between don't count:
+        /// during a flick, UIKit and TextKit move the view themselves (seen
+        /// in the Simulator: a jump to the bottom on each new line, then the
+        /// flick pulling it back), and reading those as the reader's turned
+        /// following on and off and left it off.
+        var followsBottom = true {
+            didSet {
+                guard oldValue != followsBottom else { return }
+                noteFollowChange(reason: followChangeReason)
+                followChangeReason = "set"
+                onFollowingChange?(followsBottom)
+            }
+        }
+
+        /// Told when ``followsBottom`` changes (the ⤓ button shows while it's
+        /// off).
+        public var onFollowingChange: ((Bool) -> Void)?
+
+        /// Why the next change to ``followsBottom`` happens, for its
+        /// diagnostic note; set just before the change.
+        var followChangeReason = "set"
         /// The frame-by-frame re-check after a scroll to the bottom.
         private var settleTask: Task<Void, Never>?
 
@@ -33,6 +56,30 @@
         /// a change and kept until the next one. The render loop never builds
         /// them, so they cost nothing while no assistive technology asks.
         private var cachedLineElements: [OutputLineElement]?
+
+        // MARK: Diagnostics (`MudOutputTextView+Diagnostics.swift`)
+
+        /// Transcript notes about scrolling and blank frames; set by
+        /// ``MudOutputView`` to the same sink as the renderer's notes.
+        var onDiagnostic: ((String) -> Void)?
+        /// True while the view moves itself (to the bottom, or back to the
+        /// reader's place after a trim), so those scrolls aren't read as
+        /// the reader's.
+        var isScrollingItself = false
+        /// When the visible area was first seen with no laid-out text.
+        var blankSince: ContinuousClock.Instant?
+        /// The frame-by-frame watch for the end of a blank stretch.
+        var blankWatch: Task<Void, Never>?
+        /// The last note about a scroll the view doesn't treat as the
+        /// reader's, to keep those to one a second.
+        var lastUntrackedScrollNote: ContinuousClock.Instant?
+
+        /// The offset at the last scroll callback, to tell a gesture's own
+        /// movement from a jump.
+        private var lastScrollOffset: CGFloat = 0
+        /// The content height when the reader's current gesture last pushed
+        /// against the end; nil if it hasn't.
+        private var contentHeightAtEnd: CGFloat?
 
         public init() {
             super.init(frame: .zero, textContainer: nil)
@@ -74,10 +121,81 @@
         }
 
         public func scrollViewDidScroll(_: UIScrollView) {
-            // Only the reader's scrolling changes the mode; the view's own
-            // scrolls to the bottom must not.
-            guard isTracking || isDragging || isDecelerating else { return }
-            followsBottom = isNearBottom
+            checkForBlankViewport()
+            let inGesture = isTracking || isDragging || isDecelerating
+            if !inGesture, !isScrollingItself { noteUntrackedScroll() }
+            if inGesture, !isScrollingItself { trackGestureAgainstEnd() }
+            lastScrollOffset = contentOffset.y
+        }
+
+        /// Remember when the reader's gesture reaches the end. A move of more
+        /// than a screen in one frame isn't the gesture's own (UIKit jumped
+        /// the view), so it doesn't count.
+        private func trackGestureAgainstEnd() {
+            let jump = contentOffset.y - lastScrollOffset
+            if abs(jump) > bounds.height {
+                noteGestureJump(by: jump)
+                return
+            }
+            let endOffset = contentSize.height - bounds.height + adjustedContentInset.bottom
+            if contentOffset.y >= endOffset - 1 { contentHeightAtEnd = contentSize.height }
+        }
+
+        /// The reader took hold: stop pinning, so new lines don't pull the
+        /// view out from under the finger.
+        public func scrollViewWillBeginDragging(_: UIScrollView) {
+            contentHeightAtEnd = nil
+            lastScrollOffset = contentOffset.y
+            followChangeReason = "drag began"
+            followsBottom = false
+        }
+
+        public func scrollViewDidEndDragging(_: UIScrollView, willDecelerate decelerate: Bool) {
+            guard !decelerate else { return }
+            noteScrollEnded(by: "drag")
+            followIfAtBottom(reason: "drag ended")
+        }
+
+        public func scrollViewDidEndDecelerating(_: UIScrollView) {
+            noteScrollEnded(by: "flick")
+            followIfAtBottom(reason: "flick ended")
+        }
+
+        /// A tap on the status bar scrolls to the top; that's reading back.
+        public func scrollViewDidScrollToTop(_: UIScrollView) {
+            followChangeReason = "scrolled to top"
+            followsBottom = false
+        }
+
+        /// The reader's scroll came to rest: follow again if it rests at the
+        /// bottom, and close the gap to the last line exactly.
+        ///
+        /// "At the bottom" also covers a gesture that pushed against the end
+        /// and then fell short only by the lines that arrived since: a flick
+        /// at the bottom bounces back to where the end *was* (seen in the
+        /// Simulator, 2–5 lines short with a line every 250 ms).
+        private func followIfAtBottom(reason: String) {
+            guard isNearBottom || shortOnlyByNewLines else { return }
+            followChangeReason = reason
+            followsBottom = true
+            scrollToBottom()
+        }
+
+        /// Whether the gesture reached the end and the view now falls short of
+        /// it by no more than the content that arrived since.
+        private var shortOnlyByNewLines: Bool {
+            guard let heightAtEnd = contentHeightAtEnd else { return false }
+            let endOffset = contentSize.height - bounds.height + adjustedContentInset.bottom
+            let shortfall = endOffset - contentOffset.y
+            return shortfall <= contentSize.height - heightAtEnd + followThreshold
+        }
+
+        /// Back to the newest line, following: a command sent, or the ⤓
+        /// button.
+        public func returnToNewest(reason: String) {
+            followChangeReason = reason
+            followsBottom = true
+            scrollToBottom()
         }
 
         /// Whether the visible area reaches within ``followThreshold`` of the
@@ -147,7 +265,9 @@
             // Simulator). The next pass moves on once the size catches up.
             let offset = max(-adjustedContentInset.top, min(target, contentSize.height - visibleHeight))
             guard abs(contentOffset.y - offset) > 0.5 else { return false }
+            isScrollingItself = true
             setContentOffset(CGPoint(x: contentOffset.x, y: offset), animated: false)
+            isScrollingItself = false
             return true
         }
 

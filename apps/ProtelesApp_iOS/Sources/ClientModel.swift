@@ -1,6 +1,7 @@
 import Foundation
 import MudAppCore
 import MudCore
+import MudOutputView_iOS
 import MudUI
 import Observation
 
@@ -114,6 +115,21 @@ final class ClientModel {
         for await json in session.publishedModels {
             snd.update(json: json)
         }
+    }
+
+    /// Each change returns the output to the newest line (DESIGN_IOS §6).
+    var returnToNewest = MudOutputView.ReturnToNewest()
+
+    /// Every command the player sends returns the output to the newest line.
+    func runUserCommands() async {
+        for await _ in session.userCommands {
+            returnToNewest = returnToNewest.next("send")
+        }
+    }
+
+    /// The ⤓ button.
+    func jumpToNewest() {
+        returnToNewest = returnToNewest.next("newest-line button")
     }
 
     /// Global quests you can join (D-144), for the S&D card and badge.

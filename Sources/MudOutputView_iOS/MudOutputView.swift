@@ -23,6 +23,27 @@
         private let onCommand: ((String) -> Void)?
         /// A pinch's chosen size, within ``fontSizeRange``.
         private let onFontSizeChange: ((CGFloat) -> Void)?
+        /// Each new value returns the view to the newest line (a send, ⤓).
+        private let returnToNewest: ReturnToNewest
+        /// Whether the view follows the newest line, as it changes.
+        private let onFollowingChange: ((Bool) -> Void)?
+
+        /// A request to return to the newest line: a new `id` each time,
+        /// and the reason the transcript note gives.
+        public struct ReturnToNewest: Equatable, Sendable {
+            public let id: Int
+            public let reason: String
+
+            public init(id: Int = 0, reason: String = "") {
+                self.id = id
+                self.reason = reason
+            }
+
+            /// The next request, for `reason`.
+            public func next(_ reason: String) -> ReturnToNewest {
+                ReturnToNewest(id: id + 1, reason: reason)
+            }
+        }
 
         /// The starting size for this device: 11 pt on iPhone, 13 pt on iPad
         /// (macOS's default).
@@ -40,7 +61,9 @@
             onFrameFlush: ((RenderFrameStats) -> Void)? = nil,
             onNote: ((String) -> Void)? = nil,
             onCommand: ((String) -> Void)? = nil,
-            onFontSizeChange: ((CGFloat) -> Void)? = nil
+            onFontSizeChange: ((CGFloat) -> Void)? = nil,
+            returnToNewest: ReturnToNewest = ReturnToNewest(),
+            onFollowingChange: ((Bool) -> Void)? = nil
         ) {
             self.store = store
             self.palette = palette
@@ -49,6 +72,8 @@
             self.onNote = onNote
             self.onCommand = onCommand
             self.onFontSizeChange = onFontSizeChange
+            self.returnToNewest = returnToNewest
+            self.onFollowingChange = onFollowingChange
         }
 
         public func makeUIView(context: Context) -> MudOutputTextView {
@@ -60,12 +85,15 @@
             )
             renderer.onFrameFlush = onFrameFlush
             renderer.onNote = onNote
+            textView.onDiagnostic = onNote
+            textView.onFollowingChange = Self.deferred(onFollowingChange)
             textView.onCommand = onCommand
             let coordinator = context.coordinator
             coordinator.renderer = renderer
             coordinator.textView = textView
             coordinator.fontSize = fontSize
             coordinator.onFontSizeChange = onFontSizeChange
+            coordinator.returnToNewestID = returnToNewest.id
             // iPhone: a downward drag on the output lowers the keyboard and the
             // button tray comes back (DESIGN_IOS.md §4). Not on iPad, where
             // scrolling back while typing is normal (MUDRammer did the same).
@@ -81,9 +109,14 @@
             return textView
         }
 
-        public func updateUIView(_: MudOutputTextView, context: Context) {
+        public func updateUIView(_ textView: MudOutputTextView, context: Context) {
             let coordinator = context.coordinator
             coordinator.onFontSizeChange = onFontSizeChange
+            textView.onFollowingChange = Self.deferred(onFollowingChange)
+            if returnToNewest.id != coordinator.returnToNewestID {
+                coordinator.returnToNewestID = returnToNewest.id
+                textView.returnToNewest(reason: returnToNewest.reason)
+            }
             guard coordinator.fontSize != fontSize, let renderer = coordinator.renderer else { return }
             coordinator.fontSize = fontSize
             let font = Self.font(ofSize: fontSize)
@@ -97,6 +130,15 @@
 
         public func makeCoordinator() -> Coordinator {
             Coordinator()
+        }
+
+        /// `report`, called just after the current SwiftUI update rather than
+        /// inside it: a return to the newest line starts in `updateUIView`,
+        /// and SwiftUI drops state changes made during an update (the ⤓
+        /// button stayed up after a send).
+        static func deferred(_ report: ((Bool) -> Void)?) -> ((Bool) -> Void)? {
+            guard let report else { return nil }
+            return { value in Task { @MainActor in report(value) } }
         }
 
         static func font(ofSize size: CGFloat) -> UIFont {
@@ -118,6 +160,8 @@
             weak var textView: MudOutputTextView?
             var fontSize: CGFloat = 0
             var onFontSizeChange: ((CGFloat) -> Void)?
+            /// The last ``ReturnToNewest`` acted on.
+            var returnToNewestID = 0
 
             /// While pinching, the view scales as a cheap preview; the new
             /// size is applied once, when the fingers lift.

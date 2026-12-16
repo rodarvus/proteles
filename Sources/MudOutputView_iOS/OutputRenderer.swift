@@ -78,8 +78,10 @@
             if let textView, !snapshot.isEmpty {
                 document.renderSnapshot(snapshot, into: textView.textStorage)
                 textView.invalidateLineElements()
+                textView.followChangeReason = "re-render"
                 textView.followsBottom = true
                 textView.scrollToBottom()
+                onNote?("output: rendered \(snapshot.count) lines afresh")
             }
             feed.start(stream: stream) { [weak self] in
                 self?.flushPending()
@@ -98,6 +100,7 @@
             document.evictionBatch = batch
             await attach(to: store)
             if let anchor {
+                textView.followChangeReason = "font size"
                 textView.followsBottom = false
                 textView.restore(anchor, spans: document.renderedLineSpans)
             }

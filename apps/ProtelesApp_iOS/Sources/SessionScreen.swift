@@ -39,6 +39,8 @@ struct SessionScreen: View {
     /// Where the controls sit on this device.
     @State private var controls = ControlLayout.load(for: Self.device)
     @State private var arranging = false
+    /// Whether the output follows the newest line; ⤓ shows while it doesn't.
+    @State private var outputFollowing = true
 
     private static var device: ControlLayout.Device {
         UIDevice.current.userInterfaceIdiom == .pad ? .pad : .phone
@@ -57,7 +59,9 @@ struct SessionScreen: View {
                         Task { await model.session.recordNote(note) }
                     },
                     onCommand: { [model] command in model.send(command) },
-                    onFontSizeChange: { storedFontSize = Double($0) }
+                    onFontSizeChange: { storedFontSize = Double($0) },
+                    returnToNewest: model.returnToNewest,
+                    onFollowingChange: { outputFollowing = $0 }
                 )
                 .overlay {
                     SessionControlsLayer(
@@ -70,6 +74,7 @@ struct SessionScreen: View {
                         keyboardUp: keyboard.softwareKeyboardVisible
                     )
                 }
+                .overlay(alignment: .bottom) { newestLineButton }
                 // Just above the input, as on the Mac (D-139).
                 SessionHUD(state: live.connectionState, gmcp: live.gmcp)
                     .accessibilityIdentifier("session-hud")
@@ -220,6 +225,28 @@ struct SessionScreen: View {
                 .padding(.vertical, 5)
                 .background(.thinMaterial, in: Capsule())
                 .padding(.top, 8)
+        }
+    }
+
+    /// ⤓: back to the newest line, shown only while scrolled up
+    /// (DESIGN_IOS §6). Centred, clear of the controls at the sides.
+    @ViewBuilder private var newestLineButton: some View {
+        if !outputFollowing {
+            Button { model.jumpToNewest() } label: {
+                // The peek rail's round buttons' look.
+                Image(systemName: "arrow.down.to.line")
+                    .font(.title3)
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(Color(white: 0.22).opacity(0.85)))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Newest line")
+            .accessibilityHint("Scrolls the output to the newest line")
+            .accessibilityIdentifier("newest-line")
+            .padding(.bottom, 12)
+            .transition(.opacity)
         }
     }
 

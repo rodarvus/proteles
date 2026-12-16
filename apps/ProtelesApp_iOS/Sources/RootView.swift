@@ -74,6 +74,7 @@ struct RootView: View {
         }
         .task { await model.runSearchAndDestroy() }
         .task { await model.runGlobalQuests() }
+        .task { await model.runUserCommands() }
         .task { await model.diagnostics.probeLoop(session: model.session) }
         .task { await model.diagnostics.renderHealthLoop(session: model.session) }
     }
