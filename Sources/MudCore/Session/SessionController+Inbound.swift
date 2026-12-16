@@ -202,7 +202,7 @@ extension SessionController {
         recordLatestGMCP(message)
         if message.package.lowercased() == "char.status" {
             updateRunningState(fromCharStatus: message.json) // speech quiet-while-running
-            markInGameIfNeeded(message.json)
+            noteCharStatus(message.json)
         }
         // The store's state after this packet: the state model names it
         // rather than decoding the packet again (S0b item 3, D-129).
@@ -400,6 +400,13 @@ extension SessionController {
         await rearmTimerLoopIfSnDScheduled()
     }
 
+    /// What `char.status` tells the session itself: in game (probes), and
+    /// the level global quests are checked against (D-144).
+    private func noteCharStatus(_ json: String) {
+        markInGameIfNeeded(json)
+        noteGlobalQuestLevel(fromCharStatus: json)
+    }
+
     private func markInGameIfNeeded(_ json: String) {
         if Self.charStatusState(json).map({ $0 >= 3 }) == true {
             PerformanceProbe.shared.markInGame()
@@ -411,6 +418,7 @@ extension SessionController {
     private func handleRoomInfoSideEffects() async {
         if richExitsEnabled { await refreshRichExits() }
         await scheduleLoginFeedCheckIfDue()
+        scheduleGlobalQuestListIfDue()
         if helpCaptureEnabled, !sentHelpsTagOption {
             sentHelpsTagOption = true
             await setAardwolfTagOption(3, on: true) // TELOPT_HELPS

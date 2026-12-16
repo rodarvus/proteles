@@ -22,6 +22,9 @@ final class ClientModel {
         resumePolicy: .afterSuspension
     )
 
+    /// Search and Destroy's hunt, for its peek (D-144, #124).
+    @ObservationIgnored let snd = SnDPanelModel()
+
     /// Importing the Mac's setup (I8, D-142).
     @ObservationIgnored let setupImport = SetupImportFlow()
 
@@ -98,6 +101,26 @@ final class ClientModel {
         plugins.resyncWorld = { await scripts.load(forProfile: id) }
         await plugins.refreshNative()
         await plugins.refresh()
+    }
+
+    /// Feed Search and Destroy's published state to its peek, and run the
+    /// peek's buttons through S&D's aliases, as the Mac's panel does. Runs
+    /// for the app's lifetime.
+    func runSearchAndDestroy() async {
+        let session = session
+        snd.onCommand = { command in Task { try? await session.send(command) } }
+        snd.onScan = { Task { await session.scanSearchAndDestroy() } }
+        snd.isInstalled = SearchAndDestroyAssets.isInstalled
+        for await json in session.publishedModels {
+            snd.update(json: json)
+        }
+    }
+
+    /// Global quests you can join (D-144), for the S&D card and badge.
+    func runGlobalQuests() async {
+        for await quests in session.joinableGlobalQuests {
+            snd.joinableGlobalQuest = quests.first
+        }
     }
 
     func reconnect() async {

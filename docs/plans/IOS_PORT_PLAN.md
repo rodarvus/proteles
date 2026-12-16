@@ -872,6 +872,26 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   optional key, edited only in the Scripts sheet's Buttons tab; the Mac's
   macros arrive as a page of buttons.
 
+- **S&D on iOS — S&D's window as a peek** (#124, D-144). The Mac's
+  Search-and-Destroy panel (the campaign or quest target list, with its
+  actions) comes to iOS as a peek beside the map, fed by the running S&D as
+  on the Mac. Before I6: the plain S&D view comes before a lens over S&D's
+  state. *Exit:* the user plays a campaign on the iPad from the S&D peek.
+  *Shape (approved after mockups):* an iOS-first card, not the Mac panel
+  as it is. It fits its content both ways, like the group card. Small, it
+  leads with the hunt (the quest while S&D hunts it, which a quest taken
+  during a campaign always is at first, as on the Mac), the room buttons
+  (`nx-`, `nx`, `go`), and the next two *living* targets, with a
+  full-width "Show all" bar; large, it lists every target with the
+  buttons kept below. Campaigns and global quests share the layout; a
+  quest shows as the lead, as a line to switch to (`xqt`), or as killed.
+  S&D's bridge publishes whether the quest is its current target.
+  With nothing to hunt, the card shows whether a campaign and a quest
+  can be taken, and the rail icon's badge reads **C**, **Q** or both.
+  A global quest the game says you can join adds **G** and leads the
+  card as "Join global quest N" (`gq join N`); Proteles tracks it, since
+  S&D doesn't (D-145).
+
 - **I6 — Lenses (the semantic-stream UI experiment)** (#100).
   *Re-scoped by D-118:* the engine already exists (S0a events, S0b state —
   D-121 makes S0b a prerequisite) — this phase is the **lens UI** on the
@@ -1021,6 +1041,10 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   I0b, #87, I1, I2, I3, the iOS design north-star, I4, I5, I7, the store
   step with external TestFlight, I8, I6, I9, I10 (§4, §4b; D-134 moved the
   external round from after I1).
+
+**Resolved (2026-12-15, D-144):**
+- ~~Does S&D's window come to iOS before Lenses?~~ → **yes**: an S&D step
+  between I8 and I6. The running order is I7, I8, S&D, I6, I9, I10.
 
 **Resolved (2026-12-15, D-141):**
 - ~~Where does the store step run?~~ → **inside I10**, not before I8. The

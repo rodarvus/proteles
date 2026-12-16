@@ -9,6 +9,11 @@ extension SessionController {
     /// afterwards so echoes land just below the line that produced them.
     @discardableResult
     func appendLineThroughScripts(_ line: Line) async -> LineProcessingSummary {
+        // D-144: one flag check per line unless the app asked (iOS).
+        if globalQuestTrackingEnabled, measuredGlobalQuestLine(line) {
+            logTranscript(.gag, "[gqlist] \(line.text)")
+            return LineProcessingSummary(gagged: 1)
+        }
         let walked = await measureSessionPhase(
             "session.lines.walk-marker",
             events: 1,
@@ -113,6 +118,16 @@ extension SessionController {
                 feedSetup: feedGag
             )
         )
+    }
+
+    private func measuredGlobalQuestLine(_ line: Line) -> Bool {
+        PerformanceProbe.shared.measure(
+            "session.lines.global-quests",
+            events: 1,
+            thresholdMS: 50
+        ) {
+            observeGlobalQuestLine(line)
+        }
     }
 
     private func measuredSearchAndDestroyGag(_ line: Line) async -> Bool {

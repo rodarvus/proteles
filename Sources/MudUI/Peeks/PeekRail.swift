@@ -11,12 +11,26 @@
             public let systemImage: String
             /// A count shown as a badge; 0 shows none.
             public let badge: Int
+            /// A short status shown instead of a count, on green (S&D's "C",
+            /// "Q": what can be taken now); `nil` shows the count.
+            public let badgeText: String?
+            /// What the badge means, for VoiceOver; "N new" when `nil`.
+            public let badgeDescription: String?
 
-            public init(id: String, title: String, systemImage: String, badge: Int = 0) {
+            public init(
+                id: String,
+                title: String,
+                systemImage: String,
+                badge: Int = 0,
+                badgeText: String? = nil,
+                badgeDescription: String? = nil
+            ) {
                 self.id = id
                 self.title = title
                 self.systemImage = systemImage
                 self.badge = badge
+                self.badgeText = badgeText
+                self.badgeDescription = badgeDescription
             }
         }
 
@@ -59,25 +73,39 @@
                             .fill(isOpen ? Color.accentColor.opacity(0.75) : Color(white: 0.22).opacity(0.85))
                     )
                     .overlay(alignment: .topTrailing) {
-                        if item.badge > 0 {
-                            Text(item.badge > 99 ? "99+" : "\(item.badge)")
-                                .font(.caption2.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 1)
-                                .background(Capsule().fill(Color.red))
-                                .offset(x: 6, y: -4)
-                                .accessibilityHidden(true)
+                        if let text = item.badgeText {
+                            badge(text, fill: Self.statusGreen)
+                        } else if item.badge > 0 {
+                            badge(item.badge > 99 ? "99+" : "\(item.badge)", fill: .red)
                         }
                     }
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(item.title)
-            .accessibilityValue(item.badge > 0 ? "\(item.badge) new" : "")
+            .accessibilityValue(accessibilityValue(item))
             .accessibilityHint(isOpen ? "Closes the peek" : "Opens the peek")
             .accessibilityAddTraits(isOpen ? .isSelected : [])
             .accessibilityIdentifier("peek-\(item.id)")
+        }
+
+        /// A green dark enough for white text to read on it.
+        private static let statusGreen = Color(red: 0.12, green: 0.48, blue: 0.25)
+
+        private func badge(_ text: String, fill: Color) -> some View {
+            Text(text)
+                .font(.caption2.weight(.semibold).monospacedDigit())
+                .foregroundStyle(.white)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 1)
+                .background(Capsule().fill(fill))
+                .offset(x: 6, y: -4)
+                .accessibilityHidden(true)
+        }
+
+        private func accessibilityValue(_ item: Item) -> String {
+            if item.badgeText != nil { return item.badgeDescription ?? "" }
+            return item.badge > 0 ? item.badgeDescription ?? "\(item.badge) new" : ""
         }
     }
 #endif

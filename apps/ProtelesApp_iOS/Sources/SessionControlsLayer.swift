@@ -22,7 +22,7 @@ struct SessionControlsLayer: View {
 
     @State private var actionSize: CGSize = .zero
     @State private var railSize: CGSize = .zero
-    /// The open peek's content at its natural size, when its card fits it.
+    /// The open peek's card at its natural size, when it fits its content.
     @State private var contentSize: CGSize?
     @State private var drag: Drag?
 
@@ -47,10 +47,12 @@ struct SessionControlsLayer: View {
             let railFrame = frame(.rail, size: railSize, in: area)
             let showsActions = shows(.actions, size: actionSize, in: area)
             ZStack(alignment: .topLeading) {
-                // The open peek's content, unseen, at its natural size: a card
-                // that fits its content takes this size.
+                // The open peek's card, unseen, at its natural size, title bar
+                // included (a long title widens it): a card that fits its
+                // content takes this size.
                 if let panel = layout.openPeek, panel.fitsContent {
-                    SessionPanelContent(panel: panel, model: model, live: live, measuring: true)
+                    card(panel, measuring: true)
+                        .fixedSize()
                         .hidden()
                         .accessibilityHidden(true)
                         .onGeometryChange(for: CGSize.self) { $0.size } action: { contentSize = $0 }
@@ -62,7 +64,7 @@ struct SessionControlsLayer: View {
                     guides
                 }
                 placed(.rail, frame: railFrame, visible: shows(.rail, size: railSize, in: area), area: area) {
-                    PeekRailView(chat: model.appSession.chat, layout: $layout)
+                    PeekRailView(chat: model.appSession.chat, snd: model.snd, layout: $layout)
                 }
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { railSize = $0 }
                 placed(.actions, frame: actionFrame, visible: showsActions, area: area) {
@@ -81,9 +83,7 @@ struct SessionControlsLayer: View {
                 // usable, but on a phone it may have to cover some buttons.
                 if !arranging, let panel = layout.openPeek, shows(.rail, size: railSize, in: area) {
                     let pad = showsActions ? ButtonTrayView.padFrame(in: actionFrame, edge: actionEdge) : nil
-                    let fitting = panel.fitsContent ? contentSize.map {
-                        CGSize(width: $0.width, height: $0.height + PeekCard<EmptyView>.chromeHeight)
-                    } : nil
+                    let fitting = panel.fitsContent ? contentSize : nil
                     let cardFrame = PeekCardPlacement.frame(
                         beside: railFrame,
                         avoiding: pad,
@@ -160,14 +160,32 @@ struct SessionControlsLayer: View {
 
     // MARK: - The peek card
 
-    private func card(_ panel: SessionLayout.Panel) -> some View {
-        PeekCard(
-            title: panel.title,
-            isTall: layout.isTall(panel),
-            showsSizeToggle: !panel.fitsContent,
-            onToggleSize: { layout.setTall(!layout.isTall(panel), for: panel) },
+    private func card(_ panel: SessionLayout.Panel, measuring: Bool = false) -> some View {
+        let isTall = layout.isTall(panel)
+        let toggle = { layout.setTall(!isTall, for: panel) }
+        // S&D's card fits its content at both sizes: its small card has a
+        // "Show all" bar, and its large one a "Less" button up here.
+        let isSnD = panel == .searchAndDestroy
+        let sndHasTargets = model.snd.model?.targets.isEmpty == false
+        return PeekCard(
+            title: isSnD ? model.snd.model?.huntTitle ?? panel.title : panel.title,
+            isTall: isTall,
+            showsSizeToggle: !panel.fitsContent || (isSnD && isTall && sndHasTargets),
+            labelsSizeToggle: isSnD,
+            titleAccessory: isSnD && model.snd
+                .isInstalled ? AnyView(SearchAndDestroyMenu(model: model.snd)) : nil,
+            onToggleSize: toggle,
             onClose: { layout.close() },
-            content: { SessionPanelContent(panel: panel, model: model, live: live) }
+            content: {
+                SessionPanelContent(
+                    panel: panel,
+                    model: model,
+                    live: live,
+                    measuring: measuring,
+                    expanded: isTall,
+                    onToggleExpanded: toggle
+                )
+            }
         )
     }
 
@@ -294,6 +312,8 @@ private struct ArrangeElement: ViewModifier {
 /// re-renders the rail alone.
 private struct PeekRailView: View {
     let chat: ChatModel
+    /// S&D's badge: a quest or a campaign can be taken (D-144).
+    let snd: SnDPanelModel
     @Binding var layout: SessionLayout
 
     var body: some View {
@@ -311,12 +331,25 @@ private struct PeekRailView: View {
 
     private var items: [PeekRail.Item] {
         SessionLayout.Panel.allCases.map { panel in
-            PeekRail.Item(
-                id: panel.rawValue,
-                title: panel.title,
-                systemImage: panel.systemImage,
-                badge: panel == .channels && layout.openPeek != .channels ? chat.unseen : 0
-            )
+            switch panel {
+            case .channels:
+                PeekRail.Item(
+                    id: panel.rawValue,
+                    title: panel.title,
+                    systemImage: panel.systemImage,
+                    badge: layout.openPeek != .channels ? chat.unseen : 0
+                )
+            case .searchAndDestroy:
+                PeekRail.Item(
+                    id: panel.rawValue,
+                    title: panel.title,
+                    systemImage: panel.systemImage,
+                    badgeText: snd.badgeLetters,
+                    badgeDescription: snd.badgeDescription
+                )
+            default:
+                PeekRail.Item(id: panel.rawValue, title: panel.title, systemImage: panel.systemImage)
+            }
         }
     }
 
@@ -331,6 +364,7 @@ private extension SessionLayout.Panel {
         case .channels: "bubble.left.and.bubble.right"
         case .group: "person.3"
         case .character: "person.text.rectangle"
+        case .searchAndDestroy: "scope"
         case .map: "map"
         case .textMap: "square.grid.3x3"
         }

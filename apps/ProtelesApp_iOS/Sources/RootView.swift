@@ -49,7 +49,11 @@ struct RootView: View {
         .sessionWiring(model.appSession, live: live)
         .modifier(SetupImportPresenter(flow: model.setupImport, model: model, live: live))
         // An import replaces the worlds: back to the list to pick one.
-        .onChange(of: model.setupImport.completedImports) { showsSession = false }
+        .onChange(of: model.setupImport.completedImports) {
+            showsSession = false
+            // An import may bring Search and Destroy across.
+            model.snd.isInstalled = SearchAndDestroyAssets.isInstalled
+        }
         .onChange(of: live.connectionState) { _, state in
             if state != .disconnected { showsSession = true }
             lifecycle?.connectionChanged(to: state)
@@ -68,6 +72,8 @@ struct RootView: View {
             model.diagnostics.syncMode(PerformanceProbe.Mode.full.rawValue, session: model.session)
             await model.diagnostics.monitorMainThreadStalls(session: model.session)
         }
+        .task { await model.runSearchAndDestroy() }
+        .task { await model.runGlobalQuests() }
         .task { await model.diagnostics.probeLoop(session: model.session) }
         .task { await model.diagnostics.renderHealthLoop(session: model.session) }
     }
@@ -78,6 +84,7 @@ struct RootView: View {
         // CAPTURE-PANELS STOPGAP (#110): no Help or Marketplace view on iOS
         // yet, so keep `help` and market output in the main output.
         await model.session.withholdCapturePanels()
+        await model.session.trackGlobalQuests()
         await model.worlds.load()
         guard !Self.uiTestArguments.contains(Self.uiTest) else { return }
         await live.resumeOrAutoconnect(model.appSession)

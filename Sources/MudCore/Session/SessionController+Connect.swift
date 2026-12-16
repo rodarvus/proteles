@@ -56,6 +56,7 @@ public extension SessionController {
         richExitsCustomExits = []
         sentHelpsTagOption = false
         feedSetup = FeedSetupSession()
+        resetGlobalQuests()
         helpCaptureActive = false
         helpCaptureBuffer = []
         marketTagCaptureActive = false

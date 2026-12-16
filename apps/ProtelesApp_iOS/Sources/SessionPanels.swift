@@ -12,6 +12,9 @@ struct SessionPanelContent: View {
     /// Laid out at its natural size, with no scroll view, to measure a card
     /// that fits its content (D-139).
     var measuring = false
+    /// S&D's large card, with every target (D-144).
+    var expanded = false
+    var onToggleExpanded: () -> Void = {}
 
     var body: some View {
         content
@@ -33,6 +36,13 @@ struct SessionPanelContent: View {
             scrolling {
                 InfoPanel(state: live.gmcp)
             }
+        case .searchAndDestroy:
+            SearchAndDestroyPeek(
+                model: model.snd,
+                expanded: expanded,
+                measuring: measuring,
+                onToggleExpanded: onToggleExpanded
+            )
         case .map:
             MapPanelView(model: model.appSession.map)
         case .textMap:

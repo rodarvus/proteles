@@ -46,6 +46,29 @@ public final class SnDPanelModel {
     /// completion (#32 A). Loaded once when S&D is installed; static thereafter.
     @ObservationIgnored public var areaKeys: [String] = []
 
+    /// A global quest the game says you can join (D-144), the oldest when
+    /// there are several. Set by the iOS app from the session; S&D itself
+    /// doesn't track quests you haven't joined.
+    public var joinableGlobalQuest: JoinableGlobalQuest?
+
+    /// The S&D icon's badge: "C" a campaign can be taken, "Q" a quest, "G" a
+    /// global quest to join; any together ("C Q G"). `nil` when none.
+    public var badgeLetters: String? {
+        var letters = model?.readyLetters.map { [$0] } ?? []
+        if joinableGlobalQuest != nil { letters.append("G") }
+        return letters.isEmpty ? nil : letters.joined(separator: " ")
+    }
+
+    /// The badge read aloud.
+    public var badgeDescription: String? {
+        let parts = [
+            model?.campaignIsReady == true ? "Campaign ready" : nil,
+            model?.canRequestQuest == true ? "Quest ready" : nil,
+            joinableGlobalQuest.map { "Global quest \($0.number) open to join" }
+        ].compactMap(\.self)
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
+
     public init(model: SearchAndDestroyModel? = nil) {
         self.model = model
     }

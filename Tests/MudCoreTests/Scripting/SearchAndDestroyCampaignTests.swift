@@ -175,7 +175,7 @@ struct SearchAndDestroyCampaignTests {
     /// A host whose campaign target list holds one mob (`a dog` in `War of the
     /// Wizards`, room 1), via hermetic DBs + the cp scrape. Shared by the
     /// navigation tests.
-    private static func hostWithBuiltCampaign(dir: URL) async throws -> SearchAndDestroyHost {
+    static func hostWithBuiltCampaign(dir: URL) async throws -> SearchAndDestroyHost {
         let host = try SearchAndDestroyHost()
         await host.configure(directory: dir.path)
         try await host.load()

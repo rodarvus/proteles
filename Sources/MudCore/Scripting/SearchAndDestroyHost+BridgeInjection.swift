@@ -80,6 +80,16 @@ extension SearchAndDestroyHost {
                     killed = (quest_target.qstat == "3"),
                 }
             end
+            -- [Proteles bridge] the whole campaign / global quest, from the
+            -- `cp info` / `gq info` lists (main_target_list holds what's left).
+            local total_targets = nil
+            if current_activity == "cp" and type(cp_info_list) == "table" and #cp_info_list > 0 then
+                total_targets = #cp_info_list
+            elseif current_activity == "gq" and type(gq_info_list) == "table" then
+                local n = 0
+                for _, g in ipairs(gq_info_list) do n = n + (tonumber(g.qty) or 1) end
+                if n > 0 then total_targets = n end
+            end
             local ok, encoded = pcall(json.encode, {
                 version = current_sd_version,
                 activity = current_activity,
@@ -89,6 +99,15 @@ extension SearchAndDestroyHost {
                 targets = targets,
                 quest = quest,
                 can_request_quest = (type(quest_target) == "table" and quest_target.qstat == "0") or false,
+                -- [Proteles bridge] S&D is hunting the quest mob: a quest taken
+                -- during a campaign becomes the target (set_target_from_quest).
+                total_targets = total_targets,
+                -- [Proteles bridge] Aardwolf allows a new campaign ("You may
+                -- (now) take ... campaign", or a level-up); S&D clears it on
+                -- starting one. The game says it mid-campaign too.
+                can_request_campaign = (can_get_new_cp == "yes"),
+                quest_is_target = (type(current_target) == "table"
+                    and current_target.activity == "quest") or false,
                 gq_id = ((player_on_gq == "yes") and gqid_joined) or nil,
                 -- Unix time when a new quest can be requested (set from q.wait/q.timer);
                 -- the panel shows the remaining wait while on quest cooldown (qstat 1).

@@ -17,6 +17,16 @@ public struct SearchAndDestroyModel: Sendable, Equatable, Codable {
     public var quest: Quest?
     /// True when a new quest can be requested now (`quest_target.qstat == "0"`).
     public var canRequestQuest = false
+    /// True while S&D's target is the quest mob (`current_target.activity ==
+    /// "quest"`): a quest taken during a campaign is the active hunt.
+    public var questIsTarget = false
+    /// The whole campaign or global quest, as `cp info` / `gq info` listed
+    /// it (a global quest counts each mob's quantity); `nil` when S&D
+    /// hasn't read it. ``targets`` holds only what's left.
+    public var totalTargets: Int?
+    /// Aardwolf allows a new campaign (S&D's `can_get_new_cp`). True mid-
+    /// campaign too: see ``campaignIsReady``.
+    public var canRequestCampaign = false
     /// The joined global-quest id, when on a GQ.
     public var gqId: String?
     /// Unix time when a new quest can be requested (drives the cooldown countdown
@@ -80,6 +90,9 @@ public struct SearchAndDestroyModel: Sendable, Equatable, Codable {
         case targetCount = "target_count"
         case targets, quest
         case canRequestQuest = "can_request_quest"
+        case questIsTarget = "quest_is_target"
+        case totalTargets = "total_targets"
+        case canRequestCampaign = "can_request_campaign"
         case gqId = "gq_id"
         case nextQuestTime = "next_quest_time"
     }
@@ -116,6 +129,9 @@ public extension SearchAndDestroyModel {
         targets = (try? container.decode([Target].self, forKey: .targets)) ?? []
         quest = try container.decodeIfPresent(Quest.self, forKey: .quest)
         canRequestQuest = try container.decodeIfPresent(Bool.self, forKey: .canRequestQuest) ?? false
+        questIsTarget = try container.decodeIfPresent(Bool.self, forKey: .questIsTarget) ?? false
+        totalTargets = try container.decodeIfPresent(Int.self, forKey: .totalTargets)
+        canRequestCampaign = try container.decodeIfPresent(Bool.self, forKey: .canRequestCampaign) ?? false
         gqId = try container.decodeIfPresent(String.self, forKey: .gqId)
         nextQuestTime = try container.decodeIfPresent(Double.self, forKey: .nextQuestTime)
     }

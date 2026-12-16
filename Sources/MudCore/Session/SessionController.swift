@@ -96,6 +96,9 @@ public actor SessionController {
     /// Actionable-state snapshots (S0b, #84) for the State inspector. Newest-only.
     public nonisolated let actionableStates: AsyncStream<ActionableState>
     nonisolated let actionableStatesContinuation: AsyncStream<ActionableState>.Continuation
+    /// Global quests you can join (D-144), for the iOS S&D card. Newest-only.
+    public nonisolated let joinableGlobalQuests: AsyncStream<[JoinableGlobalQuest]>
+    nonisolated let joinableGlobalQuestsContinuation: AsyncStream<[JoinableGlobalQuest]>.Continuation
 
     /// MUSHclient miniwindow scene updates/deletes (`WindowCreate` + `Window*`
     /// draws from shim plugins) — the UI's `MiniWindowStore` subscribes and a
@@ -263,6 +266,14 @@ public actor SessionController {
     var seenCharInGame = false
     /// #87's per-connection feed check (`SessionController+FeedSetup.swift`).
     var feedSetup = FeedSetupSession()
+    /// Joinable global quests (D-144, `SessionController+GlobalQuests.swift`);
+    /// read only once the app asks (``trackGlobalQuests()``, iOS).
+    var globalQuestTrackingEnabled = false
+    var globalQuests = GlobalQuestTracker()
+    /// Per connection: the quiet login `gq list` was scheduled, and until
+    /// when its table is hidden.
+    var globalQuestListScheduled = false
+    var globalQuestListQuietUntil: Date?
     /// **All** MUSHclient plugin initialisation is held until the character is
     /// in-game — the first `char.status` with state ≥ 3 (after the MOTD), the
     /// same signal dinv has always armed on. Plugins probe the server on init
@@ -515,6 +526,8 @@ public actor SessionController {
             AsyncStream<ConsiderSnapshot>.makeStream(bufferingPolicy: .bufferingNewest(1))
         (actionableStates, actionableStatesContinuation) =
             AsyncStream<ActionableState>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        (joinableGlobalQuests, joinableGlobalQuestsContinuation) =
+            AsyncStream<[JoinableGlobalQuest]>.makeStream(bufferingPolicy: .bufferingNewest(1))
         // Buffer several so a multi-window draw pass (one update per window)
         // isn't coalesced to a single newest scene.
         (miniWindowUpdates, miniWindowUpdatesContinuation) =

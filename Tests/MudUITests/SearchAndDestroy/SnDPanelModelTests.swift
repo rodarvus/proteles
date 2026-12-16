@@ -45,3 +45,29 @@ struct SnDPanelModelTests {
         #expect(model.model?.targets.first?.mob == "a guard")
     }
 }
+
+@MainActor
+@Suite("SnDPanelModel — the S&D icon's badge (D-144)")
+struct SnDPanelBadgeTests {
+    private let quest = JoinableGlobalQuest(number: 8849, minLevel: 201, maxLevel: 201, phase: .preparing)
+
+    @Test("A joinable global quest adds G, after C and Q")
+    func globalQuestLetter() {
+        let panel = SnDPanelModel()
+        #expect(panel.badgeLetters == nil)
+        panel.joinableGlobalQuest = quest
+        #expect(panel.badgeLetters == "G")
+        #expect(panel.badgeDescription == "Global quest 8849 open to join")
+        panel.update(json: #"{"can_request_quest": true}"#)
+        #expect(panel.badgeLetters == "Q G")
+        #expect(panel.badgeDescription == "Quest ready, Global quest 8849 open to join")
+    }
+
+    @Test("Joining (the session drops the quest) removes the G")
+    func joinedClearsLetter() {
+        let panel = SnDPanelModel()
+        panel.joinableGlobalQuest = quest
+        panel.joinableGlobalQuest = nil
+        #expect(panel.badgeLetters == nil)
+    }
+}

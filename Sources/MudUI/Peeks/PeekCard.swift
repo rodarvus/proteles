@@ -13,6 +13,11 @@
         private let isTall: Bool
         /// A card that fits its content has no size to switch.
         private let showsSizeToggle: Bool
+        /// The size button reads "More" or "Less" rather than showing an
+        /// icon (S&D, whose small card has its own "Show all" bar).
+        private let labelsSizeToggle: Bool
+        /// A control before the size and close buttons (S&D's menu).
+        private let titleAccessory: AnyView?
         private let onToggleSize: () -> Void
         private let onClose: () -> Void
         private let content: Content
@@ -21,16 +26,12 @@
             16
         }
 
-        /// The title bar and its divider, above the content: a card that fits
-        /// its content is this much taller than it.
-        public static var chromeHeight: CGFloat {
-            45
-        }
-
         public init(
             title: String,
             isTall: Bool,
             showsSizeToggle: Bool = true,
+            labelsSizeToggle: Bool = false,
+            titleAccessory: AnyView? = nil,
             onToggleSize: @escaping () -> Void,
             onClose: @escaping () -> Void,
             @ViewBuilder content: () -> Content
@@ -38,6 +39,8 @@
             self.title = title
             self.isTall = isTall
             self.showsSizeToggle = showsSizeToggle
+            self.labelsSizeToggle = labelsSizeToggle
+            self.titleAccessory = titleAccessory
             self.onToggleSize = onToggleSize
             self.onClose = onClose
             self.content = content()
@@ -65,9 +68,21 @@
                 Text(title)
                     .font(.headline)
                     .padding(.leading, 14)
+                    .padding(.trailing, 8)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                if showsSizeToggle {
+                if let titleAccessory { titleAccessory }
+                if showsSizeToggle, labelsSizeToggle {
+                    Button(action: onToggleSize) {
+                        Label(isTall ? "Less" : "More", systemImage: isTall ? "chevron.up" : "chevron.down")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 12).padding(.vertical, 5)
+                            .background(Color.white.opacity(0.14), in: Capsule())
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(isTall ? "Show less" : "Show more")
+                } else if showsSizeToggle {
                     Button(action: onToggleSize) {
                         Image(systemName: isTall
                             ? "arrow.down.right.and.arrow.up.left"

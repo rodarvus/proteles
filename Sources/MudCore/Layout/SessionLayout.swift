@@ -12,6 +12,9 @@ public struct SessionLayout: Sendable, Equatable {
         case channels
         case group
         case character
+        /// Search and Destroy's hunt (D-144, #124). Its card fits its
+        /// content; small and large are the panel's own, kept in ``tall``.
+        case searchAndDestroy
         /// The graphical map (I7, D-140).
         case map
         /// Aardwolf's drawn map (I7, D-140).
@@ -21,7 +24,7 @@ public struct SessionLayout: Sendable, Equatable {
             rawValue
         }
 
-        /// Whether its card fits its content (group, character) rather than
+        /// Whether its card fits its content (group, character, S&D) rather than
         /// taking a compact or tall height (channels, a running log).
         public var fitsContent: Bool {
             self != .channels && self != .map
@@ -44,6 +47,7 @@ public struct SessionLayout: Sendable, Equatable {
             case .channels: "Channels"
             case .group: "Group"
             case .character: "Character"
+            case .searchAndDestroy: "Search & Destroy"
             case .map: "Map"
             case .textMap: "Text Map"
             }
