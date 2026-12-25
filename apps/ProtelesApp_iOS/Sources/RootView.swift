@@ -73,6 +73,7 @@ struct RootView: View {
             await model.diagnostics.monitorMainThreadStalls(session: model.session)
         }
         .task { await model.runSearchAndDestroy() }
+        .task { await model.runConsider() }
         .task { await model.runGlobalQuests() }
         .task { await model.runUserCommands() }
         .task { await model.diagnostics.probeLoop(session: model.session) }

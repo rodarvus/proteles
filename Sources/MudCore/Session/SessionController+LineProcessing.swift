@@ -84,6 +84,8 @@ extension SessionController {
         let sndGag = await measuredSearchAndDestroyGag(line)
         // #87: one boolean per line; the async check only while a window is open.
         let feedGag = feedSetup.isListening ? await feedSetupGag(line) : false
+        // One nil check per line; the reader runs only while an answer is due.
+        let exitsGag = pendingExitsInquiry == nil ? false : readExitsAnswer(line)
         let (outLine, richExitsGag) = measuredRichExitsLine(
             disposition.replacement ?? line,
             source: line
@@ -92,6 +94,7 @@ extension SessionController {
         let shouldDisplay = !disposition.gag
             && !sndGag
             && !feedGag
+            && !exitsGag
             && !omitBlank
             && !richExitsGag
             && !tagResult.gag
@@ -115,7 +118,8 @@ extension SessionController {
                 richExits: richExitsGag,
                 blank: omitBlank,
                 tag: tagResult.gag,
-                feedSetup: feedGag
+                feedSetup: feedGag,
+                exits: exitsGag
             )
         )
     }
@@ -230,6 +234,7 @@ private struct LineGagReasons {
     let blank: Bool
     let tag: Bool
     let feedSetup: Bool
+    let exits: Bool
 
     var label: String {
         [
@@ -238,7 +243,8 @@ private struct LineGagReasons {
             richExits ? "richexits" : nil,
             blank ? "blank" : nil,
             tag ? "tag" : nil,
-            feedSetup ? "feedsetup" : nil
+            feedSetup ? "feedsetup" : nil,
+            exits ? "exits" : nil
         ].compactMap(\.self).joined(separator: "+")
     }
 }

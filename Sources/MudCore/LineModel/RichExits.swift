@@ -34,10 +34,13 @@ public enum RichExits {
     public struct CustomExit: Equatable, Sendable, Codable {
         public let command: String // "enter portal"
         public let destination: String? // destination room uid (for the hint)
+        /// The destination's name, colour codes stripped, when it's mapped.
+        public let destinationName: String?
 
-        public init(command: String, destination: String?) {
+        public init(command: String, destination: String?, destinationName: String? = nil) {
             self.command = command
             self.destination = destination
+            self.destinationName = destinationName
         }
     }
 

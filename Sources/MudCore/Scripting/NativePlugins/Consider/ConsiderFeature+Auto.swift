@@ -18,6 +18,26 @@ extension ConsiderFeature {
         isPlaying && !mapperRunning
     }
 
+    /// Whether the list refreshes itself: by the player's setting, or because
+    /// it's being watched.
+    private var refreshesItself: Bool {
+        settings.auto != .off || isWatched
+    }
+
+    /// The list came into view, or went out of it (``isWatched``). Coming into
+    /// view, a list that isn't this room's refreshes, waiting out a fight or a
+    /// walk as any automatic refresh does; `inGame` is whether there's a
+    /// game to ask (at the login prompt a command would be taken as a name).
+    mutating func setWatched(_ watched: Bool, inGame: Bool) -> [ScriptEffect] {
+        isWatched = watched
+        guard watched else {
+            if !refreshesItself { pendingConsider = false }
+            return []
+        }
+        guard inGame, currentRoom != nil, !hasListForRoom, statusNote == nil else { return [] }
+        return refreshIfAuto()
+    }
+
     /// The mapper's 999 broadcast: a walk started or ended. A refresh that
     /// came due on the way goes out once, in the room the walk ended in (the
     /// end arrives about 0.1 s after the room does). Areia_Consider holds off
@@ -27,7 +47,7 @@ extension ConsiderFeature {
         mapperRunning = text == "kinda_busy"
         guard !mapperRunning, pendingConsider, isPlaying else { return [] }
         pendingConsider = false
-        return settings.auto == .off ? [] : autoConsider()
+        return refreshesItself ? autoConsider() : []
     }
 
     /// A refresh deferred while not playing (a room entered or a mob
@@ -37,7 +57,7 @@ extension ConsiderFeature {
         playerState = combat.state
         guard canRefresh, previous != combat.state, pendingConsider else { return [] }
         pendingConsider = false
-        return settings.auto == .off ? [] : autoConsider()
+        return refreshesItself ? autoConsider() : []
     }
 
     mutating func onRoom(_ room: RoomInfo) -> [ScriptEffect] {
@@ -51,15 +71,16 @@ extension ConsiderFeature {
         // is left to finish, so its output stays gagged.
         if !model.considering { model.clear() }
         statusNote = nil
+        hasListForRoom = false
         pendingConsider = false
-        let effects = [publishEffect()]
+        var effects = [publishEffect()]
         if settings.auto == .area, let previousZone, previousZone != room.zone {
             settings.auto = .off
-            return [.echo("Consider: auto-refresh is off now you've left \(previousZone). "
+            effects = [.echo("Consider: auto-refresh is off now you've left \(previousZone). "
                     + "`conw area` or `conw on` turns it back on.")]
                 + configChanged()
         }
-        guard settings.auto != .off else { return effects }
+        guard refreshesItself else { return effects }
         guard canRefresh else {
             pendingConsider = true
             return effects
@@ -82,7 +103,7 @@ extension ConsiderFeature {
     /// now when playing and not walking, else once we are. Skipped while our own run is in
     /// flight, which answers for the room as it is.
     mutating func refreshIfAuto() -> [ScriptEffect] {
-        guard settings.auto != .off, !model.considering else { return [] }
+        guard refreshesItself, !model.considering else { return [] }
         guard canRefresh else {
             pendingConsider = true
             return []
@@ -96,8 +117,7 @@ extension ConsiderFeature {
     mutating func autoConsider() -> [ScriptEffect] {
         if let occupants, let named = newConsiderList(occupants) {
             lastNamedAt = named.at
-            model.adopt(named)
-            statusNote = nil
+            adopt(named)
             return [publishEffect()]
         }
         return beginConsiderSequence()
@@ -107,7 +127,7 @@ extension ConsiderFeature {
     mutating func setAutoMode(_ word: String) -> [ScriptEffect] {
         guard let mode = ConsiderAutoMode(rawValue: word) else { return [] }
         settings.auto = mode
-        if mode == .off { pendingConsider = false }
+        if !refreshesItself { pendingConsider = false }
         let note = switch mode {
         case .on: "Consider: auto-refresh on. The list refreshes as you move and as mobs come and go."
         case .area: "Consider: auto-refresh on until you leave \(currentZone ?? "this area")."

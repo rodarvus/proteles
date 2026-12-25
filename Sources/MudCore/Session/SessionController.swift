@@ -279,6 +279,9 @@ public actor SessionController {
     /// when its table is hidden.
     var globalQuestListScheduled = false
     var globalQuestListQuietUntil: Date?
+    /// The quiet `exits` whose answer is awaited (D-147,
+    /// `SessionController+iOSControls.swift`).
+    var pendingExitsInquiry: PendingExitsInquiry?
     /// **All** MUSHclient plugin initialisation is held until the character is
     /// in-game — the first `char.status` with state ≥ 3 (after the MOTD), the
     /// same signal dinv has always armed on. Plugins probe the server on init

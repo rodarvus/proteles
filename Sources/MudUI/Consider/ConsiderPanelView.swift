@@ -16,13 +16,8 @@ public struct ConsiderPanelView: View {
         VStack(alignment: .leading, spacing: 4) {
             header
             Divider()
-            if let note = model.snapshot.statusNote {
-                Text(note)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .padding(.vertical, 6)
-            } else if model.snapshot.mobs.isEmpty {
-                Text("No mobs here.")
+            if let message = model.snapshot.message {
+                Text(message)
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .padding(.vertical, 6)
@@ -107,18 +102,8 @@ private struct MobRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Attack \(mob.index).\(mob.keyword)\(Self.source(mob)) · "
+        .help("Attack \(mob.index).\(mob.keyword)\(ConsiderColour.source(mob)) · "
             + "`conw kw \(position) <keyword>` to change it")
-    }
-
-    /// Where the keyword came from (S0b item 2, Q4).
-    private static func source(_ mob: ConsiderMob) -> String {
-        switch mob.keywordSource {
-        case .player: " (your keyword)"
-        case .snd: " (S&D's keyword)"
-        case .guess: " (guessed keyword)"
-        case nil: ""
-        }
     }
 }
 
@@ -143,6 +128,16 @@ enum ConsiderColour {
 
     static func color(for name: String) -> Color {
         palette[name] ?? .primary
+    }
+
+    /// Where a mob's keyword came from (S0b item 2, Q4).
+    static func source(_ mob: ConsiderMob) -> String {
+        switch mob.keywordSource {
+        case .player: " (your keyword)"
+        case .snd: " (S&D's keyword)"
+        case .guess: " (guessed keyword)"
+        case nil: ""
+        }
     }
 
     /// A coloured aura badge shown before a mob's name.

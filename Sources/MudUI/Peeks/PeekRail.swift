@@ -36,27 +36,55 @@
 
         private let items: [Item]
         private let open: String?
+        private let maxHeight: CGFloat
         private let onTap: (String) -> Void
 
         public static let buttonSize: CGFloat = 44
         public static let spacing: CGFloat = 8
 
-        public init(items: [Item], open: String?, onTap: @escaping (String) -> Void) {
+        /// A rail taller than `maxHeight` scrolls (an iPhone on its side, or
+        /// with the keyboard up).
+        public init(
+            items: [Item],
+            open: String?,
+            maxHeight: CGFloat = .infinity,
+            onTap: @escaping (String) -> Void
+        ) {
             self.items = items
             self.open = open
+            self.maxHeight = maxHeight
             self.onTap = onTap
         }
 
         public var body: some View {
-            VStack(spacing: Self.spacing) {
-                ForEach(items) { item in
-                    button(item)
+            Group {
+                if height > maxHeight {
+                    ScrollView(.vertical) { column }
+                        .scrollIndicators(.hidden)
+                        // Badges stick out at the side: only the ends clip.
+                        .scrollClipDisabled()
+                        .frame(width: Self.buttonSize, height: max(maxHeight, 0))
+                        .mask { Rectangle().padding(.horizontal, -16).padding(.top, -4) }
+                } else {
+                    column
                 }
             }
             .environment(\.colorScheme, .dark)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Peeks")
             .accessibilityIdentifier("peek-rail")
+        }
+
+        private var column: some View {
+            VStack(spacing: Self.spacing) {
+                ForEach(items) { item in
+                    button(item)
+                }
+            }
+        }
+
+        private var height: CGFloat {
+            CGFloat(items.count) * (Self.buttonSize + Self.spacing) - Self.spacing
         }
 
         private func button(_ item: Item) -> some View {

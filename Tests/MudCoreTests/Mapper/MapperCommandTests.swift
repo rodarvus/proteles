@@ -479,8 +479,8 @@ struct MapperCommandTests {
         // Add a custom exit; the cardinal n→2 must be excluded.
         _ = await mapper.handleCommand("mapper fullcexit {enter portal} 1 3 0")
         let customs = await mapper.currentRoomCustomExits()
-        #expect(customs.map(\.command) == ["enter portal"])
-        #expect(customs.first?.destination == "3")
+        let name = await mapper.graph.rooms["3"]?.name
+        #expect(customs == [.init(command: "enter portal", destination: "3", destinationName: name)])
     }
 
     @Test("currentRoomCustomExits is empty for a room with only cardinal exits")

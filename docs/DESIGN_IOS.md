@@ -179,7 +179,10 @@ Portrait, top to bottom, with the default placements:
   map a tap selects a room and a strip shows its name, exits and note, with
   **Go** to walk there; a long press opens the room's menu. A tap never
   walks: on glass a mistaken tap would send you across the world (§3.3).
-- **Landscape** keeps the same shape; the groups keep their corners.
+- **Consider is a peek** (D-146): the room's mobs, a tap to attack. While the
+  card is open the list keeps itself current.
+- **Landscape** keeps the same shape; the groups keep their corners. The
+  custom exits move beside the pad, and the rail scrolls.
 - **Send jumps to the newest line** (BlowTorch and MUDRammer both do this).
   You typed because you're acting now.
 
@@ -264,7 +267,11 @@ Movement is the most frequent touch action, so it's always on screen and
 reachable with one thumb. **Settled by D-137 after the first iPad sitting:**
 a built-in pad in the bottom-right corner, a compass cross with look in the
 centre and up and down in the corners, its keys dimmed where the room has no
-exit and marked where a door is closed; dragging off a key opens the door.
+exit and marked where a door is closed. A tap on a marked key opens the door
+and walks through; dragging off a key only opens it (D-147). A fixed row under
+the pad holds the room's other custom exits, one tap each. An exit the map
+doesn't have shows as "other ?": a tap asks the game its name and offers to map
+it.
 The two shipped precedents it was weighed against:
 - BlowTorch's compass of ordinary buttons, where dragging off N sends
   `open north`;

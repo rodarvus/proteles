@@ -43,6 +43,10 @@ struct SessionPanelContent: View {
                 measuring: measuring,
                 onToggleExpanded: onToggleExpanded
             )
+        case .consider:
+            scrolling {
+                ConsiderPeek(model: model.consider)
+            }
         case .map:
             MapPanelView(model: model.appSession.map)
         case .textMap:

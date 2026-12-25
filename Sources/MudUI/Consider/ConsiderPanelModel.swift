@@ -33,6 +33,11 @@ public final class ConsiderPanelModel {
         onCommand?(command)
     }
 
+    /// Send a command about one mob (the iOS row's long-press menu).
+    public func send(_ command: String) {
+        run(command)
+    }
+
     /// Re-run `consider all` now.
     public func refresh() {
         run("conw")

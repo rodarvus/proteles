@@ -145,7 +145,12 @@ extension Mapper {
         guard let uid = currentRoomUID, let room = graph.rooms[uid] else { return [] }
         return room.exits.values
             .filter { !RichExits.isCardinalDirection($0.dir) }
-            .map { RichExits.CustomExit(command: $0.dir, destination: $0.to) }
+            .map { exit in
+                let name = graph.rooms[exit.to].map { AardwolfColor.stripped($0.name) } ?? ""
+                return RichExits.CustomExit(
+                    command: exit.dir, destination: exit.to, destinationName: name.isEmpty ? nil : name
+                )
+            }
             .sorted { $0.command < $1.command }
     }
 

@@ -12,6 +12,29 @@ public struct ConsiderSnapshot: Sendable, Equatable {
     /// A one-line status shown instead of the list (`"Safe room"`,
     /// `"Ignoring zone <x>"`), or nil when the list is live.
     public var statusNote: String?
+    /// Whether the list was taken in the room you're in.
+    public var listing: Listing
+
+    /// How far the list for the room you're in has got.
+    public enum Listing: Sendable, Equatable {
+        /// Nobody has considered this room: an empty list says nothing.
+        case notTaken
+        /// `consider all` is out, its answer still coming.
+        case taking
+        /// Taken here: an empty list means no mobs.
+        case taken
+    }
+
+    /// What to show in place of an empty list; `nil` when there are mobs.
+    public var message: String? {
+        if let statusNote { return statusNote }
+        guard mobs.isEmpty else { return nil }
+        return switch listing {
+        case .notTaken: "Not considered yet."
+        case .taking: "Considering…"
+        case .taken: "No mobs here."
+        }
+    }
 
     public init(
         mobs: [ConsiderMob] = [],
@@ -19,7 +42,8 @@ public struct ConsiderSnapshot: Sendable, Equatable {
         executeMode: ConsiderExecuteMode = .skill,
         auto: ConsiderAutoMode = .on,
         options: ConsiderBatchOptions = ConsiderBatchOptions(),
-        statusNote: String? = nil
+        statusNote: String? = nil,
+        listing: Listing = .notTaken
     ) {
         self.mobs = mobs
         self.defaultCommand = defaultCommand
@@ -27,6 +51,7 @@ public struct ConsiderSnapshot: Sendable, Equatable {
         self.auto = auto
         self.options = options
         self.statusNote = statusNote
+        self.listing = listing
     }
 }
 

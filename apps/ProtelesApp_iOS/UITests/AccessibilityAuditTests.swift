@@ -60,9 +60,11 @@ final class AccessibilityAuditTests: XCTestCase {
     /// covers the navigation bar.
     @MainActor
     func testPeekCardsPassAudit() throws {
+        // One card's issue mustn't hide the next card's.
+        continueAfterFailure = true
         let app = launchWithControlsShowing()
         let bars = app.navigationBars.allElementsBoundByIndex.map(\.frame)
-        for peek in ["channels", "group", "character", "searchAndDestroy", "map", "textMap"] {
+        for peek in ["channels", "group", "character", "searchAndDestroy", "consider", "map", "textMap"] {
             let button = app.buttons["peek-\(peek)"]
             XCTAssertTrue(button.waitForExistence(timeout: 5))
             button.tap()

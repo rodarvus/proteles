@@ -892,7 +892,15 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   card as "Join global quest N" (`gq join N`); Proteles tracks it, since
   S&D doesn't (D-145).
 
+- **Consider as a peek, and doors and custom exits on the pad** (#115;
+  D-146, D-147). Two small steps taken together, since both put the room's
+  information a tap away; `CONSIDER_PEEK_AND_CUSTOM_EXITS_PROPOSAL.md`.
+  *Exit:* the user fights and walks from the iPad with them.
+
 - **I6 — Lenses (the semantic-stream UI experiment)** (#100).
+  *On hold since 2026-12-17:* the user found the first mockups no real
+  improvement over normal play, and will give more input before any new
+  proposal.
   *Re-scoped by D-118:* the engine already exists (S0a events, S0b state —
   D-121 makes S0b a prerequisite) — this phase is the **lens UI** on the
   iPhone layout: lens configuration model, chips/cards over

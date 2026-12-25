@@ -26,6 +26,9 @@ final class ClientModel {
     /// Search and Destroy's hunt, for its peek (D-144, #124).
     @ObservationIgnored let snd = SnDPanelModel()
 
+    /// The room's mobs, for the Consider peek (D-146).
+    @ObservationIgnored let consider = ConsiderPanelModel()
+
     /// Importing the Mac's setup (I8, D-142).
     @ObservationIgnored let setupImport = SetupImportFlow()
 
@@ -115,6 +118,27 @@ final class ClientModel {
         for await json in session.publishedModels {
             snd.update(json: json)
         }
+    }
+
+    /// Feed the native Consider feature's list to its peek, and run the
+    /// peek's buttons, as the Mac's panel does.
+    func runConsider() async {
+        consider.onCommand = { [weak self] in self?.send($0) }
+        for await snapshot in session.publishedConsider {
+            consider.update(snapshot)
+        }
+    }
+
+    /// The Consider peek opened or closed: open, its list keeps itself current.
+    func watchConsider(_ watched: Bool) {
+        let session = session
+        Task { await session.setConsiderWatched(watched) }
+    }
+
+    /// Take a custom exit from the row under the pad.
+    func takeCustomExit(_ command: String) {
+        let session = session
+        Task { try? await session.takeCustomExit(command) }
     }
 
     /// Each change returns the output to the newest line (DESIGN_IOS §6).

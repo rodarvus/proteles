@@ -44,6 +44,8 @@ public struct RoomExits: Sendable, Equatable {
         /// `nil` without one. Custom exits are never marked.
         public let closed: Bool?
         public let listedBy: Sources
+        /// The name of the room a custom exit leads to, when it's mapped.
+        public var destinationName: String?
     }
 
     /// The room these are the exits of (`room.info`'s `num`).

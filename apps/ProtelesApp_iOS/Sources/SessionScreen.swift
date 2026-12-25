@@ -97,6 +97,15 @@ struct SessionScreen: View {
             }
         }
         .onChange(of: controls) { _, controls in controls.save() }
+        .onChange(of: layout.openPeek == .consider, initial: true) { _, open in
+            model.watchConsider(open)
+        }
+        // Said again as the connection changes: a peek saved open can appear
+        // before the Consider feature has registered at launch.
+        .onChange(of: live.connectionState) {
+            if layout.openPeek == .consider { model.watchConsider(true) }
+        }
+        .onDisappear { model.watchConsider(false) }
         .modifier(SessionObservers(
             model: model,
             live: live,

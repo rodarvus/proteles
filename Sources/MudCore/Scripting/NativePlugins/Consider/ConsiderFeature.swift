@@ -85,8 +85,27 @@ public struct ConsiderFeature: NativePlugin {
     /// first room, the game still says state 3, so this, not the state, is
     /// what holds a refresh back mid-walk.
     var mapperRunning = false
+    /// Whether a list was taken in the room we're in (``ConsiderSnapshot/Listing``).
+    var hasListForRoom = false
+    /// Someone has the list open and is watching it (the iOS peek, D-146):
+    /// it refreshes itself whatever ``ConsiderSettings/auto`` says. Not saved.
+    var isWatched = false
 
     public init() {}
+
+    /// A new connection: the list, the room and the player's state are the
+    /// last one's. The first room starts afresh, and a run whose answer the
+    /// drop swallowed no longer counts as under way.
+    public mutating func connect() -> [ScriptEffect] {
+        model.clear()
+        statusNote = nil
+        hasListForRoom = false
+        currentRoom = nil
+        playerState = nil
+        pendingConsider = false
+        mapperRunning = false
+        return [publishEffect()]
+    }
 
     // MARK: - GMCP
 
@@ -130,13 +149,20 @@ public struct ConsiderFeature: NativePlugin {
             // Our own run is still being parsed (gagged) by the model; adopt
             // only someone else's.
             guard !model.considering else { return false }
-            model.adopt(named)
-            statusNote = nil
+            adopt(named)
             return true
         }
         guard occupants.mobs?.isEmpty == true, !model.considering, !model.mobs.isEmpty else { return false }
         model.clear()
+        hasListForRoom = true
         return true
+    }
+
+    /// Take a list someone else asked for as this room's.
+    mutating func adopt(_ named: NamedOccupants) {
+        model.adopt(named)
+        statusNote = nil
+        hasListForRoom = true
     }
 
     /// This room's consider list, when it's one not seen before.
@@ -194,6 +220,7 @@ public struct ConsiderFeature: NativePlugin {
         if trimmed == Self.endSentinel {
             guard model.considering else { return .init(gag: true) }
             model.endConsider()
+            hasListForRoom = true
             return .init(gag: true, effects: [publishEffect()])
         }
         if model.considering, trimmed == "You see no one here but yourself!" {
@@ -331,7 +358,8 @@ public struct ConsiderFeature: NativePlugin {
             executeMode: settings.executeMode,
             auto: settings.auto,
             options: settings.options,
-            statusNote: statusNote
+            statusNote: statusNote,
+            listing: hasListForRoom ? .taken : model.considering ? .taking : .notTaken
         )
     }
 

@@ -88,7 +88,8 @@ public extension ActionableState {
                 isCustom: true,
                 destination: exit.destination.map { .mapped($0) } ?? .unknown,
                 closed: nil,
-                listedBy: .mapper
+                listedBy: .mapper,
+                destinationName: exit.destinationName
             ))
         }
         return RoomExits(room: room.num, exits: exits, otherShown: line?.other, mapperAnswered: custom != nil)

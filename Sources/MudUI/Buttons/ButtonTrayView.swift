@@ -4,9 +4,10 @@
 
     /// The action group (I4, #98; D-137, D-139): the world's buttons in a
     /// right-aligned column above the movement pad, one ``ButtonGroup`` per
-    /// page. It floats over the output wherever the player placed it (its
-    /// container positions it); its controls are translucent, so the output
-    /// shows through them (#116; dark styling, since the output is dark).
+    /// page, and the room's custom exits in a row under it (#115). It floats
+    /// over the output wherever the player placed it (its container positions
+    /// it); its controls are translucent, so the output shows through them
+    /// (#116; dark styling, since the output is dark).
     ///
     /// A horizontal swipe on a button turns the page; the dots show where
     /// you are. A tap fires a button through the session, as on the Mac; a
@@ -19,6 +20,10 @@
         private let state: ActionableStateModel
         /// Sends a pad command as if typed (aliases and the mapper apply).
         private let onPadCommand: (String) -> Void
+        /// Takes a custom exit, by the Mapper's command for it.
+        private let onCustomExit: (String) -> Void
+        /// Asks the game to name the custom exits the map doesn't have.
+        private let onNameExits: () async -> [NamedCustomExit]
         /// A button's `replaceInput` action: put text in the command line.
         private let onReplaceInput: (String) -> Void
         /// The side the group is anchored to: its buttons and pad align to
@@ -28,25 +33,42 @@
         /// ``columnMaxHeight`` in a small window, so the column scrolls and
         /// the pad stays (a Stage Manager window, I5).
         private let maxColumnHeight: CGFloat
+        /// Whether the custom exits sit beside the pad instead of under it.
+        private let exitsBesidePad: Bool
         @State private var page = 0
         /// The buttons' own height, so the column takes no more than it needs.
         @State private var buttonsHeight: CGFloat = 0
 
-        /// Where the pad sits inside the group's frame: its bottom corner on
-        /// the group's `edge`, under the button column. Peek cards keep clear
-        /// of it.
-        /// The pad's size, and the space under the button column it takes
-        /// with the gap above it.
-        public static var padSize: CGSize {
-            MovementPadView.size
+        /// The pad with the custom-exit row under it, or beside it. The row's
+        /// slot is always there, so the pad stays put from room to room.
+        public static func padSize(exitsBeside: Bool) -> CGSize {
+            let pad = MovementPadView.size
+            return exitsBeside
+                ? CGSize(width: pad.width * 2 + rowGap, height: pad.height)
+                : CGSize(width: pad.width, height: pad.height + rowGap + CustomExitRowView.height)
         }
 
-        public static var padAndGapHeight: CGFloat {
-            MovementPadView.size.height + 8
+        /// The space under the button column the pad and its row take, with
+        /// the gap above them.
+        public static func padAndGapHeight(exitsBeside: Bool) -> CGFloat {
+            padSize(exitsBeside: exitsBeside).height + 8
         }
 
-        public static func padFrame(in group: CGRect, edge: HorizontalEdge) -> CGRect {
-            let size = MovementPadView.size
+        /// Whether the custom exits go beside the pad here: where the row
+        /// under it would leave no room for one button and the page dots (an
+        /// iPhone on its side), and there's width for both.
+        public static func exitsFitBeside(in area: CGSize) -> Bool {
+            area.height < padAndGapHeight(exitsBeside: false) + cellHeight + dotsHeight
+                && area.width >= padSize(exitsBeside: true).width * 1.5
+        }
+
+        /// Where the pad and its row sit inside the group's frame: its bottom
+        /// corner on the group's `edge`, under the button column. Peek cards
+        /// keep clear of it.
+        public static func padFrame(
+            in group: CGRect, edge: HorizontalEdge, exitsBeside: Bool
+        ) -> CGRect {
+            let size = padSize(exitsBeside: exitsBeside)
             return CGRect(
                 x: edge == .leading ? group.minX : group.maxX - size.width,
                 y: group.maxY - size.height,
@@ -56,7 +78,11 @@
         }
 
         static let cellHeight: CGFloat = 44
+        /// The page dots under the column, with their spacing.
+        public static let dotsHeight: CGFloat = 24
         static let spacing: CGFloat = 6
+        /// Between the pad and the custom-exit row.
+        static let rowGap: CGFloat = 6
         /// The tallest the button column grows before it scrolls.
         static let columnMaxHeight: CGFloat = 420
         /// How opaque the tray's controls are over the output.
@@ -67,21 +93,27 @@
             state: ActionableStateModel,
             edge: HorizontalEdge = .trailing,
             maxColumnHeight: CGFloat = .infinity,
+            exitsBesidePad: Bool = false,
             onPadCommand: @escaping (String) -> Void,
+            onCustomExit: @escaping (String) -> Void,
+            onNameExits: @escaping () async -> [NamedCustomExit],
             onReplaceInput: @escaping (String) -> Void
         ) {
             self.scripts = scripts
             self.state = state
             self.edge = edge
             self.maxColumnHeight = maxColumnHeight
+            self.exitsBesidePad = exitsBesidePad
             self.onPadCommand = onPadCommand
+            self.onCustomExit = onCustomExit
+            self.onNameExits = onNameExits
             self.onReplaceInput = onReplaceInput
         }
 
         public var body: some View {
             VStack(alignment: alignment, spacing: 8) {
                 actionColumn
-                MovementPadView(states: MovementPad.states(for: state.state.exits), send: onPadCommand)
+                padAndExits
             }
             // Over the always-dark output, so the controls draw as dark mode
             // whatever the system appearance (the editor sheet keeps it).
@@ -89,6 +121,32 @@
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Buttons")
             .accessibilityIdentifier("button-tray")
+        }
+
+        @ViewBuilder private var padAndExits: some View {
+            let exits = state.state.exits
+            let pad = MovementPadView(keys: MovementPad.keys(for: exits), send: onPadCommand)
+            let row = CustomExitRowView(
+                row: MovementPad.customExitRow(for: exits),
+                room: exits?.room,
+                onTake: onCustomExit,
+                onAsk: onNameExits,
+                onMap: { onPadCommand("mapper cexit \($0.command)") },
+                onMapByHand: { onReplaceInput("mapper cexit ") }
+            )
+            if exitsBesidePad {
+                // The pad stays at the screen's edge, under the thumb.
+                HStack(alignment: .bottom, spacing: Self.rowGap) {
+                    if edge == .leading { pad }
+                    row
+                    if edge == .trailing { pad }
+                }
+            } else {
+                VStack(spacing: Self.rowGap) {
+                    pad
+                    row
+                }
+            }
         }
 
         private var alignment: HorizontalAlignment {

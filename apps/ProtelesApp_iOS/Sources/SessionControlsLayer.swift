@@ -45,6 +45,7 @@ struct SessionControlsLayer: View {
             let area = CGRect(origin: .zero, size: geometry.size).insetBy(dx: Self.inset, dy: Self.inset)
             let actionFrame = frame(.actions, size: actionSize, in: area)
             let railFrame = frame(.rail, size: railSize, in: area)
+            let exitsBeside = ButtonTrayView.exitsFitBeside(in: area.size)
             let showsActions = shows(.actions, size: actionSize, in: area)
             ZStack(alignment: .topLeading) {
                 // The open peek's card, unseen, at its natural size, title bar
@@ -64,7 +65,12 @@ struct SessionControlsLayer: View {
                     guides
                 }
                 placed(.rail, frame: railFrame, visible: shows(.rail, size: railSize, in: area), area: area) {
-                    PeekRailView(chat: model.appSession.chat, snd: model.snd, layout: $layout)
+                    PeekRailView(
+                        chat: model.appSession.chat,
+                        snd: model.snd,
+                        maxHeight: area.height,
+                        layout: $layout
+                    )
                 }
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { railSize = $0 }
                 placed(.actions, frame: actionFrame, visible: showsActions, area: area) {
@@ -72,9 +78,12 @@ struct SessionControlsLayer: View {
                         scripts: model.appSession.scripts,
                         state: model.appSession.actionableState,
                         edge: actionEdge,
-                        // The page dots take about 24 points under the column.
-                        maxColumnHeight: area.height - ButtonTrayView.padAndGapHeight - 24,
+                        maxColumnHeight: area.height - ButtonTrayView.dotsHeight
+                            - ButtonTrayView.padAndGapHeight(exitsBeside: exitsBeside),
+                        exitsBesidePad: exitsBeside,
                         onPadCommand: { model.send($0) },
+                        onCustomExit: { model.takeCustomExit($0) },
+                        onNameExits: { await model.session.nameCustomExits() },
                         onReplaceInput: { model.commandLine.recall($0) }
                     )
                 }
@@ -82,7 +91,9 @@ struct SessionControlsLayer: View {
                 // Above the buttons: it never covers the pad, which stays
                 // usable, but on a phone it may have to cover some buttons.
                 if !arranging, let panel = layout.openPeek, shows(.rail, size: railSize, in: area) {
-                    let pad = showsActions ? ButtonTrayView.padFrame(in: actionFrame, edge: actionEdge) : nil
+                    let pad = showsActions ? ButtonTrayView.padFrame(
+                        in: actionFrame, edge: actionEdge, exitsBeside: exitsBeside
+                    ) : nil
                     let fitting = panel.fitsContent ? contentSize : nil
                     let cardFrame = PeekCardPlacement.frame(
                         beside: railFrame,
@@ -172,8 +183,7 @@ struct SessionControlsLayer: View {
             isTall: isTall,
             showsSizeToggle: !panel.fitsContent || (isSnD && isTall && sndHasTargets),
             labelsSizeToggle: isSnD,
-            titleAccessory: isSnD && model.snd
-                .isInstalled ? AnyView(SearchAndDestroyMenu(model: model.snd)) : nil,
+            titleAccessory: titleAccessory(panel),
             onToggleSize: toggle,
             onClose: { layout.close() },
             content: {
@@ -187,6 +197,18 @@ struct SessionControlsLayer: View {
                 )
             }
         )
+    }
+
+    /// The card's own controls in its title bar.
+    private func titleAccessory(_ panel: SessionLayout.Panel) -> AnyView? {
+        switch panel {
+        case .searchAndDestroy where model.snd.isInstalled:
+            AnyView(SearchAndDestroyMenu(model: model.snd))
+        case .consider:
+            AnyView(ConsiderPeekControls(model: model.consider))
+        default:
+            nil
+        }
     }
 
     // MARK: - Arrange mode
@@ -314,10 +336,12 @@ private struct PeekRailView: View {
     let chat: ChatModel
     /// S&D's badge: a quest or a campaign can be taken (D-144).
     let snd: SnDPanelModel
+    /// The rail scrolls when it's taller than the output.
+    let maxHeight: CGFloat
     @Binding var layout: SessionLayout
 
     var body: some View {
-        PeekRail(items: items, open: layout.openPeek?.rawValue) { id in
+        PeekRail(items: items, open: layout.openPeek?.rawValue, maxHeight: maxHeight) { id in
             guard let panel = SessionLayout.Panel(rawValue: id) else { return }
             layout.toggle(panel)
         }
@@ -365,6 +389,7 @@ private extension SessionLayout.Panel {
         case .group: "person.3"
         case .character: "person.text.rectangle"
         case .searchAndDestroy: "scope"
+        case .consider: "list.bullet.rectangle"
         case .map: "map"
         case .textMap: "square.grid.3x3"
         }

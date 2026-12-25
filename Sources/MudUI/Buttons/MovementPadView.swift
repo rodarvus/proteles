@@ -5,11 +5,11 @@
     /// The movement pad (D-137, I4 #98): a compass cross with look in the
     /// centre, up in the corner beside north and down in the corner beside
     /// south (the layout players know from other clients), in a fixed place so
-    /// the thumb learns where north is. A direction the room has no exit for is dimmed but still
-    /// tappable; a closed door is marked. Tap moves; a press dragged off a key
-    /// opens the door that way.
+    /// the thumb learns where north is. A direction the room has no exit for is
+    /// dimmed but still tappable. Tap moves, opening a door on the way: the
+    /// door mark says it will (D-147). A press dragged off a key only opens.
     struct MovementPadView: View {
-        let states: [MovementPad.Direction: MovementPad.KeyState]
+        let keys: [MovementPad.Direction: MovementPad.Key]
         let send: (String) -> Void
 
         static let key: CGFloat = 52
@@ -44,7 +44,11 @@
         }
 
         private func key(_ direction: MovementPad.Direction) -> some View {
-            PadKey(direction: direction, state: states[direction] ?? .unknown, send: send)
+            PadKey(
+                direction: direction,
+                key: keys[direction] ?? MovementPad.keys(for: nil)[direction],
+                send: send
+            )
         }
 
         private var lookKey: some View {
@@ -65,11 +69,11 @@
         @State private var lookCount = 0
     }
 
-    /// One direction key: tap moves; dragged off, it shows "open" and opens
-    /// the door that way.
+    /// One direction key: tap moves, through a door if there's one; dragged
+    /// off, it shows "open" and only opens the door that way.
     private struct PadKey: View {
         let direction: MovementPad.Direction
-        let state: MovementPad.KeyState
+        let key: MovementPad.Key?
         let send: (String) -> Void
 
         @GestureState private var pressed = false
@@ -87,11 +91,10 @@
                 .foregroundStyle(foreground)
                 .background(background, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(alignment: .topTrailing) {
-                    if state == .closedDoor {
-                        Image(systemName: "door.left.hand.closed")
-                            .font(.caption2)
+                    if state == .door, !opening {
+                        Image(systemName: "door.left.hand.open")
+                            .font(.caption2.weight(.semibold))
                             .padding(4)
-                            .foregroundStyle(.secondary)
                     }
                 }
                 .scaleEffect(pressed ? 0.94 : 1)
@@ -103,10 +106,23 @@
                 .accessibilityElement()
                 .accessibilityLabel(accessibilityLabel)
                 .accessibilityAddTraits(.isButton)
-                .accessibilityAction { send(direction.command) }
+                .accessibilityHint(state == .door ? "Opens the door and walks through" : "")
+                .accessibilityAction { send(command) }
                 .accessibilityActions {
-                    Button("Open \(direction.rawValue)") { send(direction.openCommand) }
+                    Button("Open \(direction.rawValue)") { send(openCommand) }
                 }
+        }
+
+        private var state: MovementPad.KeyState {
+            key?.state ?? .unknown
+        }
+
+        private var command: String {
+            key?.command ?? direction.command
+        }
+
+        private var openCommand: String {
+            key?.openCommand ?? "open \(direction.command)"
         }
 
         private var press: some Gesture {
@@ -115,7 +131,7 @@
                 .updating($opening) { drag, isOpening, _ in isOpening = !isInside(drag.location) }
                 .onEnded { drag in
                     fired += 1
-                    send(isInside(drag.location) ? direction.command : direction.openCommand)
+                    send(isInside(drag.location) ? command : openCommand)
                 }
         }
 
@@ -139,7 +155,7 @@
             let name = direction.rawValue.capitalized
             switch state {
             case .unknown, .open: return name
-            case .closedDoor: return "\(name), door closed"
+            case .door: return "\(name), door"
             case .absent: return "\(name), no exit"
             }
         }

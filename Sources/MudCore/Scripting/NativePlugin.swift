@@ -313,6 +313,18 @@ public struct NativePluginRegistry: Sendable {
         entries.first { $0.plugin.metadata.id == id }?.enabled ?? false
     }
 
+    /// Tell the enabled plugin of type `P` something only it understands.
+    public mutating func update<P: NativePlugin>(
+        _: P.Type, _ change: (inout P) -> [ScriptEffect]
+    ) -> [ScriptEffect] {
+        guard let index = entries.firstIndex(where: { $0.enabled && $0.plugin is P }),
+              var plugin = entries[index].plugin as? P
+        else { return [] }
+        let effects = change(&plugin)
+        entries[index].plugin = plugin
+        return effects
+    }
+
     /// Fire `connect()` on every enabled plugin, concatenating effects.
     public mutating func connect() -> [ScriptEffect] {
         var effects: [ScriptEffect] = []
