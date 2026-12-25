@@ -75,6 +75,12 @@ public struct BuildInfo: Sendable, Equatable {
         )
     }
 
+    /// A build before 1.0, for testers rather than App Store players: it
+    /// records and measures unless told not to (D-150).
+    public var isPrerelease: Bool {
+        version.split(separator: ".").first == "0"
+    }
+
     /// The transcript line, e.g.
     /// `0.8.8 (56) Release 43bd3dcd clean` — or `… (unstamped)` when the build
     /// carried no git provenance, which is itself worth seeing.

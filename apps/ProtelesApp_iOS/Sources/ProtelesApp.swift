@@ -1,3 +1,5 @@
+import MudAppCore
+import MudCore
 import MudOutputView_iOS
 import SwiftUI
 
@@ -8,10 +10,23 @@ struct ProtelesApp: App {
     @State private var model: ClientModel
 
     init() {
-        // iOS ends the connection soon after the app leaves the screen, so
-        // notifications mostly come while it's in use: on unless turned off.
-        UserDefaults.standard.register(defaults: ["notifyWhenFocused": true])
+        Self.registerDefaults(for: .current())
         _model = State(initialValue: ClientModel())
+    }
+
+    /// What the settings are until the player chooses.
+    private static func registerDefaults(for build: BuildInfo) {
+        let mode = build.isPrerelease
+            ? PerformanceProbe.Mode.full.rawValue
+            : PerformanceDiagnosticsDefaults.defaultMode
+        UserDefaults.standard.register(defaults: [
+            // iOS ends the connection soon after the app leaves the screen,
+            // so notifications mostly come while it's in use.
+            "notifyWhenFocused": true,
+            // App Store players choose to record; testers' builds do (D-150).
+            RecordingFiles.key: RecordingFiles.defaultIsOn(for: build),
+            PerformanceDiagnosticsDefaults.key: mode
+        ])
     }
 
     var body: some Scene {

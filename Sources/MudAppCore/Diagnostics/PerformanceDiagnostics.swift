@@ -144,3 +144,9 @@ private extension PerformanceProbe.Mode {
         }
     }
 }
+
+/// The setting for how much the instruments record.
+public enum PerformanceDiagnosticsDefaults {
+    public static let key = "performanceDiagnosticsMode"
+    public static let defaultMode = PerformanceProbe.Mode.stallOnly.rawValue
+}

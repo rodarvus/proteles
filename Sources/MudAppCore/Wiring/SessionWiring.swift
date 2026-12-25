@@ -27,7 +27,7 @@ public struct SessionWiring: ViewModifier {
     @AppStorage("richExits") private var richExits = false
     /// Connection preferences.
     @AppStorage("autoReconnect") private var autoReconnect = true
-    @AppStorage("autoRecordSessions") private var autoRecordSessions = true
+    @AppStorage(RecordingFiles.key) private var autoRecordSessions = true
     @AppStorage("keepAlive") private var keepAlive = true
     /// User session logging; takes effect on the next connect.
     @AppStorage("sessionLogging") private var sessionLogging = false

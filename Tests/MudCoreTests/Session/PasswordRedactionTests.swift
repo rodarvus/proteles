@@ -18,6 +18,25 @@ struct PasswordRedactionTests {
         #expect(SensitiveCommands.masked("classc hunter2 bandit diva") == "classc <redacted> bandit diva")
     }
 
+    @Test("Changing or confirming a password masks every password in it", arguments: [
+        ("password hunter2 hunter3", "password <redacted> <redacted>"),
+        ("pass hunter2 hunter3", "pass <redacted> <redacted>"),
+        ("password 'hun ter' \"hun ter3\"", "password <redacted> <redacted>"),
+        ("password hunter2", "password <redacted>"),
+        ("delete hunter2", "delete <redacted>"),
+        ("  Delete  hunter2", "  Delete  <redacted>")
+    ])
+    func masksPasswordCommands(command: String, expected: String) {
+        #expect(SensitiveCommands.masked(command) == expected)
+    }
+
+    @Test("The same commands without a password are left alone", arguments: [
+        "password", "delete", "delete ", "passage", "deleted scene"
+    ])
+    func leavesBareCommands(command: String) {
+        #expect(SensitiveCommands.masked(command) == nil)
+    }
+
     @Test("A quoted password is masked with its quotes")
     func masksQuoted() {
         #expect(SensitiveCommands.masked("classchange 'hunter2' avenger elf")

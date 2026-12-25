@@ -16,6 +16,8 @@ struct RootView: View {
     /// Leaving the app and coming back (I2); made once the view is up.
     @State private var lifecycle: LifecycleDriver?
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(PerformanceDiagnosticsDefaults.key)
+    private var performanceMode = PerformanceDiagnosticsDefaults.defaultMode
     /// Whether the session screen is up. It comes up when a connection
     /// starts and stays through a dropped link (so the reader keeps the
     /// output and can reconnect); only Disconnect takes it down.
@@ -65,13 +67,13 @@ struct RootView: View {
             lifecycle = LifecycleDriver(model: model, live: live)
             await launch()
         }
-        // The performance instruments (I3, #97). Full attribution in these
-        // development builds: there is no settings screen to turn it on, and
-        // the I3 measurement needs the `render:` notes.
-        .task {
-            model.diagnostics.syncMode(PerformanceProbe.Mode.full.rawValue, session: model.session)
-            await model.diagnostics.monitorMainThreadStalls(session: model.session)
+        // The performance instruments (I3, #97): in full in builds before 1.0,
+        // the Mac's default after (`ProtelesApp.registerDefaults`), and
+        // changed under About ▸ Diagnostics (D-150).
+        .task(id: performanceMode) {
+            model.diagnostics.syncMode(performanceMode, session: model.session)
         }
+        .task { await model.diagnostics.monitorMainThreadStalls(session: model.session) }
         .task { await model.runSearchAndDestroy() }
         .task { await model.runConsider() }
         .task { await model.runGlobalQuests() }
@@ -94,11 +96,11 @@ struct RootView: View {
 }
 
 /// The world list (`ConnectionManagerView`, shared with macOS) as the
-/// disconnected screen, with the Diagnostics sheet in reach.
+/// disconnected screen, with the About sheet in reach.
 private struct WorldListScreen: View {
     let model: ClientModel
     let onConnect: (WorldProfile) -> Void
-    @State private var showsDiagnostics = false
+    @State private var showsAbout = false
 
     var body: some View {
         ConnectionManagerView(model: model.worlds, onConnect: onConnect)
@@ -113,18 +115,18 @@ private struct WorldListScreen: View {
                     .accessibilityIdentifier("import-setup-button")
                     Spacer()
                     Button {
-                        showsDiagnostics = true
+                        showsAbout = true
                     } label: {
-                        Label("Diagnostics", systemImage: "info.circle")
+                        Label("About", systemImage: "info.circle")
                     }
-                    .accessibilityIdentifier("diagnostics-button")
+                    .accessibilityIdentifier("about-button")
                 }
                 .padding(.horizontal)
                 .padding(.vertical, 8)
                 .background(.bar)
             }
-            .sheet(isPresented: $showsDiagnostics) {
-                DiagnosticsView(model: model)
+            .sheet(isPresented: $showsAbout) {
+                AboutSheet(model: model)
             }
     }
 }

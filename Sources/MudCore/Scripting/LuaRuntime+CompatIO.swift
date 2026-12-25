@@ -27,7 +27,7 @@ public extension LuaRuntime {
     /// Raw binary write, sandbox-gated like ``writeFileAllowed``. Miniwindow
     /// `WindowWrite` uses this for PNG/BMP output.
     nonisolated func writeFileDataAllowed(_ path: String, _ data: Data) -> Bool {
-        guard sqliteAllows(path) else { return false }
+        guard sqliteAllows(path), !refusesCodeWrite(path) else { return false }
         do {
             try data.write(to: URL(fileURLWithPath: normalizedPath(path)), options: .atomic)
             return true
@@ -39,13 +39,38 @@ public extension LuaRuntime {
     /// `proteles.writeFile(path, content)` → write atomically, returning success.
     /// nil/false if the path is outside the sandbox.
     nonisolated func writeFileAllowed(_ path: String, _ content: String) -> Bool {
-        guard sqliteAllows(path) else { return false }
+        guard sqliteAllows(path), !refusesCodeWrite(path) else { return false }
         do {
             try content.write(toFile: normalizedPath(path), atomically: true, encoding: .utf8)
             return true
         } catch {
             return false
         }
+    }
+
+    /// iOS doesn't let plugins update themselves: the App Store bars an app
+    /// from downloading code that changes what it does (D-150).
+    internal nonisolated static let blocksPluginUpdatesByDefault: Bool = {
+        #if os(iOS)
+            true
+        #else
+            false
+        #endif
+    }()
+
+    /// Whether writing `path` would replace a plugin's code, where that isn't
+    /// allowed: a `.lua` or `.xml` file in the Plugins folder, or a bundled
+    /// plugin's own file, which has no path a script can write to. Plugins
+    /// keep writing their data, wherever it lives.
+    internal nonisolated func refusesCodeWrite(_ path: String) -> Bool {
+        guard blocksPluginUpdates else { return false }
+        guard !path.isEmpty else { return true }
+        let file = URL(fileURLWithPath: normalizedPath(path)).standardizedFileURL
+        guard ["lua", "xml"].contains(file.pathExtension.lowercased()) else { return false }
+        guard let sqliteDirectory, sqliteAllows(path) else { return true }
+        let plugins = URL(fileURLWithPath: sqliteDirectory).standardizedFileURL
+            .appendingPathComponent("Plugins").path + "/"
+        return file.path.lowercased().hasPrefix(plugins.lowercased())
     }
 
     /// The Lua `io` library, built over the two host primitives. Installed by
@@ -102,6 +127,13 @@ public extension LuaRuntime {
         local content = proteles.readFile(path)
         if content == nil then return nil, tostring(path) .. ": No such file or directory" end
         return __reader(content)
+      end
+      if proteles.refusesCodeWrite(path or "") then
+        local reason = "plugins can't update themselves on iPhone and iPad"
+        if ColourNote then
+          ColourNote("orange", "", "Proteles: " .. reason .. ". Import the new version from Files.")
+        end
+        return nil, tostring(path) .. ": " .. reason
       end
       local existing = mode:find("a") and proteles.readFile(path) or nil
       return __writer(path, existing)

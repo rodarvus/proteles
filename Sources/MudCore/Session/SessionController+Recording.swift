@@ -10,6 +10,11 @@ public extension SessionController {
         recorder != nil
     }
 
+    /// The raw file being written, so deleting recordings can spare it.
+    var currentRecordingURL: URL? {
+        recorder?.url
+    }
+
     /// Start recording every inbound wire chunk to `url` (+ the paired debug
     /// transcript); any prior recording is closed first. Captures raw wire bytes
     /// (pre-decompression/telnet-parse), so a replay exercises the full stack

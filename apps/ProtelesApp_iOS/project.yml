@@ -38,6 +38,9 @@ targets:
       # same-named file in Documents/Sounds/ overrides.
       - path: ../ProtelesApp_macOS/Resources/DefaultSounds
         type: folder
+      # Shown under About; made by scripts/make-licences.sh.
+      - path: Licences
+        type: folder
     scheme:
       testTargets:
         - ProtelesApp_iOSUITests
@@ -88,6 +91,9 @@ targets:
             LSItemContentTypes: [com.proteles.setup]
             LSHandlerRank: Owner
         UILaunchScreen: {}
+        # Only the system's own encryption (HTTPS, for plugins' web requests),
+        # which is exempt from export paperwork.
+        ITSAppUsesNonExemptEncryption: false
         # iPad: hardware keyboard and pointer events go to the app.
         UIApplicationSupportsIndirectInputEvents: true
         UISupportedInterfaceOrientations:

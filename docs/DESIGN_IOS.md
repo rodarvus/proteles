@@ -233,7 +233,8 @@ At a regular horizontal size class, with the default placements:
 | A command button | Tap it; swipe the buttons for the next page | Yes, unless the keyboard would cover it |
 | History | ↑ on the input bar or accessory row; ↑ on a hardware keyboard | Yes |
 | A panel | Its button on the peek rail; its badge shows news without opening | One tap |
-| Worlds, text size, diagnostics | The ⋯ menu | Yes |
+| Worlds, text size | The ⋯ menu | Yes |
+| Recordings, About, diagnostics | ⋯ › Settings; About is also on the world list | Yes |
 
 ## 7. Touch controls
 

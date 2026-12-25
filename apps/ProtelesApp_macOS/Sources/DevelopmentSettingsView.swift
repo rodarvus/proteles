@@ -1,3 +1,4 @@
+import MudAppCore
 import MudCore
 import MudUI
 import SwiftUI
@@ -137,9 +138,4 @@ struct DevelopmentSettingsView: View {
                 + "attribution. Use this when collecting performance evidence."
         }
     }
-}
-
-enum PerformanceDiagnosticsDefaults {
-    static let key = "performanceDiagnosticsMode"
-    static let defaultMode = PerformanceProbe.Mode.stallOnly.rawValue
 }

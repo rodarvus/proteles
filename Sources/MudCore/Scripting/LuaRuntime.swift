@@ -247,6 +247,8 @@ public actor LuaRuntime {
     nonisolated(unsafe) var transientRefs: [Int32] = []
     /// Directory `sqlite3.open`/file helpers may touch; `nil` = closed.
     nonisolated(unsafe) var sqliteDirectory: String?
+    /// Scripts can't replace plugin code (iOS; see ``refusesCodeWrite(_:)``).
+    nonisolated(unsafe) var blocksPluginUpdates = LuaRuntime.blocksPluginUpdatesByDefault
     nonisolated(unsafe) var currentDirectory: String?
 
     /// Mapper-DB merge state (D-111); set via `setMapperOverlay`, consumed by
@@ -498,6 +500,7 @@ public actor LuaRuntime {
         setHostFunction("monotonic", .monotonic)
         setHostFunction("fileExists", .fileExists)
         setHostFunction("makeDirectory", .makeDirectory)
+        setHostFunction("refusesCodeWrite", .refusesCodeWrite)
         setHostFunction("changeDirectory", .changeDirectory)
         setHostFunction("reloadPlugin", .reloadPlugin)
         setHostFunction("clipboardGet", .clipboardGet)

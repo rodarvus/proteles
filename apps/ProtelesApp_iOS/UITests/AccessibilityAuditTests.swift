@@ -23,7 +23,7 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     func testWorldListPassesAudit() throws {
         let app = launch()
-        XCTAssertTrue(app.buttons["diagnostics-button"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["about-button"].waitForExistence(timeout: 15))
         try app.performAccessibilityAudit(for: .all.subtracting([.contrast, .dynamicType, .textClipped]))
     }
 
@@ -139,22 +139,42 @@ final class AccessibilityAuditTests: XCTestCase {
     /// The Settings sheet (I9), with its Categories screen.
     ///
     /// The Dynamic Type audit enlarges the text and looks at each row again.
-    /// A row that this scrolls out of sight is reported as not growing, so the
-    /// sheet opens with notifications off, where its rows fit, and the long
-    /// Categories list skips that one audit. Contrast waits for #111, as on
+    /// A row that this pushes out of sight is reported as not growing, and
+    /// these pages are longer than the screen at large sizes, so they skip
+    /// that one audit (seen growing at the largest sizes, 2026-12-25).
+    /// Contrast waits for #111, as on
     /// the world list: every colour here is the system's, and its grey
     /// section headings only nearly pass.
     @MainActor
     func testSettingsSheetPassesAudit() throws {
-        let app = launchWithControlsShowing("-notificationsEnabled", "NO")
+        let app = launchWithControlsShowing()
         app.buttons["session-menu"].tap()
         XCTAssertTrue(app.buttons["settings-sheet"].waitForExistence(timeout: 5))
         app.buttons["settings-sheet"].tap()
         XCTAssertTrue(app.buttons["sheet-close"].firstMatch.waitForExistence(timeout: 5))
-        try auditSheet(app, for: .all.subtracting(.contrast))
+        try auditSheet(app, for: .all.subtracting([.contrast, .dynamicType]))
         app.buttons["Categories"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Categories"].waitForExistence(timeout: 5))
         try auditSheet(app, for: .all.subtracting([.contrast, .dynamicType]))
+    }
+
+    /// About, from the world list, and each page it opens (I10, D-150). As in
+    /// Settings, contrast waits for #111 and Dynamic Type is skipped.
+    @MainActor
+    func testAboutPagesPassAudit() throws {
+        continueAfterFailure = true
+        let app = launch()
+        XCTAssertTrue(app.buttons["about-button"].waitForExistence(timeout: 15))
+        app.buttons["about-button"].tap()
+        XCTAssertTrue(app.navigationBars["About Proteles"].waitForExistence(timeout: 5))
+        try auditSheet(app, for: .all.subtracting([.contrast, .dynamicType]))
+        for page in ["Other Players", "Licences", "Diagnostics"] {
+            app.buttons[page].firstMatch.tap()
+            XCTAssertTrue(app.navigationBars[page].waitForExistence(timeout: 5))
+            try auditSheet(app, for: .all.subtracting([.contrast, .dynamicType]))
+            app.navigationBars[page].buttons.firstMatch.tap()
+            XCTAssertTrue(app.navigationBars["About Proteles"].waitForExistence(timeout: 5))
+        }
     }
 
     /// Every audit, but for Dynamic Type in the system's own bars, and issues

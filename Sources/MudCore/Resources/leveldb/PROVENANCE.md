@@ -3,8 +3,8 @@
 `leveldb.xml` is vendored **verbatim** (unmodified) from the upstream
 `rodarvus/leveldb` plugin, tracked as the repo submodule at `plugins/leveldb`,
 commit `9c67ce0` (v9.4 — writes the DB to `proteles.databaseDir()` on Proteles;
-v9.3 added WAL + `synchronous=NORMAL` to fix combat write stalls). MIT-licensed
-(see `LICENSE`).
+v9.3 added WAL + `synchronous=NORMAL` to fix combat write stalls). Licensed under
+Apache-2.0 (see `LICENSE`).
 
 **Re-vendoring is reproducible and CI-guarded (GitHub #67).**
 `scripts/vendor-plugins.sh` copies this file verbatim from the submodule; there

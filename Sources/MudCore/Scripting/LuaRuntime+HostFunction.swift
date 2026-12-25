@@ -68,7 +68,7 @@ extension LuaRuntime {
         case button
         case fileExists, makeDirectory, reloadPlugin, changeDirectory
         case aardwolfTelnet
-        case readFile, writeFile
+        case readFile, writeFile, refusesCodeWrite
         case dialog, accelerator, http
         case clipboardGet, clipboardSet
         case databaseDir

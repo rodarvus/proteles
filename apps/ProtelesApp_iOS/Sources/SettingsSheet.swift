@@ -4,9 +4,11 @@ import MudUI
 import SwiftUI
 import UserNotifications
 
-/// ⋯ › Settings (I9, #103; D-149): event sounds and notifications. The
-/// category list and the rules editor are the Mac's.
+/// ⋯ › Settings (I9, #103; D-149): event sounds and notifications, whose
+/// category list and rules editor are the Mac's, then recordings and About
+/// (I10, D-150).
 struct SettingsSheet: View {
+    private let model: ClientModel
     @State private var sounds: SoundSettingsModel
     @AppStorage("notificationsEnabled") private var notificationsEnabled = false
     @AppStorage("notifyOnTells") private var notifyOnTells = true
@@ -19,8 +21,9 @@ struct SettingsSheet: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
 
-    init(session: SessionController, cuePlayer: CuePlayerController) {
-        _sounds = State(initialValue: SoundSettingsModel(session: session, cuePlayer: cuePlayer))
+    init(model: ClientModel, cuePlayer: CuePlayerController) {
+        self.model = model
+        _sounds = State(initialValue: SoundSettingsModel(session: model.session, cuePlayer: cuePlayer))
     }
 
     var body: some View {
@@ -28,6 +31,10 @@ struct SettingsSheet: View {
             Form {
                 soundsSection
                 notificationsSection
+                RecordingsSection(session: model.session)
+                Section {
+                    NavigationLink("About Proteles") { AboutView(model: model) }
+                }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

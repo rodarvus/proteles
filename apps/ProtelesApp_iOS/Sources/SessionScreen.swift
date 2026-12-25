@@ -18,7 +18,6 @@ struct SessionScreen: View {
     /// Called after a user disconnect: back to the world list.
     let onLeave: () -> Void
     @State private var showsWorlds = false
-    @State private var showsDiagnostics = false
     @State private var showsSettings = false
     /// The Mac's Scripts and Plugins screens, as sheets (I8, D-142).
     @State private var showsScripts = false
@@ -120,11 +119,8 @@ struct SessionScreen: View {
                 Task { await model.connect(to: profile) }
             }
         }
-        .sheet(isPresented: $showsDiagnostics) {
-            DiagnosticsView(model: model)
-        }
         .sheet(isPresented: $showsSettings) {
-            SettingsSheet(session: model.session, cuePlayer: live.cuePlayer)
+            SettingsSheet(model: model, cuePlayer: live.cuePlayer)
         }
         // Page-sized: room on an iPad for the list beside its editor.
         .sheet(isPresented: $showsScripts) {
@@ -174,11 +170,6 @@ struct SessionScreen: View {
                     Label("Settings", systemImage: "gearshape")
                 }
                 .accessibilityIdentifier("settings-sheet")
-                Button {
-                    showsDiagnostics = true
-                } label: {
-                    Label("Diagnostics", systemImage: "info.circle")
-                }
                 Button {
                     showsScripts = true
                 } label: {

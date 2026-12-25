@@ -1,4 +1,4 @@
-# Proteles on iOS — port plan (v0.12 — store presence moves to I10)
+# Proteles on iOS — port plan (v0.13 — I10 in four stages)
 
 > **Status: build started 2026-08-21, after the `0.8.8` release.** This is the
 > iOS port plan: what the research found, the product shape, and a
@@ -75,6 +75,10 @@
 > TestFlight) leaves its place before I8 and joins I10: App Store work waits
 > until the iOS app nears the Mac's features. I8 therefore designs plugin
 > import without Beta App Review's verdict. The iOS app icon lands now.
+>
+> **v0.13 changes (2026-12-25, D-150):** I10 runs in four stages (ready the
+> app, TestFlight for the user, TestFlight for others, launch), and no longer
+> waits for I6. The store version of S&D is the one players bring themselves.
 >
 > Remaining contested calls are marked **⚖︎** and collected in §6.
 
@@ -937,6 +941,8 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   fallback bundled-only build), screenshots per device class, privacy label,
   launch.
   *Exit:* Proteles on the App Store.
+  *Shaped by D-150* (`I10_APP_STORE_PROPOSAL.md`): four stages, launching as
+  1.0 together with the Mac.
 
 - **Later (post-iOS-1.0, separate plans):** the **session proxy / websockets /
   Lasher** engagement (server-held sessions, replay, push-updated Live
@@ -1072,8 +1078,8 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
    opened on the device; iCloud no earlier than I10.
 2. **S&D distribution detail**: bundle (needs the author's blessing?) vs
    Files-import vs download-on-request with in-app source viewing under 4.7.
-   *For now (D-142):* S&D travels in the setup file; the App Store answer is
-   I10's (D-141).
+   *Settled (D-142, D-150):* S&D travels in the setup file or comes from
+   Files. The app neither includes it nor offers it for download.
 3. **Location-keepalive** (Blink precedent): offer as an opt-in power feature
    pre-proxy, or skip entirely? (Proposed: skip for 1.0.)
 

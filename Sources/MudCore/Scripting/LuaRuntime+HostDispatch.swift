@@ -41,8 +41,9 @@ extension LuaRuntime {
         case .jsonDecode, .jsonEncode:
             return jsonValue(function, arguments)
         case .info, .pluginID, .isConnected, .sqliteAllowed, .mapperMergeSQL, .monotonic,
-             .fileExists, .makeDirectory, .readFile, .writeFile, .changeDirectory, .dialog, .clipboardGet,
-             .clipboardSet, .databaseDir, .isPluginInstalled, .colourNameToRGB, .rgbColourToName,
+             .fileExists, .makeDirectory, .readFile, .writeFile, .refusesCodeWrite, .changeDirectory,
+             .dialog, .clipboardGet, .clipboardSet, .databaseDir, .isPluginInstalled, .colourNameToRGB,
+             .rgbColourToName,
              .adjustColour, .createGUID, .uniqueID,
              .lineCount, .linesInBuffer, .lineInfo, .styleInfo, .recentLines,
              .triggerInfo, .aliasInfo, .timerInfo,
@@ -64,7 +65,7 @@ extension LuaRuntime {
         switch function {
         case .info: [infoValue(arguments)]
         case .pluginID, .isConnected: scalarQuery(function)
-        case .fileExists, .makeDirectory, .readFile, .writeFile, .changeDirectory:
+        case .fileExists, .makeDirectory, .readFile, .writeFile, .refusesCodeWrite, .changeDirectory:
             fileValue(function, arguments)
         case .dialog: [dialogValue(arguments)]
         case .colourNameToRGB, .rgbColourToName, .adjustColour: colourValue(function, arguments)
@@ -189,6 +190,7 @@ extension LuaRuntime {
         case .readFile: [readFileContents(Self.argString(arguments, 0)).map { LuaValue.string($0) } ?? .nil]
         case .writeFile:
             [.boolean(writeFileAllowed(Self.argString(arguments, 0), Self.argString(arguments, 1)))]
+        case .refusesCodeWrite: [.boolean(refusesCodeWrite(Self.argString(arguments, 0)))]
         case .changeDirectory:
             [.boolean(changeDirectory(Self.argString(arguments, 0)))]
         default: []

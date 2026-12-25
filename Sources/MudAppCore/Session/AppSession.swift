@@ -32,8 +32,8 @@ public final class AppSession {
         }
     }
 
-    /// The session. `autoRecord: true` — every connect writes a replayable
-    /// recording under `~/Documents/Proteles/Recordings/`.
+    /// The session. Every connect writes a replayable recording to the
+    /// `Recordings` folder, unless that is off (``RecordingFiles``).
     public let session: SessionController
 
     /// Picks the connection transport (Direct TCP vs Aardwolf's WebSocket
@@ -95,8 +95,9 @@ public final class AppSession {
         let session = SessionController(
             scrollbackStore: ScrollbackStore(limit: ScrollbackPreference.current),
             scriptEngine: scriptEngine,
-            autoRecord: true,
+            autoRecord: RecordingFiles.isOn(),
             reconnectPolicy: .standard,
+            autoRecordingURL: { RecordingFiles.makeURL() },
             logFileURL: { format in SessionLogFiles.makeLogURL(format: format) },
             makeConnection: { [transportSelector] in transportSelector.makeConnection() }
         )
