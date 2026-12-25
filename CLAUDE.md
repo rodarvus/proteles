@@ -262,6 +262,11 @@ spike tests (P99 < 16 ms) fail under CPU contention.
    auto-update. A release isn't done until this runs.
 5. `./scripts/check-release.sh` — asserts the release is published, not a draft.
 
+**iOS** goes to TestFlight with `scripts/release-ios.sh` (`--dry-run` first):
+raise the build number in `apps/ProtelesApp_iOS/project.yml` and commit. It
+uploads for internal testers only unless given `--external`, submits nothing for
+review, and tags `ios-v<ver>-b<build>`. Details: `docs/TESTFLIGHT.md`.
+
 Never delete or move a `v<ver>` tag after creating its release: GitHub turns the
 release into an untagged draft (fix with
 `gh release edit v<ver> --draft=false --latest`). Details:

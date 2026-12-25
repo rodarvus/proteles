@@ -1,7 +1,8 @@
 # I10 — the App Store — proposal
 
 Status: approved 2026-12-25, with the answers in §8. Decision: D-150. Stage A
-is built (2026-12-25), but for publishing the two pages in `docs/site/`.
+is done. Stage B: the first build was uploaded on 2026-12-25
+(`docs/TESTFLIGHT.md`).
 
 ## 1. Scope, as written
 
@@ -94,11 +95,11 @@ itself.
 
 ### B. TestFlight for you
 
-8. **You:** create the App Store Connect record and an upload key, and accept
-   Apple's agreements. I give you the exact steps.
+8. **You:** create the App Store Connect record, and accept Apple's
+   agreements. No upload key: Xcode's own sign-in uploads.
 9. **`scripts/release-ios.sh`:** checks the build number has gone up, archives,
    signs, checks the manifest and version, and uploads. It never submits for
-   review. The key stays outside the repository.
+   review.
 10. **You install from TestFlight** instead of a cable. Builds last 90 days.
     We export a setup file first, in case replacing the development build
     loses the iPad's data.
