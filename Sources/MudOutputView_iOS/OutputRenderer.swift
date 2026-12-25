@@ -9,13 +9,15 @@
     /// The shared half does the work: `OutputFeed` coalesces the store's
     /// events off the main actor and ticks once per frame (D-01), and
     /// `RenderedDocument` applies each frame to the text storage in one
-    /// transaction, batching eviction trims (#65). This class adds only what
-    /// I1 needs on top: follow the bottom while the reader is at the bottom,
-    /// and tell the text view its line elements are stale.
+    /// transaction, batching eviction trims (#65). This class adds following
+    /// the bottom, holding the reader's place, and deciding how much of the
+    /// scrollback is laid out.
     ///
-    /// Not here yet (I3): holding the reader's place through an eviction trim,
-    /// selection, links, and the live tail. While scrolled up, a trim moves
-    /// the text under the reader.
+    /// While it follows the bottom it renders only the newest
+    /// ``windowLines`` (D-148): TextKit gets slow with the document's length,
+    /// and past 2,000 lines re-estimates its height on every new line, which
+    /// showed as flashes of old text. Scrolling back loads older lines a page
+    /// at a time (`OutputRenderer+History.swift`).
     @MainActor
     public final class OutputRenderer {
         /// Per-flush render telemetry (see `RenderFrameStats`).
@@ -37,12 +39,23 @@
             document.lineCount
         }
 
-        private weak var textView: MudOutputTextView?
-        private var document: RenderedDocument
+        /// How many of the newest lines stay rendered while following.
+        public var windowLines = 1000
+        /// How many more may gather before they're trimmed, in one edit.
+        /// Together they stay under the 1,600 lines where updates slowed
+        /// down on the user's iPad.
+        public var windowSlack = 400
+        /// How many older lines each step of scrolling back loads.
+        public var historyPage = 500
+        /// A page of older lines is on its way.
+        var isLoadingHistory = false
+
+        weak var textView: MudOutputTextView?
+        var document: RenderedDocument
         private let feed: OutputFeed
         private let palette: ColorPalette
         /// The store last attached, for re-rendering at a new font size.
-        private var store: ScrollbackStore?
+        var store: ScrollbackStore?
 
         public init(
             textView: MudOutputTextView,
@@ -59,15 +72,17 @@
             textView.renderedLineSpans = { [weak self] in
                 self?.document.renderedLineSpans ?? []
             }
+            textView.onNearTop = { [weak self] in self?.loadHistory() }
         }
 
-        /// Render the store's resident lines, then follow its events. Safe to
-        /// call again: each call starts from an empty view.
+        /// Render the store's newest lines, then follow its events. Safe to
+        /// call again: each call starts from an empty view. `keeping` is a line
+        /// that must be rendered too, with a page above it.
         ///
         /// `async` so the subscription exists before this returns; events the
         /// store yields meanwhile wait in the stream, so none are missed and
         /// the eviction order stays in step with the store's.
-        public func attach(to store: ScrollbackStore) async {
+        public func attach(to store: ScrollbackStore, keeping kept: LineID? = nil) async {
             self.store = store
             detach()
             textView?.textStorage.setAttributedString(NSAttributedString())
@@ -75,13 +90,19 @@
             let (snapshot, stream) = await store.eventsWithSnapshot()
             let limit = await store.limit
             document.reset(limit: limit)
+            isLoadingHistory = false
             if let textView, !snapshot.isEmpty {
-                document.renderSnapshot(snapshot, into: textView.textStorage)
+                var count = windowLines
+                if let kept, let index = snapshot.firstIndex(where: { $0.id >= kept }) {
+                    count = max(count, snapshot.count - index + historyPage)
+                }
+                let shown = Array(snapshot.suffix(count))
+                document.renderSnapshot(shown, into: textView.textStorage)
                 textView.invalidateLineElements()
                 textView.followChangeReason = "re-render"
                 textView.followsBottom = true
                 textView.scrollToBottom()
-                onNote?("output: rendered \(snapshot.count) lines afresh")
+                onNote?("output: rendered \(shown.count) of \(snapshot.count) lines afresh")
             }
             feed.start(stream: stream) { [weak self] in
                 self?.flushPending()
@@ -98,7 +119,7 @@
             textView.font = font
             document = RenderedDocument(builder: AttributedStringBuilder(palette: palette, font: font))
             document.evictionBatch = batch
-            await attach(to: store)
+            await attach(to: store, keeping: anchor?.lineID)
             if let anchor {
                 textView.followChangeReason = "font size"
                 textView.followsBottom = false
@@ -116,21 +137,30 @@
         func flushPending() {
             guard let textView else { return }
             let events = feed.drain()
-            guard !events.isEmpty else { return }
-            let start = ContinuousClock.now
             // Holding a selection pauses following, like scrolling up does.
             let follows = textView.followsBottom && textView.selectedRange.length == 0
+            // Back at the bottom after reading history: let go of it.
+            let isOverWindow = follows && document.lineCount > windowLines + windowSlack
+            guard !events.isEmpty || isOverWindow else { return }
+            let start = ContinuousClock.now
             let willTrim = document.willTrim(applying: events)
             let spansBeforeTrim = willTrim ? document.renderedLineSpans : []
             let anchor = willTrim && !follows ? textView.captureAnchor(spans: spansBeforeTrim) : nil
 
+            // One transaction with the window's trim, so the text is laid out
+            // once.
+            textView.textStorage.beginEditing()
             let mutation = document.apply(events, to: textView.textStorage, wallNow: Date())
+            let leftWindow = follows && document.lineCount > windowLines + windowSlack
+                ? document.trim(toNewest: windowLines, in: textView.textStorage).lines : 0
+            textView.textStorage.endEditing()
             textView.invalidateLineElements()
             if mutation.trimmedLines > 0 {
                 let trimmed = spansBeforeTrim.prefix(mutation.trimmedLines).reduce(0) { $0 + $1.utf16Length }
                 textView.shiftSelection(afterTrimming: trimmed)
             }
-            let changed = mutation.didAppend || mutation.didRemoveTail || mutation.trimmedLines > 0
+            let changed = mutation.didAppend || mutation.didRemoveTail
+                || mutation.trimmedLines > 0 || leftWindow > 0
             if follows, changed {
                 textView.scrollToBottom()
             } else if mutation.trimmedLines > 0, let anchor {

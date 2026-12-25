@@ -65,6 +65,10 @@ public struct RenderedDocument {
     /// `ScrollbackStore.maxLines` characters worth of content.
     private var lineLengths: Deque<(id: LineID, utf16Length: Int)> = []
 
+    /// The newest line the store has evicted, as far as we've heard. A page of
+    /// older lines fetched before the eviction arrived mustn't bring it back.
+    private var newestEvicted: LineID?
+
     private let builder: AttributedStringBuilder
 
     public init(builder: AttributedStringBuilder) {
@@ -75,6 +79,11 @@ public struct RenderedDocument {
     /// trimmed (see ``evictionBacklog``).
     public var lineCount: Int {
         lineLengths.count
+    }
+
+    /// The oldest line in the storage.
+    public var firstLineID: LineID? {
+        lineLengths.first?.id
     }
 
     /// Every rendered line's ID and UTF-16 length, in document order, for
@@ -89,6 +98,7 @@ public struct RenderedDocument {
         lineLengths.removeAll()
         recentLines.removeAll()
         evictionBacklog = 0
+        newestEvicted = nil
         configuredLimit = limit
     }
 
@@ -157,6 +167,51 @@ public struct RenderedDocument {
         return mutation
     }
 
+    // MARK: - Holding part of the scrollback (D-148)
+
+    /// Delete all but the newest `count` lines from the top of `storage`, for
+    /// a view that lays out only the newest lines while it follows the bottom.
+    /// The store still holds the rest. Returns how many lines and UTF-16 units
+    /// went.
+    @discardableResult
+    public mutating func trim(
+        toNewest count: Int, in storage: NSTextStorage
+    ) -> (lines: Int, utf16Length: Int) {
+        let excess = lineLengths.count - max(0, count)
+        guard excess > 0 else { return (0, 0) }
+        let length = lineLengths.prefix(excess).reduce(0) { $0 + $1.utf16Length }
+        storage.deleteCharacters(in: NSRange(location: 0, length: length))
+        lineLengths.removeFirst(excess)
+        // Any of them the store had already evicted are gone for good now.
+        evictionBacklog = max(0, evictionBacklog - excess)
+        return (excess, length)
+    }
+
+    /// Render `lines`, the ones just older than ``firstLineID``, at the top of
+    /// `storage`, as the reader scrolls back. Lines the store has evicted
+    /// since they were fetched are left out. Returns the UTF-16 length added.
+    @discardableResult
+    public mutating func prepend(_ lines: [Line], to storage: NSTextStorage) -> Int {
+        guard let first = lineLengths.first else { return 0 }
+        let older = lines.filter { line in
+            line.id < first.id && newestEvicted.map { line.id > $0 } ?? true
+        }
+        guard !older.isEmpty else { return 0 }
+        // Each line's newline is the separator before the line after it.
+        let text = NSMutableAttributedString()
+        var lengths: [Int] = []
+        for line in older {
+            let attributed = builder.build(line)
+            text.append(attributed)
+            lengths.append(attributed.length)
+        }
+        storage.insert(text, at: 0)
+        for (line, length) in zip(older, lengths).reversed() {
+            lineLengths.prepend((id: line.id, utf16Length: length))
+        }
+        return text.length
+    }
+
     /// The live tail's content: the recent lines joined, without the final
     /// newline, so the tail isn't padded by a blank row at the bottom.
     public func tailContent() -> NSAttributedString {
@@ -192,24 +247,31 @@ public struct RenderedDocument {
                 wallNow.timeIntervalSince(line.timestamp)
             )
         case .evicted(let id):
-            guard evictionBacklog < lineLengths.count else { break }
-            assert(
-                lineLengths[evictionBacklog].id == id,
-                "ScrollbackStore eviction order does not match coordinator FIFO"
-            )
-            evictionBacklog += 1
+            noteEvicted(id)
         case .limitChanged(let limit, let ids):
             configuredLimit = limit
             mutation.limitChange = (limit.diagnosticLabel, ids.count)
             mutation.forceEvictionTrim = true
-            for id in ids where evictionBacklog < lineLengths.count {
-                assert(lineLengths[evictionBacklog].id == id)
-                evictionBacklog += 1
+            for id in ids {
+                noteEvicted(id)
             }
         case .removedTail(let ids):
             mutation.didRemoveTail = true
             removeTail(ids, from: storage)
         }
+    }
+
+    /// The store dropped `id`. A line this document doesn't hold (it renders
+    /// only the newest, ``trim(toNewest:in:)``) needs nothing.
+    private mutating func noteEvicted(_ id: LineID) {
+        newestEvicted = id
+        guard evictionBacklog < lineLengths.count, let first = lineLengths.first, id >= first.id
+        else { return }
+        assert(
+            lineLengths[evictionBacklog].id == id,
+            "ScrollbackStore eviction order does not match coordinator FIFO"
+        )
+        evictionBacklog += 1
     }
 
     /// Trim the deferred-eviction backlog in a single delete once it

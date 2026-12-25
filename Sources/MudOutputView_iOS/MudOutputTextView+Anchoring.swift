@@ -55,11 +55,15 @@
                 + textContainerInset.top - adjustedContentInset.top
             let lowest = -adjustedContentInset.top
             let highest = max(lowest, contentSize.height - bounds.height + adjustedContentInset.bottom)
+            let offset = CGPoint(x: contentOffset.x, y: min(max(lowest, wanted), highest))
             isScrollingItself = true
-            setContentOffset(
-                CGPoint(x: contentOffset.x, y: min(max(lowest, wanted), highest)),
-                animated: false
-            )
+            if isDecelerating {
+                // `setContentOffset` would end the reader's flick here; moving
+                // the bounds carries it on from the new place.
+                bounds.origin = offset
+            } else {
+                setContentOffset(offset, animated: false)
+            }
             isScrollingItself = false
             return target.survived
         }
@@ -75,6 +79,14 @@
             } else {
                 selectedRange = NSRange(location: selection.location - trimmed, length: selection.length)
             }
+        }
+
+        /// After `inserted` UTF-16 units went in at the top: move the selection
+        /// down by as much.
+        func shiftSelection(afterInserting inserted: Int) {
+            let selection = selectedRange
+            guard selection.length > 0, inserted > 0 else { return }
+            selectedRange = NSRange(location: selection.location + inserted, length: selection.length)
         }
 
         /// The document offset of the first character at the top of the view

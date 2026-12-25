@@ -171,3 +171,93 @@ struct RenderedDocumentTests {
         #expect(abs(mutation.maxArrivalLatency - 0.5) < 0.001)
     }
 }
+
+/// Holding part of the scrollback (D-148).
+@Suite("RenderedDocument — the newest lines, and older ones on demand")
+struct RenderedDocumentWindowTests {
+    private let storage = NSTextStorage()
+
+    private func document(_ ids: Range<UInt64>, evictionBatch: Int = 1000) -> RenderedDocument {
+        var document = RenderedDocument(builder: AttributedStringBuilder(
+            palette: .xtermDefault,
+            font: .monospacedSystemFont(ofSize: 13, weight: .regular)
+        ))
+        document.evictionBatch = evictionBatch
+        document.renderSnapshot(lines(ids), into: storage)
+        return document
+    }
+
+    private func lines(_ ids: Range<UInt64>) -> [Line] {
+        ids.map { Line(id: LineID($0), text: "line \($0)") }
+    }
+
+    private func text(_ ids: Range<UInt64>) -> String {
+        ids.map { "line \($0)" }.joined(separator: "\n")
+    }
+
+    /// The spans must add up to the text, or every later edit lands wrong.
+    private func expectConsistent(_ document: RenderedDocument, _ ids: Range<UInt64>) {
+        #expect(storage.string == text(ids))
+        #expect(document.renderedLineSpans.map(\.id) == ids.map { LineID($0) })
+        #expect(document.renderedLineSpans.reduce(0) { $0 + $1.utf16Length } == storage.length)
+    }
+
+    @Test("Trimming keeps the newest lines, and appends carry on")
+    func trim() {
+        var document = document(0..<10)
+        #expect(document.trim(toNewest: 4, in: storage).lines == 6)
+        expectConsistent(document, 6..<10)
+        #expect(document.trim(toNewest: 4, in: storage).lines == 0)
+        _ = document.apply(lines(10..<12).map { .appended($0) }, to: storage, wallNow: Date())
+        expectConsistent(document, 6..<12)
+    }
+
+    @Test("Older lines go back on top, leaving the document as if all were rendered")
+    func prepend() {
+        var document = document(0..<10)
+        document.trim(toNewest: 3, in: storage)
+        let before = storage.length
+        #expect(document.prepend(lines(2..<7), to: storage) == storage.length - before)
+        expectConsistent(document, 2..<10)
+        // Lines it already holds are not doubled.
+        #expect(document.prepend(lines(0..<4), to: storage) > 0)
+        expectConsistent(document, 0..<10)
+    }
+
+    @Test("The store evicting lines that aren't rendered changes nothing")
+    func evictionBelowWindow() {
+        var document = document(0..<10, evictionBatch: 2)
+        document.trim(toNewest: 4, in: storage)
+        _ = document.apply((0..<6).map { .evicted(LineID($0)) }, to: storage, wallNow: Date())
+        #expect(document.evictionBacklog == 0)
+        expectConsistent(document, 6..<10)
+        // Eviction catching up with the window trims as before.
+        _ = document.apply([.evicted(LineID(6)), .evicted(LineID(7))], to: storage, wallNow: Date())
+        expectConsistent(document, 8..<10)
+    }
+
+    @Test("A page fetched before its lines were evicted doesn't bring them back")
+    func latePage() {
+        var document = document(0..<10)
+        document.trim(toNewest: 4, in: storage)
+        _ = document.apply([.evicted(LineID(0)), .evicted(LineID(1))], to: storage, wallNow: Date())
+        document.prepend(lines(0..<6), to: storage)
+        expectConsistent(document, 2..<10)
+        // And the evictions that follow line up with what's rendered.
+        _ = document.apply(
+            [.limitChanged(.limited(5), evicted: (2..<5).map { LineID($0) })], to: storage, wallNow: Date()
+        )
+        expectConsistent(document, 5..<10)
+    }
+
+    @Test("Trimming away lines still waiting to be evicted forgets them")
+    func trimPastBacklog() {
+        var document = document(0..<10)
+        _ = document.apply((0..<3).map { .evicted(LineID($0)) }, to: storage, wallNow: Date())
+        #expect(document.evictionBacklog == 3)
+        document.trim(toNewest: 8, in: storage)
+        #expect(document.evictionBacklog == 1)
+        document.trim(toNewest: 5, in: storage)
+        #expect(document.evictionBacklog == 0)
+    }
+}

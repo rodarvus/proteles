@@ -183,6 +183,22 @@ public actor ScrollbackStore {
         lines.filter { range.contains($0.id) }
     }
 
+    /// Up to `limit` resident lines just older than `id`, in append order,
+    /// for a view that loads history as the reader scrolls back (D-148).
+    /// Empty when nothing older is resident.
+    public func lines(before id: LineID, limit: Int) -> [Line] {
+        // IDs only grow along the buffer, so the first line at or past `id`
+        // is found by halving.
+        var low = lines.startIndex
+        var high = lines.endIndex
+        while low < high {
+            let middle = low + (high - low) / 2
+            if lines[middle].id < id { low = middle + 1 } else { high = middle }
+        }
+        let start = Swift.max(lines.startIndex, low - Swift.max(0, limit))
+        return Array(lines[start..<low])
+    }
+
     /// Delete up to `count` newest resident lines, used by MUSHclient
     /// `DeleteLines`. Returns the IDs removed in display order.
     @discardableResult

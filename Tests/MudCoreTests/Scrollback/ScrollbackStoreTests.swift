@@ -383,4 +383,21 @@ struct ScrollbackStoreLimitTests {
         #expect(received == .limitChanged(.limited(5), evicted: []))
         #expect(await store.snapshot().map(\.text) == ["0", "1"])
     }
+
+    @Test("Lines before one: the ones just older, in order, however the buffer was cut")
+    func linesBefore() async {
+        let store = ScrollbackStore(maxLines: 10)
+        for index in 0..<15 {
+            await store.append(text: "\(index)")
+        }
+        // 0–4 are evicted; 5–14 are resident.
+        #expect(await store.lines(before: LineID(12), limit: 3).map(\.text) == ["9", "10", "11"])
+        #expect(await store.lines(before: LineID(7), limit: 50).map(\.text) == ["5", "6"])
+        #expect(await store.lines(before: LineID(5), limit: 50).isEmpty)
+        #expect(await store.lines(before: LineID(2), limit: 50).isEmpty)
+        await store.removeLast(2)
+        await store.append(text: "15")
+        // 13 and 14 were deleted, so IDs skip from 12 to 15.
+        #expect(await store.lines(before: LineID(15), limit: 2).map(\.text) == ["11", "12"])
+    }
 }

@@ -40,6 +40,12 @@
         /// off).
         public var onFollowingChange: ((Bool) -> Void)?
 
+        /// Called while the reader is scrolled back within a few screens of
+        /// the first rendered line, so older ones can be loaded (D-148).
+        var onNearTop: (() -> Void)?
+        /// How many screens above the visible area count as near.
+        private static let nearTopScreens: CGFloat = 3
+
         /// Why the next change to ``followsBottom`` happens, for its
         /// diagnostic note; set just before the change.
         var followChangeReason = "set"
@@ -125,6 +131,14 @@
             let inGesture = isTracking || isDragging || isDecelerating
             if !inGesture, !isScrollingItself { noteUntrackedScroll() }
             if inGesture, !isScrollingItself { trackGestureAgainstEnd() }
+            lastScrollOffset = contentOffset.y
+            if !followsBottom, contentOffset.y < bounds.height * Self.nearTopScreens { onNearTop?() }
+        }
+
+        /// Older lines went in above the reader and the view moved down past
+        /// them: what the current gesture was measured against no longer holds.
+        func contentGrewAtTop() {
+            contentHeightAtEnd = nil
             lastScrollOffset = contentOffset.y
         }
 
