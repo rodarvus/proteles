@@ -69,6 +69,8 @@ targets:
       properties:
         CFBundleDisplayName: Proteles
         CFBundleName: Proteles
+        # Games, for macOS and the App Store.
+        LSApplicationCategoryType: public.app-category.role-playing-games
         # Register the bundled fonts in Contents/Resources/Fonts/ at launch.
         ATSApplicationFontsPath: Fonts
         CFBundleShortVersionString: "0.9.0"
