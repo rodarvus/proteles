@@ -76,6 +76,7 @@ struct SessionScreen: View {
                     )
                 }
                 .overlay(alignment: .bottom) { newestLineButton }
+                LoginQuestionView(live: live, font: MudOutputView.font(ofSize: fontSize))
                 // Just above the input, as on the Mac (D-139).
                 SessionHUD(state: live.connectionState, gmcp: live.gmcp)
                     .accessibilityIdentifier("session-hud")

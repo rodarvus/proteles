@@ -68,7 +68,7 @@ public extension SessionController {
                 logTranscript(.note, segments.map(\.text).joined())
                 await recordDisplayed(Self.colourNoteLine(segments), kind: .note)
             case .sendGMCP(let payload):
-                try? await sendRaw(GMCPMessage.encode(payload: payload))
+                await sendGMCP(payload)
             case .echoAnsi(let ansi):
                 await appendOutputLines(ansi) { Self.ansiLine($0) }
             default:

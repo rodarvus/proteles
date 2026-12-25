@@ -26,6 +26,9 @@ public final class SessionLiveState {
     /// True while the game has echo off (a password prompt). The iOS command
     /// field masks what's typed and keeps it out of history (I4, #98).
     public var serverEchoing = false
+    /// The question the game is waiting on at login (#126), shown under the
+    /// output by ``LoginQuestionView``.
+    public var loginQuestion: Line?
 
     /// Live GMCP snapshot, as an `@Observable` *reference* (#61): the wiring
     /// writes `gmcp.state` per update, but the root view never reads it — only

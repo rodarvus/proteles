@@ -186,6 +186,7 @@ public final class AppSession {
             await session.registerNativePlugin(AsciiMap())
             await session.registerNativePlugin(ContinentBigmap())
             await session.registerNativePlugin(TickTimer())
+            await session.registerNativePlugin(PromptFixer())
             await session.registerNativePlugin(URLLinkify())
             await session.registerNativePlugin(InventorySerialsPlugin())
             await session.registerNativePlugin(ConsiderFeature())

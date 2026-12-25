@@ -51,6 +51,8 @@ public extension SessionController {
         // ``handleByteStreamEnded`` + ``cleanQuitWindow``). Record when the quit
         // was sent; a non-quit command clears it (you're plainly still playing).
         quitSentAt = expectsCleanClose ? .now : nil
+        // The question this answers goes above it (#126).
+        await settleLoginQuestion()
         // Echo typed input (dimmed) so it's visible - e.g. while writing a note.
         // Suppressed when the server echoes (passwords) and for the bare
         // prompt-refresh Enter; the transcript tap is gated the same way.

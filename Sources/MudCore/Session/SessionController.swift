@@ -269,6 +269,9 @@ public actor SessionController {
     /// `char.status` plugin broadcasts are held (MUSHclient parity — see
     /// `dispatchGMCP`). Reset on connect.
     var seenCharInGame = false
+    /// The unanswered question at login (#126, `SessionController+LoginQuestion.swift`).
+    public nonisolated let loginQuestions = LoginQuestions()
+    var loginQuestion = LoginQuestionState()
     /// #87's per-connection feed check (`SessionController+FeedSetup.swift`).
     var feedSetup = FeedSetupSession()
     /// Joinable global quests (D-144, `SessionController+GlobalQuests.swift`);

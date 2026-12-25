@@ -141,7 +141,7 @@
             return { value in Task { @MainActor in report(value) } }
         }
 
-        static func font(ofSize size: CGFloat) -> UIFont {
+        public static func font(ofSize size: CGFloat) -> UIFont {
             .monospacedSystemFont(ofSize: size, weight: .regular)
         }
 

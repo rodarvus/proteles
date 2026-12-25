@@ -26,6 +26,9 @@ public struct LineBuilder: Sendable {
     private var runs: [StyledRun] = []
     private var openRunStart: Int = 0
     private var currentStyle: StyleAttributes = .default
+    /// The line was ended early (``settle(emit:)``), so the line feed that
+    /// was going to end it is still to come, and makes no line of its own.
+    private var lineFeedOwed = false
 
     public init() {}
 
@@ -71,6 +74,15 @@ public struct LineBuilder: Sendable {
         }
     }
 
+    /// End the in-progress line now, as if its line feed had come, and drop
+    /// that line feed when it does. For a question the player has answered,
+    /// which the game leaves open.
+    public mutating func settle(emit: (Line) -> Void) {
+        guard !text.isEmpty else { return }
+        finalizeLine(emit: emit)
+        lineFeedOwed = true
+    }
+
     /// Reset all state to initial — including the persisted style. Call
     /// between connections.
     public mutating func reset() {
@@ -78,6 +90,7 @@ public struct LineBuilder: Sendable {
         runs = []
         openRunStart = 0
         currentStyle = .default
+        lineFeedOwed = false
     }
 
     // MARK: - Private
@@ -105,6 +118,10 @@ public struct LineBuilder: Sendable {
     }
 
     private mutating func finalizeLine(emit: (Line) -> Void) {
+        if lineFeedOwed {
+            lineFeedOwed = false
+            if text.isEmpty { return }
+        }
         closeCurrentRun()
         let line = Line(
             id: LineID(0),

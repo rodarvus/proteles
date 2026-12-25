@@ -72,6 +72,12 @@ public struct SessionWiring: ViewModifier {
                     live.serverEchoing = echoOff
                 }
             }
+            // The question waiting at login, shown under the output (#126).
+            .task {
+                for await question in session.loginQuestions.updates {
+                    live.loginQuestion = question
+                }
+            }
             // Feed recent output lines to the Tab-completion word source.
             .task {
                 for await line in await session.scrollbackStore.subscribe() {

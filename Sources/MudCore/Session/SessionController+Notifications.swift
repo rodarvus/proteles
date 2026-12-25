@@ -84,7 +84,11 @@ public extension SessionController {
     /// Run GMCP-driven notification checks after a packet is applied. One entry
     /// point (called unconditionally) so `dispatchGMCP` stays branch-light; the
     /// per-package gating lives here.
+    ///
+    /// Nothing before the character is in the game: the vitals sent while one
+    /// is being created read as nearly dead (#126).
     func checkGMCPNotifications(package: String, json: String) async {
+        guard seenCharInGame else { return }
         await checkHPNotifications()
         if package.lowercased() == "comm.quest" { checkQuestReady(json) }
     }

@@ -262,6 +262,11 @@ extension ContentView {
             .overlay(alignment: .topTrailing) {
                 FloatingPanelLayer(store: layout) { kind in panelContent(kind) }
             }
+            LoginQuestionView(
+                live: live,
+                palette: theme.palette,
+                font: MudOutputView.font(name: outputFontName, size: CGFloat(outputFontSize))
+            )
             CommandInputView(
                 onSubmit: { command in Task { try? await session.send(command) } },
                 onSubmitBatch: sendBatch,

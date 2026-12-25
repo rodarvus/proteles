@@ -10,7 +10,7 @@ import Testing
 /// user's live check.
 @Suite("MudAppCore — the shared session glue")
 struct MudAppCoreTests {
-    @Test("AppSession builds the session stack and registers the 14 native plugins")
+    @Test("AppSession builds the session stack and registers the 15 native plugins")
     @MainActor
     func appSessionBuilds() async throws {
         let app = AppSession(providers: .init(dialog: nil, clipboard: nil, miniWindowMenu: nil))
@@ -19,10 +19,10 @@ struct MudAppCoreTests {
         var count = 0
         for _ in 0..<200 {
             count = await engine.nativePluginListing().count
-            if count == 14 { break }
+            if count == 15 { break }
             try await Task.sleep(for: .milliseconds(10))
         }
-        #expect(count == 14)
+        #expect(count == 15)
     }
 
     @Test("Network states map to the status bar's connection states")

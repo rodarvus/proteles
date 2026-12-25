@@ -75,7 +75,9 @@ extension SessionController {
             await refreshGroupSnapshot()
         }
 
+        let autologinPhase = autologin?.phase
         await advanceAutologin(newLines: output.lines)
+        updateLoginQuestion(newLines: output.lines, answeredByAutologin: autologin?.phase != autologinPhase)
         await persistVariablesMeasured()
     }
 
@@ -121,7 +123,7 @@ extension SessionController {
         )
     }
 
-    private func processLines(_ lines: [Line]) async {
+    func processLines(_ lines: [Line]) async {
         let start = ContinuousClock.now
         PerformanceProbe.shared.measure(
             "session.lines.transcript",

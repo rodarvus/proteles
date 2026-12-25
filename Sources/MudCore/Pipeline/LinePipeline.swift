@@ -154,6 +154,26 @@ public struct LinePipeline {
         lineBuilder.pendingText + ansi.pendingText
     }
 
+    /// The line being assembled, with its colours, as it would be if it ended
+    /// now; nil when there is none. Nothing changes by looking.
+    public var unfinishedLine: Line? {
+        guard !pendingLineText.isEmpty else { return nil }
+        var ansi = ansi
+        var builder = lineBuilder
+        var line: Line?
+        ansi.flush { event in builder.consume(event) { line = $0 } }
+        builder.flush { line = $0 }
+        return line
+    }
+
+    /// End the line being assembled now (``LineBuilder/settle(emit:)``).
+    public mutating func settleUnfinishedLine() -> Line? {
+        var line: Line?
+        ansi.flush { event in lineBuilder.consume(event) { line = $0 } }
+        lineBuilder.settle { line = $0 }
+        return line
+    }
+
     /// Process one chunk of wire bytes and return everything produced.
     /// Throws only if the MCCP stream is corrupted (which the caller
     /// usually treats as a fatal session error).
@@ -291,16 +311,10 @@ public struct LinePipeline {
         case .subnegotiation(let option, let payload):
             handleSubnegotiation(option: option, payload: payload, into: &output)
         case .command(let byte):
-            // `IAC GA` (Go-Ahead) marks a prompt boundary: the server has
-            // finished and it's the client's turn. Aardwolf sends GA after
-            // every prompt (we never negotiate SUPPRESS-GO-AHEAD), and prompts
-            // arrive with no trailing newline. Flushing the pending line here
-            // makes a prompt always its *own* `Line` instead of gluing onto the
-            // following server output — so anchored triggers (`^…$`) fire
-            // reliably without us rewriting the player's server-side prompt to
-            // end in `%c` (the invasive trick aard_prompt_fixer used; D-35).
-            // `IAC EOR` would mean the same, but we don't negotiate the EOR
-            // option, so it never arrives — GA is the live signal.
+            // `IAC GA` (Go-Ahead) marks the end of a prompt, where a server
+            // sends it: end the line there. Aardwolf doesn't (none in 150
+            // recordings), so its prompts are kept apart by ``PromptFixer``
+            // instead (D-151, taking back part of D-35).
             if byte == TelnetCommand.ga {
                 drainPending(into: &output.lines)
             }

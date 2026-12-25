@@ -62,10 +62,15 @@
         /// The base output font: the named family if available, else the system
         /// monospaced font. Bold/italic variants derive from this in the builder.
         private var baseFont: NSFont {
-            if !fontName.isEmpty, let named = NSFont(name: fontName, size: fontSize) {
+            Self.font(name: fontName, size: fontSize)
+        }
+
+        /// The output's font for these settings, for text shown beside it.
+        public static func font(name: String, size: CGFloat) -> NSFont {
+            if !name.isEmpty, let named = NSFont(name: name, size: size) {
                 return named
             }
-            return .monospacedSystemFont(ofSize: fontSize, weight: .regular)
+            return .monospacedSystemFont(ofSize: size, weight: .regular)
         }
 
         /// Number of lines kept in the live-tail pane (the Mudlet-style split

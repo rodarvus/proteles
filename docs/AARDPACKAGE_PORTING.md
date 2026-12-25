@@ -53,7 +53,7 @@ Legend: ✅ done · 🔨 build (Phase A/B) · 🎨 reimplement-differently (nati
 | aard_ASCII_map | ✅ done | native `AsciiMap` |
 | aard_channels_fiendish | ✅ done (core) | chat capture is native via GMCP `comm.channel` (`ChatStore` #30 — cleaner than the reference's text-trigger scraping); miniwindow replaced by the native Chat panel (#31); `ChatEcho` (#30) declutters main + mutes. Live evidence shows e.g. `claninfo` already arrives via `comm.channel`. Refinements deferred (see below). |
 | aard_group_monitor_gmcp | ✅ done (core) | covered by the native Info-panel group section (#33): members + level + HP/MP/MV bars + here-indicator. Miniwindow replaced by the native panel. Display refinements deferred to the UI revamp (see below). |
-| aard_prompt_fixer | ✅ done (native, ⏳ live) | **dropped the plugin**; replaced with the protocol-correct native fix (D-35): `LinePipeline` flushes the pending line on `IAC GA` so a prompt is always its own `Line` and anchored triggers fire — no server-side prompt rewrite. Live-verify GA presence + rendering (batch). |
+| aard_prompt_fixer | ✅ done (native, live-verified 2026-12-25) | `PromptFixer` (D-151): asks for the prompts on entering the game and adds the missing `%c`. The first answer (D-35, ending a prompt at `IAC GA`) never worked: Aardwolf sends no `GA` |
 | Aardwolf_Tick_Timer | ✅ done (native, ⏳ live) | `TickTimer` **NativePlugin** (D-36): `comm.tick` → `updateTick` effect → status-bar "Next tick: N" via `TimelineView`. Fixed 30s, unclamped (matches reference). Per-world **enable/disable** persists via `NativePluginStore` + Plugins window (drops the miniwindow + mode-toggle commands); self-hides when disabled/disconnected. Live-verify cadence/format (batch). |
 | aard_inventory_serials | 🧩 bundle w/ dinv | serial #s in inventory output. Both this and dinv consume Aardwolf's `invdata`/objectID stream (dinv_items.lua parses `invdata`), so the **work is bundled into the dinv finale** — they stay separate, useful plugins, but share the invdata-capture machinery. Not a Phase-A line-rewrite. |
 | aard_soundpack | ✅ done (#10, D-109) | native soundpack engine (`AVAudioPlayer` for volume+pan; a `NativePlugin` matching the event lines), driven by `Settings/soundpack.json`. Ships **bundled CC0 cues** — the GPLv3 default `.wav`s (`submodules/aardwolfclientpackage/COPYING.txt`) are **not** bundled, so there's no GPL exposure (#11 resolved); a user can still BYO a sounds dir. The remote `!!SOUND(url)` download is **dropped** (security). |
@@ -198,10 +198,9 @@ Per the user's decision, live/interactive MUD verification is **batched** rather
 than per-plugin. Each item below passed unit tests + the four gates; confirm
 behaviour against the live MUD (and a session transcript) in one pass:
 
-- **`aard_prompt_fixer` → GA prompt boundary (D-35):** confirm Aardwolf sends
-  `IAC GA` after prompts (recordings are MCCP2-compressed, so not greppable
-  offline); confirm prompts render as their own lines, anchored triggers fire,
-  and autologin still matches the name/password prompts.
+- **`aard_prompt_fixer` → `PromptFixer` (D-151):** log in with a character
+  whose prompt has no `%c`; the note appears, the prompt ends its line, and
+  `dinv build confirm` completes.
 - **`Aardwolf_Tick_Timer` → `comm.tick` (D-36):** confirm Aardwolf broadcasts
   `comm.tick` each tick (cadence ≈ 30s) and the "Next tick: N" status-bar
   countdown reads correctly (resets on each tick).
