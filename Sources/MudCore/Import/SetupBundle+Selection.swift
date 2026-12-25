@@ -12,7 +12,10 @@ extension SetupBundle {
     }
 
     /// The `Settings/` files that travel; the Mac's own preferences don't.
-    static let settingsFiles: Set = ["worlds.json", "plugin-library.json", "coreFeatures.json", "themes.json"]
+    static let settingsFiles: Set = [
+        "worlds.json", "plugin-library.json", "coreFeatures.json", "themes.json",
+        "soundpack.json", "notification-rules.json", "notification-switches.json"
+    ]
     /// The `State/` folders whose files travel.
     static let stateFolders: Set = ["variables", "modules", "plugins", "characters"]
     /// Per-device: the keypad (iOS has the movement pad). The button bar
@@ -44,7 +47,7 @@ extension SetupBundle {
             return parts.count == 2 && settingsFiles.contains(name)
         case "Scripts":
             return !deviceScriptFiles.contains(name)
-        case "Plugins", "MapImages":
+        case "Plugins", "MapImages", "Sounds":
             return true
         case "Databases":
             if parts.count == 2 { return name == "Aardwolf.db" || name == "SnDdb.db" }
@@ -91,7 +94,15 @@ extension SetupBundle {
         return items.sorted { $0.path < $1.path }
     }
 
-    static let carriedAreas: Set = ["Settings", "Scripts", "Plugins", "Databases", "State", "MapImages"]
+    static let carriedAreas: Set = [
+        "Settings",
+        "Scripts",
+        "Plugins",
+        "Databases",
+        "State",
+        "MapImages",
+        "Sounds"
+    ]
 
     /// Not empty, not hidden, not `.`/`..`, no separators.
     private static func isPlainComponent(_ part: String) -> Bool {

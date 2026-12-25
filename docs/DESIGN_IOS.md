@@ -123,6 +123,9 @@ A new toggle has to justify itself against D-122.
   stay at the bottom, and if you were reading back you stay on that line.
 - **Haptics are light and mean something:** a tick when a button fires. They
   respect the system's settings.
+- **Sounds are a guest** (D-149): they play alongside the player's music, and
+  Silent Mode silences them. Notifications use iOS's own sound. Both are in
+  ⋯ › Settings, off until turned on.
 - **Every orientation is supported**, and every size between them (Stage
   Manager, Split View, Slide Over).
 

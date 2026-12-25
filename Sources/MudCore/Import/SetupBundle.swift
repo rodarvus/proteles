@@ -4,8 +4,9 @@ import Foundation
 /// D-142): an Apple Archive whose paths mirror the data home, holding the
 /// worlds (without passwords), the plugin registry, scripts, plugins with
 /// their per-character data, the map, S&D's database, each character's
-/// databases, saved state and map images. Databases are closed copies made
-/// with `VACUUM INTO`. What travels is ``isCarried(_:)``.
+/// databases, saved state, map images, and sound (`SetupBundle+Sound.swift`).
+/// Databases are closed copies made with `VACUUM INTO`. What travels is
+/// ``isCarried(_:)``.
 ///
 /// Inside the archive:
 /// ```
@@ -40,7 +41,9 @@ public enum SetupBundle {
         public var fileCount: Int
         public var byteCount: Int64
 
-        public static let currentVersion = 1
+        /// 2 added sound (I9): an app that knows only 1 asks to be updated
+        /// instead of refusing a file it doesn't expect.
+        public static let currentVersion = 2
 
         public init(
             exportedAt: Date,
@@ -107,11 +110,16 @@ public enum SetupBundle {
             bytes += Int64((try? destination.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         }
 
+        // The device's own copy of the switches, if it has one, is last
+        // import's; the preferences are the truth.
+        let hadSwitches = items.contains { $0.path == notificationSwitchesPath }
+        let wroteSwitches = try writeNotificationSwitches(from: home, into: content)
+
         let manifest = Manifest(
             exportedAt: now,
             worlds: worldNames(in: content),
             characters: characters(in: items.map(\.path)),
-            fileCount: items.count,
+            fileCount: items.count + (wroteSwitches && !hadSwitches ? 1 : 0),
             byteCount: bytes
         )
         try encodedManifest(manifest).write(to: staging.appendingPathComponent(manifestName))

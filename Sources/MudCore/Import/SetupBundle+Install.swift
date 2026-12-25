@@ -6,6 +6,9 @@ public extension SetupBundle {
         /// Where the replaced files were moved, or nil if there were none.
         public let backup: URL?
         public let fileCount: Int
+        /// Whether the setup carried sound settings; the app then takes up
+        /// the notification rules and switches it installed.
+        public let carriedSound: Bool
     }
 
     /// Installs a staged setup into the data home `home`: a wholesale
@@ -13,7 +16,8 @@ public extension SetupBundle {
     /// moves to `Backups/setup-<time>/`, keeping its path and its SQLite
     /// sidecars; then the setup's files are copied in. What the setup never
     /// carries stays: recordings, the keypad, the command history, the
-    /// Mac-only preferences, passwords.
+    /// Mac-only preferences, passwords. So does the device's sound, when the
+    /// setup carries none (``isSound(_:)``).
     ///
     /// A character folder in the file goes into every folder of the device
     /// with that name in any capitals (`darkstar` into `DarkStar`), or a new
@@ -28,7 +32,9 @@ public extension SetupBundle {
         now: Date = Date(),
         fileManager: FileManager = .default
     ) throws -> Installed {
+        let carriesSound = staged.paths.contains(where: isSound)
         let replaced = items(in: home, fileManager: fileManager).map(\.path)
+            .filter { carriesSound || !isSound($0) }
         let backup = try moveAside(replaced, in: home, now: now, fileManager: fileManager)
         var installed = 0
         for path in staged.paths {
@@ -46,7 +52,7 @@ public extension SetupBundle {
                 installed += 1
             }
         }
-        return Installed(backup: backup, fileCount: installed)
+        return Installed(backup: backup, fileCount: installed, carriedSound: carriesSound)
     }
 
     /// Where `path` goes under `home`: its character folder resolved to every

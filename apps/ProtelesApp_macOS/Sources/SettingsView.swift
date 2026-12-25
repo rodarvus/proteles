@@ -1,4 +1,5 @@
 import AppKit
+import MudAppCore
 import MudCore
 import MudUI
 import SwiftUI
@@ -492,6 +493,7 @@ private struct NotificationsSettingsView: View {
     @AppStorage("notifyOnTells") private var notifyOnTells = true
     @AppStorage("notifyOnMention") private var notifyOnMention = true
     @AppStorage("notifyWhenFocused") private var notifyWhenFocused = false
+    @AppStorage(NotificationRulesStorage.key) private var rulesData = Data()
 
     var body: some View {
         Form {
@@ -508,8 +510,11 @@ private struct NotificationsSettingsView: View {
                 Toggle("My name mentioned on a channel", isOn: $notifyOnMention)
             }
             .disabled(!notificationsEnabled)
-            NotificationRulesSection()
-                .disabled(!notificationsEnabled)
+            NotificationRulesSection(rules: Binding(
+                get: { .decoded(from: rulesData) },
+                set: { rulesData = $0.encoded }
+            ))
+            .disabled(!notificationsEnabled)
             Section("Delivery") {
                 Toggle("Also notify while Proteles is in focus", isOn: $notifyWhenFocused)
                     .help("By default notifications are suppressed while Proteles is active")

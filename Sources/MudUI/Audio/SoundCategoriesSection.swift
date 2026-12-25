@@ -53,10 +53,12 @@ public struct SoundCategoriesSection: View {
                     Slider(value: volume(category), in: 0...100, step: 5) { editing in
                         if !editing { onCommit() }
                     }
+                    .accessibilityLabel("\(SoundCategoryText.title(for: category)) volume")
                     .frame(maxWidth: 180)
                     Text("\(config.volume(for: category))%")
                         .monospacedDigit()
-                        .frame(width: 44, alignment: .trailing)
+                        .fixedSize()
+                        .frame(minWidth: 44, alignment: .trailing)
                 }
             }
         }
@@ -73,7 +75,12 @@ public struct SoundCategoriesSection: View {
                 if let cue = row.cue { preview(cue) }
             } label: {
                 Image(systemName: "play.fill")
+                #if os(iOS)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+                #endif
             }
+            .accessibilityLabel("Play \(row.event)")
             .buttonStyle(.borderless)
             .disabled(row.cue == nil)
             .help(row.cue == nil ? row.silentReason : "Play \(row.event)")

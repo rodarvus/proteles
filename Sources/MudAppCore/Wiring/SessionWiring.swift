@@ -85,6 +85,7 @@ public struct SessionWiring: ViewModifier {
             }
             .task {
                 // Render soundpack/plugin cues (#10) — AVAudioPlayer one-shots.
+                live.cuePlayer.onNote = { note in Task { await session.recordNote(note) } }
                 for await cue in session.soundCues {
                     live.cuePlayer.play(cue)
                 }

@@ -136,11 +136,47 @@ final class AccessibilityAuditTests: XCTestCase {
         }
     }
 
+    /// The Settings sheet (I9), with its Categories screen.
+    ///
+    /// The Dynamic Type audit enlarges the text and looks at each row again.
+    /// A row that this scrolls out of sight is reported as not growing, so the
+    /// sheet opens with notifications off, where its rows fit, and the long
+    /// Categories list skips that one audit. Contrast waits for #111, as on
+    /// the world list: every colour here is the system's, and its grey
+    /// section headings only nearly pass.
+    @MainActor
+    func testSettingsSheetPassesAudit() throws {
+        let app = launchWithControlsShowing("-notificationsEnabled", "NO")
+        app.buttons["session-menu"].tap()
+        XCTAssertTrue(app.buttons["settings-sheet"].waitForExistence(timeout: 5))
+        app.buttons["settings-sheet"].tap()
+        XCTAssertTrue(app.buttons["sheet-close"].firstMatch.waitForExistence(timeout: 5))
+        try auditSheet(app, for: .all.subtracting(.contrast))
+        app.buttons["Categories"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Categories"].waitForExistence(timeout: 5))
+        try auditSheet(app, for: .all.subtracting([.contrast, .dynamicType]))
+    }
+
+    /// Every audit, but for Dynamic Type in the system's own bars, and issues
+    /// tied to no element.
+    @MainActor
+    private func auditSheet(
+        _ app: XCUIApplication, for types: XCUIAccessibilityAuditType
+    ) throws {
+        Thread.sleep(forTimeInterval: 0.5)
+        let bars = app.navigationBars.allElementsBoundByIndex.map(\.frame)
+        try app.performAccessibilityAudit(for: types) { issue in
+            guard let element = issue.element else { return true }
+            guard issue.auditType == .dynamicType else { return false }
+            return bars.contains { $0.contains(element.frame) }
+        }
+    }
+
     /// The session screen with the software keyboard put away, so groups
     /// anchored at the bottom (the phone's defaults) show.
     @MainActor
-    private func launchWithControlsShowing() -> XCUIApplication {
-        let app = launch("-ProtelesUITestSessionScreen")
+    private func launchWithControlsShowing(_ extra: String...) -> XCUIApplication {
+        let app = launch(["-ProtelesUITestSessionScreen"] + extra)
         XCTAssertTrue(app.textFields["command-field"].waitForExistence(timeout: 15))
         let hide = app.buttons["Hide keyboard"]
         if hide.exists, hide.isHittable { hide.tap() }
@@ -155,6 +191,11 @@ final class AccessibilityAuditTests: XCTestCase {
     /// Launch without connecting (`-ProtelesUITest`), plus `extra`.
     @MainActor
     private func launch(_ extra: String...) -> XCUIApplication {
+        launch(extra)
+    }
+
+    @MainActor
+    private func launch(_ extra: [String]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-ProtelesUITest"] + extra
         app.launch()

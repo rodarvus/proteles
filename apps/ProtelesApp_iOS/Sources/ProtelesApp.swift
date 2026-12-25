@@ -5,7 +5,14 @@ import SwiftUI
 /// commands. Crude by design; the later phases shape it.
 @main
 struct ProtelesApp: App {
-    @State private var model = ClientModel()
+    @State private var model: ClientModel
+
+    init() {
+        // iOS ends the connection soon after the app leaves the screen, so
+        // notifications mostly come while it's in use: on unless turned off.
+        UserDefaults.standard.register(defaults: ["notifyWhenFocused": true])
+        _model = State(initialValue: ClientModel())
+    }
 
     var body: some Scene {
         WindowGroup {

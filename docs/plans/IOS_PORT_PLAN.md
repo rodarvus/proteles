@@ -917,6 +917,9 @@ numbering: I7 and I8 run before I6. The numbers stay because the issues
   they earn their keep.
   *Exit:* sounds behave like a good iOS citizen — nothing is lost to an
   interruption, and Proteles never fights another app for the audio session.
+  *Built as D-149* (`I9_AUDIO_PROPOSAL.md`): the manners, and what they needed
+  to matter, since iOS shipped no sounds and no way to turn any on. App
+  Intents are left out.
 
   **Deferred with §1.6, re-openable as written in v0.3 if a VI player appears:**
   the closed-loop VO announcement queue

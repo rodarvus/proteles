@@ -74,6 +74,10 @@ final class SetupImportFlow {
             }
         }.value
         await model.worlds.load()
+        if let installed = try? result.get(), installed.carriedSound {
+            if let home = try? ProtelesPaths.home() { ImportedSound.adopt(from: home, into: .standard) }
+            await model.session.reloadNativePluginConfig(id: SoundSettingsModel.pluginID)
+        }
         completedImports += 1
         switch result {
         case .success(let installed):
@@ -160,7 +164,8 @@ struct SetupImportPresenter: ViewModifier {
                     ? ""
                     : " Proteles disconnects first."
                 Text(SetupImportFlow.summary(staged.manifest)
-                    + " This device's worlds, scripts, plugins, map and databases are replaced; "
+                    + " This device's worlds, scripts, plugins, map, databases and any sound "
+                    + "settings in the file are replaced; "
                     + "the current ones are kept as a backup. Your Mac's buttons come too, and its "
                     + "macros become a Macros page of buttons. Passwords stay on the Mac."
                     + disconnect)

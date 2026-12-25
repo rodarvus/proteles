@@ -63,10 +63,13 @@ struct SetupBundleTests {
             "Scripts/Alpha/buttonBar.json",
             "Plugins/p/p.xml", "Plugins/p/data/Alpha/state.db", "Databases/Aardwolf.db", "Databases/SnDdb.db",
             "Databases/Alpha/dinv.db", "Databases/Alpha/Aardwolf-personal.db", "State/variables/W.json",
-            "State/modules/W.json", "State/characters/alpha.json", "State/bigmaps.json", "MapImages/grass.png"
+            "State/modules/W.json", "State/characters/alpha.json", "State/bigmaps.json",
+            "MapImages/grass.png",
+            "Settings/soundpack.json", "Settings/notification-rules.json",
+            "Settings/notification-switches.json", "Sounds/tell.wav", "Sounds/saved/x.wav"
         ]
         let left = [
-            "Settings/preferences.json", "Settings/notification-rules.json", "Scripts/Alpha/keypad.json",
+            "Settings/preferences.json", "Settings/speech.json", "Scripts/Alpha/keypad.json",
             "Databases/Alpha/dinv.backup-2026.db",
             "Databases/Alpha/dinv.db.bak-1",
             "Databases/Alpha/backup/dinv.db", "Databases/Backups/map/Aardwolf.db",
@@ -74,7 +77,7 @@ struct SetupBundleTests {
             "Databases/leveldb.db", "Databases/Aardwolf-premigration-backup.db", "State/history/W.json",
             "State/chat.sqlite", "State/scrollback.sqlite", "State/variables/W.json.sb-1-ab",
             "Recordings/r.log",
-            "Sounds/x.wav", "Backups/x.json", "Plugins/p/.DS_Store", "Scripts/../Settings/worlds.json"
+            "Sounds/.hidden", "Backups/x.json", "Plugins/p/.DS_Store", "Scripts/../Settings/worlds.json"
         ]
         for path in carried {
             #expect(SetupBundle.isCarried(path), "\(path) should travel")
@@ -194,8 +197,9 @@ struct SetupBundleTests {
         #expect(throws: SetupBundle.BundleError.notASetupFile) {
             try SetupBundle.stage(self.craft(manifest: self.manifest(format: "protelesmap"), files: worlds))
         }
-        #expect(throws: SetupBundle.BundleError.newerVersion(2)) {
-            try SetupBundle.stage(self.craft(manifest: self.manifest(version: 2), files: worlds))
+        let newer = SetupBundle.Manifest.currentVersion + 1
+        #expect(throws: SetupBundle.BundleError.newerVersion(newer)) {
+            try SetupBundle.stage(self.craft(manifest: self.manifest(version: newer), files: worlds))
         }
         #expect(throws: SetupBundle.BundleError.unexpected("Recordings/r.log")) {
             try SetupBundle.stage(self.craft(

@@ -6,6 +6,18 @@ import AVFoundation
 import MudCore
 import os
 
+/// What the cue player needs of a sound: `AVAudioPlayer`, or a test's own.
+@MainActor
+protocol CueSound: AnyObject {
+    var volume: Float { get set }
+    var pan: Float { get set }
+    var delegate: (any AVAudioPlayerDelegate)? { get set }
+    func play() -> Bool
+    func stop()
+}
+
+extension AVAudioPlayer: CueSound {}
+
 /// The app's one cue player (#10): consumes ``SessionController/soundCues``
 /// (`.playSound` effects from the Soundpack plugin, the compat shim, and the
 /// S&D host) and renders each as an `AVAudioPlayer` one-shot. This is the
@@ -33,14 +45,26 @@ import os
 /// same event inside 0.25 s is dropped, and at five sounds playing the oldest
 /// is stopped for the new one. The policy is MudCore's; this player only
 /// reports what starts and finishes.
+///
+/// On iOS the sounds mix with other apps' and follow Silent Mode
+/// (`AudioSessionObserver`, I9), and tiers 4 and 5 don't exist: a
+/// notification's `Default` is iOS's own sound, on the banner
+/// (``NotificationController``).
 @MainActor
 public final class CuePlayerController: NSObject, AVAudioPlayerDelegate {
     private static let log = Logger(subsystem: "com.proteles", category: "CuePlayer")
 
+    /// Transcript notes: what played, and why a cue didn't (I9). Set by
+    /// ``SessionWiring``.
+    public var onNote: ((String) -> Void)?
+    /// Repeats dropped since the last note, told with the next one: a
+    /// spellup's burst is one note, not sixty.
+    private var repeatsDropped = 0
+
     /// Players retained until they report finished (AVAudioPlayer stops when
     /// released, so fire-and-forget needs the strong reference), keyed by the
     /// governor's playback ID.
-    private var active: [CueGovernor.PlaybackID: AVAudioPlayer] = [:]
+    private var active: [CueGovernor.PlaybackID: any CueSound] = [:]
     /// Player → playback ID, for the finish callback.
     private var playbackIDs: [ObjectIdentifier: CueGovernor.PlaybackID] = [:]
     private var governor = CueGovernor()
@@ -50,15 +74,52 @@ public final class CuePlayerController: NSObject, AVAudioPlayerDelegate {
     /// finish callback here, and the alerts are short.
     private static let systemAlertSlot: Duration = .seconds(1)
 
-    override public init() {
+    /// Opens a sound file; tests supply their own.
+    private let open: (URL) -> (any CueSound)?
+    #if os(iOS)
+        private let audioSession = AudioSessionObserver()
+    #endif
+
+    override public convenience init() {
+        self.init { try? AVAudioPlayer(contentsOf: $0) }
+    }
+
+    init(open: @escaping (URL) -> (any CueSound)?) {
+        self.open = open
         super.init()
+        #if os(iOS)
+            audioSession.onInterrupted = { [weak self] in self?.stopAll(because: $0) }
+        #endif
+    }
+
+    /// How many sounds hold a slot.
+    var playingCount: Int {
+        governor.playingCount
+    }
+
+    /// Stop every sound and free its slot: the system took the audio away,
+    /// and a stopped player never reports that it finished.
+    func stopAll(because reason: String) {
+        guard !active.isEmpty else { return }
+        let stopped = active.count
+        for id in active.keys.sorted() {
+            stop(id)
+            governor.finished(id)
+        }
+        note("\(stopped) stopped: \(reason)")
+    }
+
+    private func note(_ text: String) {
+        let dropped = repeatsDropped > 0 ? " (\(repeatsDropped) repeats skipped before it)" : ""
+        repeatsDropped = 0
+        onNote?("sound: " + text + dropped)
     }
 
     public func play(_ cue: SoundCue) {
         guard cue.volume > 0 else { return }
         switch governor.admit(cue, at: ProcessInfo.processInfo.systemUptime) {
         case .drop:
-            Self.log.debug("cue \(cue.event ?? cue.file, privacy: .public) dropped: repeated inside the gap")
+            repeatsDropped += 1
             return
         case .playReplacing(let oldest):
             stop(oldest)
@@ -67,27 +128,48 @@ public final class CuePlayerController: NSObject, AVAudioPlayerDelegate {
         }
         let id = nextPlaybackID
         nextPlaybackID += 1
+        let name = cue.event.map { "\($0) (\(cue.file))" } ?? cue.file
         let isAlert = cue.file == SoundCue.systemAlertFile
         guard let url = isAlert ? Self.userAlertSoundURL() : Self.resolve(cue.file) else {
             if isAlert {
                 playUserAlert()
                 holdSlot(id, for: Self.systemAlertSlot)
+                note("\(name) played by the system")
             } else if playSystemFallback(for: cue.file) {
                 holdSlot(id, for: Self.systemAlertSlot)
+                note("\(name) has no file; a system alert played")
+            } else {
+                note("\(name) has no file; nothing played")
             }
             return
         }
-        guard let player = try? AVAudioPlayer(contentsOf: url) else {
-            Self.log.debug("cue \(cue.file, privacy: .public) unplayable at \(url.path, privacy: .public)")
+        guard let player = open(url) else {
+            note("\(name) couldn't be opened")
             return
         }
         player.volume = Float(cue.volume)
         player.pan = Float(cue.pan)
         player.delegate = self
+        // Counted only once it plays: a sound the system refuses never
+        // reports that it finished, and would hold its slot.
+        guard start(player) else {
+            note("\(name) refused by the system")
+            return
+        }
         active[id] = player
         playbackIDs[ObjectIdentifier(player)] = id
         governor.started(id)
-        player.play()
+        note("\(name) played")
+    }
+
+    private func start(_ player: any CueSound) -> Bool {
+        if player.play() { return true }
+        #if os(iOS)
+            AudioSessionObserver.reactivate()
+            return player.play()
+        #else
+            return false
+        #endif
     }
 
     /// Stop a playing cue the governor chose to replace. `stop()` sends no

@@ -19,6 +19,7 @@ struct SessionScreen: View {
     let onLeave: () -> Void
     @State private var showsWorlds = false
     @State private var showsDiagnostics = false
+    @State private var showsSettings = false
     /// The Mac's Scripts and Plugins screens, as sheets (I8, D-142).
     @State private var showsScripts = false
     @State private var showsPlugins = false
@@ -121,6 +122,9 @@ struct SessionScreen: View {
         .sheet(isPresented: $showsDiagnostics) {
             DiagnosticsView(model: model)
         }
+        .sheet(isPresented: $showsSettings) {
+            SettingsSheet(session: model.session, cuePlayer: live.cuePlayer)
+        }
         // Page-sized: room on an iPad for the list beside its editor.
         .sheet(isPresented: $showsScripts) {
             ScriptsView(model: model.appSession.scripts)
@@ -163,6 +167,12 @@ struct SessionScreen: View {
                 } label: {
                     Label("Worlds", systemImage: "globe")
                 }
+                Button {
+                    showsSettings = true
+                } label: {
+                    Label("Settings", systemImage: "gearshape")
+                }
+                .accessibilityIdentifier("settings-sheet")
                 Button {
                     showsDiagnostics = true
                 } label: {

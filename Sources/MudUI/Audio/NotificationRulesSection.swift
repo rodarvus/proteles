@@ -1,13 +1,12 @@
-import MudAppCore
 import MudCore
 import SwiftUI
 
-/// Preferences ▸ Notifications — the custom-rule editor (#14). Phase-2 keyword /
-/// channel rules plus phase-3 regex keywords, low-HP and quest-ready triggers,
-/// per-rule sound, and optional title/body templates. Persisted as JSON in
-/// UserDefaults.
-struct NotificationRulesSection: View {
-    @AppStorage(NotificationRulesStorage.key) private var rulesData = Data()
+/// The notification-rule editor (#14), in the Mac's Preferences ▸
+/// Notifications and iOS's Settings (I9). Phase-2 keyword / channel rules plus
+/// phase-3 regex keywords, low-HP and quest-ready triggers, per-rule sound,
+/// and optional title/body templates. The host stores the rules.
+public struct NotificationRulesSection: View {
+    @Binding private var rules: [NotificationRule]
     @State private var draftKind: DraftKind = .keyword
     @State private var draftText = ""
     @State private var draftPercent = 25
@@ -33,12 +32,12 @@ struct NotificationRulesSection: View {
         }
     }
 
-    private var rules: [NotificationRule] {
-        .decoded(from: rulesData)
+    public init(rules: Binding<[NotificationRule]>) {
+        _rules = rules
     }
 
     private func setRules(_ rules: [NotificationRule]) {
-        rulesData = rules.encoded
+        self.rules = rules
     }
 
     /// A binding over one field of the rule with `id`, writing the whole set back.
@@ -57,7 +56,7 @@ struct NotificationRulesSection: View {
         )
     }
 
-    var body: some View {
+    public var body: some View {
         Section("Custom rules") {
             if rules.isEmpty {
                 Text("Add a keyword/regex (any output line), a channel, a low-HP alert, or quest-ready.")
@@ -89,7 +88,7 @@ struct NotificationRulesSection: View {
     private func ruleRow(_ rule: NotificationRule) -> some View {
         DisclosureGroup {
             Picker("Sound", selection: field(rule, \.sound)) {
-                ForEach(NotificationRule.Sound.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                ForEach(Self.sounds(for: rule), id: \.self) { Text($0.displayName).tag($0) }
             }
             if case .keyword = rule.trigger {
                 Toggle("Match as regular expression", isOn: field(rule, \.regex))
@@ -107,35 +106,61 @@ struct NotificationRulesSection: View {
                 "Body (optional, tokens: {line} {player} {channel} {percent})",
                 text: field(rule, \.bodyTemplate)
             )
+            #if os(iOS)
+                // Not in the row, where a finger aiming for the arrow that
+                // opens the rule could delete it.
+                Button("Delete Rule", role: .destructive) { delete(rule) }
+            #endif
         } label: {
             HStack {
-                Toggle("", isOn: field(rule, \.enabled)).labelsHidden()
+                Toggle(rule.displayLabel, isOn: field(rule, \.enabled)).labelsHidden()
                 Text(rule.displayLabel).lineLimit(1)
                 Spacer()
-                Button(role: .destructive) {
-                    setRules(rules.filter { $0.id != rule.id })
-                } label: {
-                    Image(systemName: "trash")
-                }
-                .buttonStyle(.borderless)
+                #if os(macOS)
+                    Button(role: .destructive) { delete(rule) } label: {
+                        Image(systemName: "trash")
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Delete \(rule.displayLabel)")
+                #endif
             }
         }
     }
 
+    private func delete(_ rule: NotificationRule) {
+        setRules(rules.filter { $0.id != rule.id })
+    }
+
+    /// The sounds a rule can choose. The named ones are macOS's own: iOS
+    /// doesn't have them, so it offers Default and Silent, and keeps showing a
+    /// Mac choice a rule arrived with (which plays as Default there).
+    static func sounds(for rule: NotificationRule) -> [NotificationRule.Sound] {
+        #if os(iOS)
+            let choices: [NotificationRule.Sound] = [.default, .silent]
+            return choices.contains(rule.sound) ? choices : choices + [rule.sound]
+        #else
+            NotificationRule.Sound.allCases
+        #endif
+    }
+
     private var addRow: some View {
         HStack {
-            Picker("", selection: $draftKind) {
+            Picker("Kind of rule", selection: $draftKind) {
                 ForEach(DraftKind.allCases) { Text($0.title).tag($0) }
             }
             .labelsHidden().fixedSize()
             if draftKind.needsText {
                 TextField(draftKind == .channel ? "channel name" : "text to match", text: $draftText)
                     .onSubmit(addDraft)
+                    .autocorrectionDisabled()
+                #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                #endif
             } else if draftKind == .hpBelow {
                 // A compact value label + bare stepper arrows — a string-label
                 // Stepper is wide and pushed "Add" off the right edge.
                 Text("\(draftPercent)%").monospacedDigit().frame(width: 40, alignment: .leading)
-                Stepper("", value: $draftPercent, in: 1...99, step: 5)
+                Stepper("HP below", value: $draftPercent, in: 1...99, step: 5)
                     .labelsHidden().fixedSize()
             }
             Spacer()

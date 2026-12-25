@@ -34,6 +34,10 @@ targets:
       # bundles; a same-named file in Documents/MapImages/ overrides.
       - path: ../ProtelesApp_macOS/Resources/DefaultMapTextures
         type: folder
+      # The built-in sounds (#10, I9): CC0, the Mac app's folder; a
+      # same-named file in Documents/Sounds/ overrides.
+      - path: ../ProtelesApp_macOS/Resources/DefaultSounds
+        type: folder
     scheme:
       testTargets:
         - ProtelesApp_iOSUITests

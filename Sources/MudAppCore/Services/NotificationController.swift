@@ -33,8 +33,10 @@ public final class NotificationController: NSObject, UNUserNotificationCenterDel
         Task { @MainActor in
             self.onDeliveryOutcome?("'\(title)' presenting while frontmost (banner)")
         }
-        // No `.sound`: the banner carries none — its cue already played (S1 step 5).
-        completionHandler([.banner, .list])
+        // On the Mac the banner carries no sound: its cue already played (S1
+        // step 5). On iOS it may carry the system's own (I9).
+        completionHandler(notification.request.content.sound == nil
+            ? [.banner, .list] : [.banner, .list, .sound])
     }
 
     /// When true, post notifications even while Proteles is frontmost (the user
@@ -73,10 +75,23 @@ public final class NotificationController: NSObject, UNUserNotificationCenterDel
         }
     }
 
+    /// Whether `cue` is the banner's to play rather than the cue player's.
+    static func usesSystemSound(_ cue: SoundCue) -> Bool {
+        #if os(iOS)
+            cue.file == SoundCue.systemAlertFile || CuePlayerController.resolve(cue.file) == nil
+        #else
+            false
+        #endif
+    }
+
     /// Post a notification, honouring suppress-when-focused. The banner is
     /// silent: its sound is the notification's cue, played here when — and
     /// only when — the banner posts (S1 step 5, Q3 (a)), so it obeys the cue
     /// map's caps and playback discipline instead of being a second path.
+    ///
+    /// On iOS, `Default` is the system's notification sound, carried by the
+    /// banner, so it follows Silent Mode, Focus and the volume set for iOS
+    /// (I9, D-149). So does a rule naming a Mac sound iOS doesn't have.
     public func post(_ note: ProtelesNotification) {
         if note.suppressWhenFocused, PlatformApp.isActive, !notifyWhenFocused {
             onDeliveryOutcome?("'\(note.title)' suppressed (app focused, notifyWhenFocused off)")
@@ -85,7 +100,13 @@ public final class NotificationController: NSObject, UNUserNotificationCenterDel
         let content = UNMutableNotificationContent()
         content.title = note.title
         content.body = note.body
-        if let cue = note.cue { playCue(cue) }
+        if let cue = note.cue {
+            if Self.usesSystemSound(cue) {
+                content.sound = .default
+            } else {
+                playCue(cue)
+            }
+        }
         let request = UNNotificationRequest(
             identifier: UUID().uuidString, content: content, trigger: nil
         )
