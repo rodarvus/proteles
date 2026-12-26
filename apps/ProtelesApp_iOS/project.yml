@@ -72,7 +72,7 @@ targets:
         LSApplicationCategoryType: public.app-category.role-playing-games
         # One marketing version across platforms, separate build numbers (D-132).
         CFBundleShortVersionString: "0.9.0"
-        CFBundleVersion: "1"
+        CFBundleVersion: "2"
         # Show the app's Documents/ — the data home on iOS (ProtelesPaths,
         # I0b step C) — in the Files app under On My iPhone/iPad ▸ Proteles,
         # so plugins and databases can be added and recordings taken off.
@@ -122,7 +122,7 @@ targets:
         # scripts/make-appicon.swift.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         MARKETING_VERSION: "0.9.0"
-        CURRENT_PROJECT_VERSION: "1"
+        CURRENT_PROJECT_VERSION: "2"
         # Universal: iPhone and iPad.
         TARGETED_DEVICE_FAMILY: "1,2"
         IPHONEOS_DEPLOYMENT_TARGET: "26.0"
