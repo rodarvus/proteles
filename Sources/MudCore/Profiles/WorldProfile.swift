@@ -248,17 +248,26 @@ public struct AutologinPlan: Sendable, Equatable {
     public var password: String
     public var usernamePrompt: String
     public var passwordPrompt: String
+    /// Only for the connection it's given to: a reconnect after a dropped
+    /// link doesn't send it again.
+    public var isOneTime: Bool
+
+    /// Start a new character: answers the first question with `new`, once
+    /// (#127, D-153). Repeated on a reconnect, it would start another.
+    public static let newCharacter = AutologinPlan(username: "new", password: "", isOneTime: true)
 
     public init(
         username: String,
         password: String,
         usernamePrompt: String = Autologin.defaultUsernamePrompt,
-        passwordPrompt: String = Autologin.defaultPasswordPrompt
+        passwordPrompt: String = Autologin.defaultPasswordPrompt,
+        isOneTime: Bool = false
     ) {
         self.username = username
         self.password = password
         self.usernamePrompt = usernamePrompt
         self.passwordPrompt = passwordPrompt
+        self.isOneTime = isOneTime
     }
 }
 

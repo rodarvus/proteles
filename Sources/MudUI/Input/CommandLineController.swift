@@ -38,6 +38,19 @@
             }
         }
 
+        /// What the empty field asks for.
+        public enum Prompt: String, Sendable {
+            case command = "Send command..."
+            case answer = "Your answer"
+            case password = "Password"
+        }
+
+        public var prompt = Prompt.command {
+            didSet {
+                if prompt != oldValue { field?.placeholder = prompt.rawValue }
+            }
+        }
+
         /// Reads the session's echo state synchronously, at the moment of
         /// sending.
         @ObservationIgnored public var isServerEchoing: (() -> Bool)?
@@ -175,6 +188,16 @@
         /// Hide the software keyboard (the button tray comes back).
         public func dismissKeyboard() {
             field?.resignFirstResponder()
+        }
+
+        /// Bring the keyboard up.
+        public func focus() {
+            field?.becomeFirstResponder()
+        }
+
+        /// Whether nothing is typed.
+        public var hasNoText: Bool {
+            isEmpty
         }
 
         /// The player typed: end any cycle or history walk and refresh the

@@ -51,6 +51,7 @@ extension SessionController {
         connection = nil
         dinvLoaded = false // reloads on the next active char.status (e.g. reconnect)
         clearLoginQuestion()
+        resetArrival()
         seenCharInGame = false // re-gate char.status plugin broadcasts until in-game
     }
 }

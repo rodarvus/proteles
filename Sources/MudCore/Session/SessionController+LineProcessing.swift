@@ -86,6 +86,7 @@ extension SessionController {
         let feedGag = feedSetup.isListening ? await feedSetupGag(line) : false
         // One nil check per line; the reader runs only while an answer is due.
         let exitsGag = pendingExitsInquiry == nil ? false : readExitsAnswer(line)
+        let mapTypeGag = arrivalState.mapTypeReplyUntil == nil ? false : readsMapTypeReply(line)
         let (outLine, richExitsGag) = measuredRichExitsLine(
             disposition.replacement ?? line,
             source: line
@@ -95,6 +96,7 @@ extension SessionController {
             && !sndGag
             && !feedGag
             && !exitsGag
+            && !mapTypeGag
             && !omitBlank
             && !richExitsGag
             && !tagResult.gag
@@ -119,7 +121,8 @@ extension SessionController {
                 blank: omitBlank,
                 tag: tagResult.gag,
                 feedSetup: feedGag,
-                exits: exitsGag
+                exits: exitsGag,
+                mapType: mapTypeGag
             )
         )
     }
@@ -235,6 +238,7 @@ private struct LineGagReasons {
     let tag: Bool
     let feedSetup: Bool
     let exits: Bool
+    let mapType: Bool
 
     var label: String {
         [
@@ -244,7 +248,8 @@ private struct LineGagReasons {
             blank ? "blank" : nil,
             tag ? "tag" : nil,
             feedSetup ? "feedsetup" : nil,
-            exits ? "exits" : nil
+            exits ? "exits" : nil,
+            mapType ? "maptype" : nil
         ].compactMap(\.self).joined(separator: "+")
     }
 }

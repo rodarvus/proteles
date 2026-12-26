@@ -51,6 +51,7 @@ public extension SessionController {
             if await applyStyledEchoEffect(effect) { continue }
             switch effect {
             case .send(let command), .sendNoEcho(let command):
+                noteScriptSend(command)
                 await sendLines(command)
             case .execute(let command):
                 await applyExecuteEffect(command)
@@ -65,8 +66,7 @@ public extension SessionController {
                     )
                 }
             case .colourNote(let segments):
-                logTranscript(.note, segments.map(\.text).joined())
-                await recordDisplayed(Self.colourNoteLine(segments), kind: .note)
+                await appendColourNote(segments)
             case .sendGMCP(let payload):
                 await sendGMCP(payload)
             case .echoAnsi(let ansi):
@@ -111,11 +111,19 @@ public extension SessionController {
     /// (MUSHclient renders them as breaks; trailing `\n` adds no empty line).
     private func appendOutputLines(_ text: String, _ makeLine: (String) -> Line) async {
         logTranscript(.note, text)
+        if hidesStartupNotice(text) { return }
         var segments = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         if segments.count > 1, segments.last?.isEmpty == true { segments.removeLast() }
         for segment in segments {
             await recordDisplayed(makeLine(segment), kind: .note)
         }
+    }
+
+    private func appendColourNote(_ segments: [NoteSegment]) async {
+        let text = segments.map(\.text).joined()
+        logTranscript(.note, text)
+        if hidesStartupNotice(text) { return }
+        await recordDisplayed(Self.colourNoteLine(segments), kind: .note)
     }
 
     private func maybeLinkifyEffectLine(_ line: Line, enabled: Bool) -> Line {

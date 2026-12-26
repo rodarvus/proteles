@@ -189,6 +189,19 @@ Portrait, top to bottom, with the default placements:
 - **Send jumps to the newest line** (BlowTorch and MUDRammer both do this).
   You typed because you're acting now.
 
+### The way in (D-153)
+
+- **An untouched install opens on a start screen:** Create a Character or Log
+  In. Host and port stay under Connections. After that an iPhone opens on the
+  list of worlds, with Connect on each row.
+- **Questions with set answers get buttons** above the input, read from the
+  game's own text. The iPhone's keyboard steps aside for them and comes back
+  for a question that's typed. A question we can't read has no buttons.
+- **The controls and vitals appear once the character is in the game,** and the
+  keyboard goes down, so the first thing a new player can tap is the way north.
+- **Nothing on arrival that a new player can't act on:** no plugin notices, no
+  feeds offer. One question: whether to save the login they typed.
+
 ## 5. The iPad shape
 
 At a regular horizontal size class, with the default placements:
@@ -235,7 +248,7 @@ At a regular horizontal size class, with the default placements:
 | A panel | Its button on the peek rail; its badge shows news without opening | One tap |
 | Worlds, text size | The ⋯ menu | Yes |
 | Hide tag markers (on unless turned off), omit blank lines | ⋯ › Settings › Output | Yes |
-| Recordings, About, diagnostics | ⋯ › Settings; About is also on the world list | Yes |
+| Recordings, About, diagnostics | ⋯ › Settings; About is also on the start screen and the world list | Yes |
 
 ## 7. Touch controls
 

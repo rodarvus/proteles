@@ -31,6 +31,10 @@ public final class WorldsModel {
     /// Keychain (D-142).
     public private(set) var withoutPassword: Set<UUID> = []
 
+    /// Open on the list rather than inside the active world's editor (an
+    /// iPhone shows one or the other, #127).
+    @ObservationIgnored public var opensOnList = false
+
     private let store: ProfileStore
     private let credentials: CredentialStore
     /// Kept pointed at the active profile's transport so the session's
@@ -58,7 +62,7 @@ public final class WorldsModel {
     public func load() async {
         try? await store.load()
         await refresh()
-        if selectedID == nil {
+        if selectedID == nil, !opensOnList {
             selectedID = activeProfileID ?? profiles.first?.id
         }
     }
@@ -78,7 +82,7 @@ public final class WorldsModel {
         credentials.removePassword(forAccount: Autologin.passwordAccount(for: selectedID))
         try? await store.remove(id: selectedID)
         await refresh()
-        self.selectedID = activeProfileID ?? profiles.first?.id
+        self.selectedID = opensOnList ? nil : activeProfileID ?? profiles.first?.id
     }
 
     /// Mark a profile active.
@@ -121,6 +125,17 @@ public final class WorldsModel {
     public func setPassword(_ password: String, for id: UUID) {
         credentials.setPassword(password, forAccount: Autologin.passwordAccount(for: id))
         updatePasswordGaps()
+    }
+
+    /// Log `id` in as `character` from now on.
+    public func saveLogin(character: String, password: String, for id: UUID) async {
+        guard var profile = profiles.first(where: { $0.id == id }) else { return }
+        var login = profile.autologin ?? Autologin(username: "")
+        login.username = character.trimmingCharacters(in: .whitespacesAndNewlines)
+        profile.autologin = login
+        try? await store.update(profile)
+        await refresh()
+        setPassword(password, for: id)
     }
 
     private func updatePasswordGaps() {

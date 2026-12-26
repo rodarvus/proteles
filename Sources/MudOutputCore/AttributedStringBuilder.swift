@@ -21,12 +21,40 @@ import MudCore
 public struct AttributedStringBuilder {
     public let palette: ColorPalette
 
-    private let font: PlatformFont
-    private let boldFont: PlatformFont
-    private let italicFont: PlatformFont
-    private let boldItalicFont: PlatformFont
+    private let fonts: Fonts
+    /// For lines marked ``Line/fitsWidth``, when they need a smaller size.
+    private let fittedFonts: Fonts?
 
-    public init(palette: ColorPalette, font: PlatformFont) {
+    /// The four variants of one size.
+    private struct Fonts {
+        let regular: PlatformFont
+        let bold: PlatformFont
+        let italic: PlatformFont
+        let boldItalic: PlatformFont
+
+        init(_ base: PlatformFont) {
+            regular = base
+            bold = AttributedStringBuilder.font(base, withTraits: AttributedStringBuilder.boldTrait)
+            italic = AttributedStringBuilder.font(base, withTraits: AttributedStringBuilder.italicTrait)
+            boldItalic = AttributedStringBuilder.font(
+                base, withTraits: [AttributedStringBuilder.boldTrait, AttributedStringBuilder.italicTrait]
+            )
+        }
+
+        func variant(bold isBold: Bool, italic isItalic: Bool) -> PlatformFont {
+            switch (isBold, isItalic) {
+            case (false, false): regular
+            case (true, false): bold
+            case (false, true): italic
+            case (true, true): boldItalic
+            }
+        }
+    }
+
+    /// `fittedWidth`: the width the text has, for lines marked
+    /// ``Line/fitsWidth`` to be drawn small enough for (#127). Nil draws them
+    /// like any other.
+    public init(palette: ColorPalette, font: PlatformFont, fittedWidth: CGFloat? = nil) {
         self.palette = palette
         // Strip ligatures at the font level so programming fonts (Fira Code,
         // Cascadia, Monaspace, JetBrains Mono) never fuse a MUD's `==`/`->`/
@@ -35,10 +63,23 @@ public struct AttributedStringBuilder {
         // disable the features on the font itself. The bold/italic variants
         // derive from this base and inherit the setting.
         let base = Self.disablingLigatures(Self.usable(font))
-        self.font = base
-        boldFont = Self.font(base, withTraits: Self.boldTrait)
-        italicFont = Self.font(base, withTraits: Self.italicTrait)
-        boldItalicFont = Self.font(base, withTraits: [Self.boldTrait, Self.italicTrait])
+        fonts = Fonts(base)
+        fittedFonts = fittedWidth.flatMap { Self.fitted(base, width: $0) }.map(Fonts.init)
+    }
+
+    /// `font` at the size where ``Line/fittedColumns`` fit in `width`, or nil
+    /// when they already do.
+    private static func fitted(_ font: PlatformFont, width: CGFloat) -> PlatformFont? {
+        let row = String(repeating: "0", count: Line.fittedColumns)
+        let needed = (row as NSString).size(withAttributes: [.font: font]).width
+        guard width > 0, needed > width else { return nil }
+        // A hair under, so rounding can't push the last column over.
+        let size = font.pointSize * width / needed * 0.995
+        #if canImport(AppKit)
+            return PlatformFont(descriptor: font.fontDescriptor, size: size)
+        #else
+            return font.withSize(size)
+        #endif
     }
 
     /// The point size of the fallback font, matching the output view's default.
@@ -104,9 +145,11 @@ public struct AttributedStringBuilder {
         let result = NSMutableAttributedString(string: plain)
         let fullRange = NSRange(location: 0, length: (plain as NSString).length)
 
+        let fonts = line.fitsWidth ? fittedFonts ?? fonts : fonts
+
         // Default attributes for the whole line, overridden by run-level
         // attributes below.
-        result.addAttribute(.font, value: font, range: fullRange)
+        result.addAttribute(.font, value: fonts.regular, range: fullRange)
         result.addAttribute(
             .foregroundColor,
             value: PlatformColor(palette.defaultForeground),
@@ -118,7 +161,7 @@ public struct AttributedStringBuilder {
                 location: run.utf16Range.lowerBound,
                 length: run.utf16Range.count
             )
-            apply(style: run.style, to: result, range: nsRange)
+            apply(style: run.style, fonts: fonts, to: result, range: nsRange)
             if let link = run.link {
                 Self.applyLink(link, to: result, range: nsRange)
             }
@@ -131,6 +174,7 @@ public struct AttributedStringBuilder {
 
     private func apply(
         style: StyleAttributes,
+        fonts: Fonts,
         to attributed: NSMutableAttributedString,
         range: NSRange
     ) {
@@ -142,13 +186,8 @@ public struct AttributedStringBuilder {
             range: range
         )
 
-        let effectiveFont: PlatformFont = switch (style.bold, style.italic) {
-        case (false, false): font
-        case (true, false): boldFont
-        case (false, true): italicFont
-        case (true, true): boldItalicFont
-        }
-        attributed.addAttribute(.font, value: effectiveFont, range: range)
+        let font = fonts.variant(bold: style.bold, italic: style.italic)
+        attributed.addAttribute(.font, value: font, range: range)
         // No ligatures in the output: a MUD's prompts, ASCII map, and framed
         // tables are full of `==`, `->`, `<=`, `|`, `=====` that a ligature
         // font would fuse into single glyphs. Keep every glyph one cell.

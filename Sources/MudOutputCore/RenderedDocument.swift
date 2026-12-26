@@ -69,7 +69,8 @@ public struct RenderedDocument {
     /// older lines fetched before the eviction arrived mustn't bring it back.
     private var newestEvicted: LineID?
 
-    private let builder: AttributedStringBuilder
+    /// Makes the text of each line rendered from now on.
+    public var builder: AttributedStringBuilder
 
     public init(builder: AttributedStringBuilder) {
         self.builder = builder

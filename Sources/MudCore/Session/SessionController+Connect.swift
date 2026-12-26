@@ -32,7 +32,8 @@ public extension SessionController {
         quitSentAt = nil
         endedByPlayerMirror.withLock { $0 = false }
         lastEndpoint = endpoint
-        lastAutologinPlan = plan
+        // `new` must never be sent again by a reconnect (D-153).
+        lastAutologinPlan = plan?.isOneTime == true ? nil : plan
 
         try await establish(to: endpoint, autologin: plan, surfaceFailureState: true)
     }

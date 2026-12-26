@@ -40,7 +40,7 @@
         }
 
         private func configure() {
-            placeholder = "Send command..."
+            placeholder = CommandLineController.Prompt.command.rawValue
             font = UIFontMetrics(forTextStyle: .body).scaledFont(
                 for: .monospacedSystemFont(ofSize: 17, weight: .regular)
             )
@@ -355,6 +355,7 @@
             let field = CommandTextField()
             field.controller = controller
             controller.field = field
+            field.placeholder = controller.prompt.rawValue
             field.setMasked(controller.echoOff)
             Task { @MainActor in field.becomeFirstResponder() }
             return field
@@ -364,6 +365,7 @@
             if field.controller !== controller {
                 field.controller = controller
                 controller.field = field
+                field.placeholder = controller.prompt.rawValue
                 field.setMasked(controller.echoOff)
             }
         }

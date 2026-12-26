@@ -30,16 +30,29 @@ public struct Line: Sendable, Equatable {
     public let timestamp: Date
     public let text: String
     public let runs: [StyledRun]
+    /// Drawn small enough for ``fittedColumns`` to fit, where the view can:
+    /// the welcome picture on an iPhone (#127).
+    public let fitsWidth: Bool
+
+    /// The width Aardwolf draws its welcome picture for.
+    public static let fittedColumns = 80
 
     public init(
         id: LineID,
         timestamp: Date = Date(),
         text: String,
-        runs: [StyledRun] = []
+        runs: [StyledRun] = [],
+        fitsWidth: Bool = false
     ) {
         self.id = id
         self.timestamp = timestamp
         self.text = text
         self.runs = runs
+        self.fitsWidth = fitsWidth
+    }
+
+    /// This line, marked ``fitsWidth``.
+    public func fittingWidth() -> Line {
+        Line(id: id, timestamp: timestamp, text: text, runs: runs, fitsWidth: true)
     }
 }

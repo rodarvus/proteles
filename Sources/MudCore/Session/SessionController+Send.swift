@@ -53,6 +53,7 @@ public extension SessionController {
         quitSentAt = expectsCleanClose ? .now : nil
         // The question this answers goes above it (#126).
         await settleLoginQuestion()
+        noteArrivalAnswer(command)
         // Echo typed input (dimmed) so it's visible - e.g. while writing a note.
         // Suppressed when the server echoes (passwords) and for the bare
         // prompt-refresh Enter; the transcript tap is gated the same way.

@@ -13,6 +13,9 @@ public struct ConnectionManagerView: View {
     @Bindable private var model: WorldsModel
     private let onConnect: (WorldProfile) -> Void
     @Environment(\.dismiss) private var dismiss
+    #if os(iOS)
+        @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
 
     public init(
         model: WorldsModel,
@@ -26,35 +29,77 @@ public struct ConnectionManagerView: View {
         NavigationSplitView {
             List(selection: $model.selectedID) {
                 ForEach(model.profiles) { profile in
-                    WorldRow(
-                        profile: profile,
-                        isActive: profile.id == model.activeProfileID,
-                        needsPassword: model.withoutPassword.contains(profile.id)
-                    )
-                    .tag(profile.id)
+                    row(profile).tag(profile.id)
                 }
             }
             .navigationSplitViewColumnWidth(min: 180, ideal: 220)
-            .toolbar {
-                ToolbarItemGroup(placement: .primaryAction) {
-                    Button {
-                        Task { await model.addProfile() }
-                    } label: {
-                        Label("Add World", systemImage: "plus")
+            #if os(iOS)
+                .navigationTitle("Worlds")
+            #endif
+                .toolbar {
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        Button {
+                            Task { await model.addProfile() }
+                        } label: {
+                            Label("Add World", systemImage: "plus")
+                        }
+                        Button {
+                            Task { await model.removeSelected() }
+                        } label: {
+                            Label("Remove World", systemImage: "minus")
+                        }
+                        .disabled(model.selectedID == nil)
                     }
-                    Button {
-                        Task { await model.removeSelected() }
-                    } label: {
-                        Label("Remove World", systemImage: "minus")
-                    }
-                    .disabled(model.selectedID == nil)
                 }
-            }
         } detail: {
             detail
         }
         .navigationTitle("Worlds")
         .task { await model.load() }
+    }
+
+    @ViewBuilder
+    private func row(_ profile: WorldProfile) -> some View {
+        let row = WorldRow(
+            profile: profile,
+            isActive: profile.id == model.activeProfileID,
+            needsPassword: model.withoutPassword.contains(profile.id)
+        )
+        #if os(iOS)
+            // On an iPhone the list is a screen of its own: connect from it,
+            // and ⓘ, or a tap on the rest of the row, opens the editor (#127).
+            if sizeClass == .compact {
+                HStack {
+                    row
+                    Button {
+                        model.selectedID = profile.id
+                    } label: {
+                        Image(systemName: "info.circle")
+                            .font(.title3)
+                            .foregroundStyle(.tint)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Edit \(profile.name)")
+                    .accessibilityIdentifier("edit-\(profile.name)")
+                    Button("Connect") {
+                        onConnect(profile)
+                        dismiss()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .frame(minHeight: 44)
+                    .disabled(!profile.validate().isEmpty)
+                    .accessibilityLabel("Connect to \(profile.name)")
+                    .accessibilityIdentifier("connect-\(profile.name)")
+                }
+            } else {
+                row
+            }
+        #else
+            row
+        #endif
     }
 
     @ViewBuilder
@@ -98,7 +143,7 @@ private struct WorldRow: View {
                 .frame(width: 7, height: 7)
             VStack(alignment: .leading, spacing: 1) {
                 Text(profile.name.isEmpty ? "New World" : profile.name)
-                Text("\(profile.host.isEmpty ? "—" : profile.host):\(String(profile.port))")
+                Text(subtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if needsPassword {
@@ -118,6 +163,14 @@ private struct WorldRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("world-row-\(name)")
         .accessibilityLabel(axLabel)
+    }
+
+    /// On iOS, who it logs in as says more than its address.
+    private var subtitle: String {
+        #if os(iOS)
+            if let character = profile.autologin?.username, !character.isEmpty { return character }
+        #endif
+        return "\(profile.host.isEmpty ? "—" : profile.host):\(String(profile.port))"
     }
 
     private var name: String {

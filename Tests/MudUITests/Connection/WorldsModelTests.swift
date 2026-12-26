@@ -38,6 +38,38 @@ struct WorldsModelTests {
         #expect(model.withoutPassword.isEmpty)
     }
 
+    @Test("An iPhone opens on the list, not inside the active world's editor (#127)")
+    func opensOnList() async {
+        let url = temporaryStoreURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let model = WorldsModel(store: ProfileStore(url: url), credentials: InMemoryCredentialStore())
+        model.opensOnList = true
+        await model.load()
+        #expect(model.selectedID == nil)
+        await model.addProfile() // a new world does open
+        #expect(model.selectedID != nil)
+        await model.removeSelected()
+        #expect(model.selectedID == nil)
+    }
+
+    @Test("Saving a login sets the name, keeps the password out of the file, and survives a reload")
+    func savesLogin() async throws {
+        let url = temporaryStoreURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let credentials = InMemoryCredentialStore()
+        let model = WorldsModel(store: ProfileStore(url: url), credentials: credentials)
+        await model.load()
+        let id = try #require(model.activeProfileID)
+        await model.saveLogin(character: " Rowan ", password: "hunter22", for: id)
+        #expect(try !String(contentsOf: url, encoding: .utf8).contains("hunter22"))
+
+        let again = WorldsModel(store: ProfileStore(url: url), credentials: credentials)
+        await again.load()
+        let plan = try again.autologinPlan(for: #require(again.activeProfile))
+        #expect(plan == AutologinPlan(username: "Rowan", password: "hunter22"))
+        #expect(again.withoutPassword.isEmpty)
+    }
+
     @Test("addProfile appends and selects the new profile")
     func addProfileSelectsNew() async {
         let url = temporaryStoreURL()

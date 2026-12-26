@@ -268,7 +268,15 @@ public actor SessionController {
     /// Seen an in-game `char.status` (state ≥ 3) this connection? Until then,
     /// `char.status` plugin broadcasts are held (MUSHclient parity — see
     /// `dispatchGMCP`). Reset on connect.
-    var seenCharInGame = false
+    var seenCharInGame = false {
+        didSet {
+            if seenCharInGame != oldValue { arrival.inGameContinuation.yield(seenCharInGame) }
+        }
+    }
+
+    /// A new player's way in (#127, `SessionController+Arrival.swift`).
+    public nonisolated let arrival = ArrivalUpdates()
+    var arrivalState = ArrivalState()
     /// The unanswered question at login (#126, `SessionController+LoginQuestion.swift`).
     public nonisolated let loginQuestions = LoginQuestions()
     var loginQuestion = LoginQuestionState()

@@ -27,6 +27,23 @@ final class AccessibilityAuditTests: XCTestCase {
         try app.performAccessibilityAudit(for: .all.subtracting([.contrast, .dynamicType, .textClipped]))
     }
 
+    /// The start screen and its Log In sheet (#127), what a new player sees
+    /// first. The sheet's grey headings wait for #111, as in Settings. Dynamic
+    /// Type is skipped for the reason given there: enlarged, the last links
+    /// move below the screen (seen growing at the largest size, 2026-12-26).
+    @MainActor
+    func testStartScreenPassesAudit() throws {
+        let app = launch("-ProtelesUITestStartScreen")
+        XCTAssertTrue(app.buttons["create-character"].waitForExistence(timeout: 15))
+        try app.performAccessibilityAudit(for: .all.subtracting([.dynamicType]))
+        app.buttons["log-in"].tap()
+        XCTAssertTrue(app.textFields["log-in-character"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["log-in-confirm"].isEnabled)
+        try auditSheet(app, for: .all.subtracting([.contrast, .dynamicType]))
+        app.buttons["sheet-close"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["create-character"].waitForExistence(timeout: 5))
+    }
+
     @MainActor
     func testSessionScreenPassesAudit() throws {
         let app = launch("-ProtelesUITestSessionScreen")

@@ -1,0 +1,279 @@
+[
+ {
+  "name": "welcome",
+  "page": [
+   "#############################################################################",
+   "##[                                               ]##########################",
+   "##[        --- Welcome to Aardwolf MUD ---        ]############ /\"  #########",
+   "##[                                               ]########  _-`\"\"\"', #######",
+   "##[         Players Currently Online: 190         ]#####  _-\"       )  ######",
+   "##[                                               ]### _-\"          |  ######",
+   "################################################### _-\"            ;  #######",
+   "######################################### __---___-\"              |  ########",
+   "######################################  _\"   ,,                  ;  `,,  ####",
+   "#################################### _-\"    ;''                 |  ,'  ; ####",
+   "##################################  _\"      '                    `\"'   ; ####",
+   "###########################  __---;                                 ,' ######",
+   "######################## __\"\"  ___                                ,' ########",
+   "#################### _-\"\"   -\"\" _                               ,' ##########",
+   "################### `-_         _                              ; ############",
+   "#####################  \"\"----\"\"\"   ;                          ; #############",
+   "#######################  /          ;                        ; ##############",
+   "#####################  /             ;                      ; ###############",
+   "###################  /                `                    ; ################",
+   "#################  /                                      ; #################",
+   "-----------------------------------------------------------------------------",
+   "    Enter your character name or type 'NEW' to create a new character",
+   "-----------------------------------------------------------------------------"
+  ],
+  "question": "What be thy name, adventurer? "
+ },
+ {
+  "name": "name",
+  "page": [
+   "",
+   "",
+   "",
+   "--------------------------------------------------------------------------",
+   "",
+   "Welcome to Aardwolf! First you need to choose the character name that you ",
+   "will be known by. Just type the name below to get started. You will probably",
+   "find that more common names are already taken so try to be creative!",
+   "",
+   "---------------------------------------------------------------------------"
+  ],
+  "question": "Please enter the character name you would like to use : "
+ },
+ {
+  "name": "password",
+  "page": [
+   "Name: ",
+   "",
+   "",
+   "",
+   "Welcome to Aardwolf, Rowan.",
+   "",
+   "We need to ask a few questions to help you create your character, then",
+   "you will be placed into the game and ready to explore.",
+   "---------------------------------------------------------------------------"
+  ],
+  "question": "Please choose a password for Rowan or 'Q' to quit: "
+ },
+ {
+  "name": "confirm",
+  "page": [
+   ""
+  ],
+  "question": "Please confirm your password: "
+ },
+ {
+  "name": "vi",
+  "page": [
+   "",
+   "",
+   "",
+   "Aardwolf has configuration options that make it easier for visually impaired",
+   "players to enjoy the game. Selecting YES here will turn off color and reduce",
+   "the output from many game commands.",
+   "",
+   "------------------------------------------------------------------------------"
+  ],
+  "question": "Use Visually Impaired (VI) Features? [Y/N/back] : "
+ },
+ {
+  "name": "colour",
+  "page": [
+   "",
+   "",
+   "",
+   "-------------------------------------------------------------------------------",
+   "",
+   "This section will determine whether or not you see colors while playing",
+   "Aardwolf. If you see color, and want to use color, enter 'Y', otherwise 'N'.",
+   "",
+   "------------------------------------------------------------------------------",
+   "",
+   "     Color Test: Red Green Blue Cyan Magenta Yellow White"
+  ],
+  "question": "Use Color? [Y/N/back] : "
+ },
+ {
+  "name": "class",
+  "page": [
+   "",
+   "",
+   "",
+   "-[*]=--=[+]=--=[*]=--=[+]=--=[ AARDWOLF CLASSES ]=--=[+]=--=[*]=--=[+]=--=[*]-",
+   "",
+   "",
+   "Mage     : High powered spellcasting class. Many offensive spells but weak ",
+   "           in unarmed and weapon-based combat.",
+   "Warrior  : Pure fighting machine. Warriors thrive on combat but cannot",
+   "           master the subtlety of thieves or the magical talents of mages.",
+   "Thief    : Masters of poison and treachery the thieves are a secretive class.",
+   "           The thieves' mastery of darker magics makes them a deadly enemy.",
+   "Ranger   : The protectors of the realm. Excellent fighters who can also draw ",
+   "           magical powers from the forces of nature.",
+   "Psi      : Mystical spellcasting class about which little is known. A",
+   "           psionicist's magical ability comes from within.",
+   "Paladin  : Noble warriors that pride honor and justice above all else.",
+   "           Skilled in combat and holy magic but completely master neither.",
+   "Cleric   : Spellcasting class focused on defensive and healing magics. ",
+   "           Combat skills more effective than mages but weaker combat spells. ",
+   "",
+   "You may change your class free of charge every 7 days. You will be able",
+   "to add additional classes later in the game. You can use 'help [classname]' ",
+   "('help mage' for example) for more information."
+  ],
+  "question": "Choose your primary class, '?' to list or 'Back' to go back: "
+ },
+ {
+  "name": "subclass",
+  "page": [
+   "",
+   "",
+   "",
+   "-[*]=--=[+]=--=[*]=-=[+]=-=[ PALADIN SUBCLASSES ]=-=[+]=-=[*]=--=[+]=--=[*]-",
+   "",
+   "  Guardian: Masters of defense, Guardians are particularly powerful on",
+   "  their own territory.  They can completely seal rooms (temporarily) and",
+   "  boost the power of their allies.",
+   "",
+   "  Knight: The Knights are born leaders. Any group led by a Knight will",
+   "  perform better, whether hunting creatures in the wild, defending their",
+   "  own homes, or invading enemy territory.",
+   "",
+   "  Avenger: Avengers do not take kindly to being crossed. While they are",
+   "  generally peaceful, anyone finding themselves in a situation where an",
+   "  Avenger is out for blood (or hunting a bounty) is in trouble.",
+   "",
+   "-----------------------------------------------------------------------------"
+  ],
+  "question": "Choose your subclass, '?' to list or 'back' to go back : "
+ },
+ {
+  "name": "race",
+  "page": [
+   "",
+   "",
+   "",
+   "-[*]=--=[+]=--=[*]=--=[+]=--=[ AARDWOLF RACES ]=--=[+]=--=[*]=--=[+]=--=[*]-",
+   "",
+   "Suggested Races for Paladin:",
+   "",
+   "Centaur  : Half-human, half-horse - a fearsome and strong beast.",
+   "           Small bonus to both magic and physical attack types. Stronger",
+   "           in nature's outdoors.",
+   "",
+   "Vampire  : Undead creatures of the night. Great fighters with a small",
+   "           bonus to magic. Not all paladins are holy.",
+   "      ",
+   "Triton   : Aquatic humanoids with extra strength and keen reflexes. ",
+   "           Bonus to weapon and skill attacks. A good choice for a Paladin ",
+   "           who prefers to focus on physical combat.",
+   "",
+   "Sprite   : Small spirit type race. No direct bonus to skills but their",
+   "           faster movement and spell bonus makes them a good choice for a",
+   "   Paladin who prefers to focus on magic.",
+   "   ",
+   "Wolfen   : Agile canine-humans, natural hunters of the realm.",
+   "           Good all round damage for those who prefer to hunt in packs.",
+   "",
+   "Troll    : More intelligent than their Ogre and Giant cousins, equally",
+   "           comfortable casting spells with amazing regenerative abilities. ",
+   "   A good choice for a class that blends magical and physical",
+   "           combat equally.",
+   "  ",
+   "Other races available: ",
+   "           Dark elf, Diva, Dwarf, Elf, Eldar, Gargoyle, Giant, ",
+   "           Halfling, Human, Naga, Ogre, Tigran, Wraith",
+   "   ",
+   "----------------------------------------------------------------------------",
+   "More details on each race are available by typing 'help <racename>'",
+   "----------------------------------------------------------------------------"
+  ],
+  "question": "Choose your race, '?' to list or 'back' to go back: "
+ },
+ {
+  "name": "gender",
+  "page": [
+   "",
+   "",
+   "",
+   "-------------------------------------------------------------------------------",
+   "",
+   "Your character's gender has no direct impact on gameplay, but some quests may",
+   "interact with you differently based on gender and, of course, other players",
+   "will too. Androgyne is our equivalent of neutral/none, see 'HELP ANDROGYNE'",
+   "for more information on that gender.",
+   "",
+   "------------------------------------------------------------------------------"
+  ],
+  "question": "Choose your gender or 'back' to race selection [Male/Female/Androgyne]: "
+ },
+ {
+  "name": "email",
+  "page": [
+   "",
+   "",
+   "",
+   "-----------------------------------------------------------------------------",
+   "NOTE: Entering an email address is completely optional - please don't enter a",
+   "fake one. Just press return to continue without an email address.",
+   "",
+   "Your email is used only to verify ownership of your character if you lose",
+   "your password, to gain access to the Aardwolf idea tracker and (very rarely)",
+   "to notify you of important game information. Your email address is flagged as",
+   "private and cannot be seen by other players.",
+   "-----------------------------------------------------------------------------"
+  ],
+  "question": "What is your email address (optional)? : "
+ },
+ {
+  "name": "experience",
+  "page": [
+   "",
+   "",
+   "",
+   "-----------------------------------------------------------------------------",
+   "One last question - this will help the game customize some of your options",
+   "based on your experience level with Aardwolf and with MUDs in general. Please ",
+   "choose the option that most closely represents your character:",
+   "",
+   "               1.) Little or no experience with MUDs.",
+   "               2.) Experienced MUD player but new to Aardwolf.",
+   "               3.) Experienced Aardwolf player.",
+   "",
+   "-----------------------------------------------------------------------------"
+  ],
+  "question": "Choose Experience level, or 'back' : "
+ },
+ {
+  "name": "continue",
+  "page": [
+   "",
+   "",
+   "",
+   "-----------------------------------------------------------------------------",
+   "",
+   "     Congratulations Rowan, you have now completed character creation.",
+   "",
+   " You are about to enter the Aylorian academy where you will learn how to play",
+   " Aardwolf. Even if you are an experienced Aardwolf player, it is worth your ",
+   " while to complete the academy as the trainers there will reward you with",
+   " various amounts of gold, equipment, experience and quest points. ",
+   "",
+   " You can exit the academy at any time and return to your lessons later, you",
+   " do not have to complete them all at once.",
+   " ",
+   " If you are a visually impaired player, we have special helpfiles and maps that",
+   " you may find useful. Read 'help vi' once you are in the game for more details. ",
+   "",
+   "                Enjoy your adventures, and welcome to Aardwolf!",
+   "",
+   "-----------------------------------------------------------------------------",
+   "[ Press return to continue ]"
+  ],
+  "question": ""
+ }
+]

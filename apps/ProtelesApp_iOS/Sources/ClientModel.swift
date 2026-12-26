@@ -29,6 +29,9 @@ final class ClientModel {
     /// The room's mobs, for the Consider peek (D-146).
     @ObservationIgnored let consider = ConsiderPanelModel()
 
+    /// A player's way into the game (#127).
+    @ObservationIgnored let arrival = ArrivalModel()
+
     /// Importing the Mac's setup (I8, D-142).
     @ObservationIgnored let setupImport = SetupImportFlow()
 
@@ -53,13 +56,30 @@ final class ClientModel {
 
     // MARK: - Actions
 
+    /// Start a new character in the active world, from the start screen.
+    func createCharacter() async {
+        guard let active = worlds.activeProfile else { return }
+        await connect(to: active, autologin: .newCharacter)
+    }
+
+    /// Log in from the start screen, saving the login if asked to.
+    func logIn(_ login: LogInSheet.Login) async {
+        guard let active = worlds.activeProfile else { return }
+        if login.remembers {
+            await worlds.saveLogin(character: login.character, password: login.password, for: active.id)
+        }
+        let plan = AutologinPlan(username: login.character, password: login.password)
+        await connect(to: worlds.activeProfile ?? active, autologin: plan)
+    }
+
     /// Make `profile` the active world, load its scripts and connect with its
-    /// autologin plan: the same steps as the macOS Worlds window.
-    func connect(to profile: WorldProfile) async {
+    /// autologin plan (or the one given): the same steps as the macOS Worlds
+    /// window.
+    func connect(to profile: WorldProfile, autologin: AutologinPlan? = nil) async {
         await worlds.setActive(profile.id)
         useActiveWorldHistory()
         SessionLogFiles.context.worldName = profile.name
-        let plan = worlds.autologinPlan(for: profile)
+        let plan = autologin ?? worlds.autologinPlan(for: profile)
         await session.disconnect()
         await appSession.scripts.load(forProfile: profile.id)
         try? await session.connect(to: profile.endpoint, autologin: plan)

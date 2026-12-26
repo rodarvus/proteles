@@ -261,7 +261,7 @@ struct SessionControlsLayer: View {
 
     /// Arrange mode's blue: deeper than the accent, so white text on it
     /// passes the contrast audit.
-    private static let arrangeBlue = Color(red: 0.0, green: 0.33, blue: 0.75)
+    private static let arrangeBlue = Color.deepBlue
 
     private func set(_ group: Group, to placement: ControlPlacement) {
         switch group {
@@ -304,6 +304,11 @@ struct SessionControlsLayer: View {
         .background(Capsule().fill(Color(white: 0.12).opacity(0.95)))
         .environment(\.colorScheme, .dark)
     }
+}
+
+extension Color {
+    /// Deeper than the accent, so white text on it passes the contrast audit.
+    static let deepBlue = Color(red: 0.0, green: 0.33, blue: 0.75)
 }
 
 /// While arranging, a group is one element to VoiceOver: its name, and

@@ -54,6 +54,9 @@
         var document: RenderedDocument
         private let feed: OutputFeed
         private let palette: ColorPalette
+        private var font: UIFont
+        /// The width the welcome picture is fitted to (#127).
+        private var fittedWidth: CGFloat = 0
         /// The store last attached, for re-rendering at a new font size.
         var store: ScrollbackStore?
 
@@ -65,6 +68,7 @@
         ) {
             self.textView = textView
             self.palette = palette
+            self.font = font
             textView.font = font
             textView.backgroundColor = UIColor(palette.defaultBackground)
             document = RenderedDocument(builder: AttributedStringBuilder(palette: palette, font: font))
@@ -90,6 +94,7 @@
             let (snapshot, stream) = await store.eventsWithSnapshot()
             let limit = await store.limit
             document.reset(limit: limit)
+            fitToWidth()
             isLoadingHistory = false
             if let textView, !snapshot.isEmpty {
                 var count = windowLines
@@ -117,6 +122,8 @@
                 .captureAnchor(spans: document.renderedLineSpans)
             let batch = document.evictionBatch
             textView.font = font
+            self.font = font
+            fittedWidth = 0
             document = RenderedDocument(builder: AttributedStringBuilder(palette: palette, font: font))
             document.evictionBatch = batch
             await attach(to: store, keeping: anchor?.lineID)
@@ -125,6 +132,20 @@
                 textView.followsBottom = false
                 textView.restore(anchor, spans: document.renderedLineSpans)
             }
+        }
+
+        /// Fit the lines that ask for it to the view, or to its window's short
+        /// side when that's narrower, so a picture drawn in landscape still
+        /// fits once the phone is turned. One comparison per frame.
+        private func fitToWidth() {
+            guard let textView else { return }
+            let window = textView.window?.bounds.size
+            let shortSide = window.map { min($0.width, $0.height) } ?? .infinity
+            let insets = textView.textContainerInset.left + textView.textContainerInset.right
+            let width = min(textView.bounds.width, shortSide) - insets
+            guard width > 0, width != fittedWidth else { return }
+            fittedWidth = width
+            document.builder = AttributedStringBuilder(palette: palette, font: font, fittedWidth: width)
         }
 
         /// Stop following the store. Safe to call when already detached.
@@ -143,6 +164,7 @@
             let isOverWindow = follows && document.lineCount > windowLines + windowSlack
             guard !events.isEmpty || isOverWindow else { return }
             let start = ContinuousClock.now
+            fitToWidth()
             let willTrim = document.willTrim(applying: events)
             let spansBeforeTrim = willTrim ? document.renderedLineSpans : []
             let anchor = willTrim && !follows ? textView.captureAnchor(spans: spansBeforeTrim) : nil

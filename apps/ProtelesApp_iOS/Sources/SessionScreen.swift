@@ -64,21 +64,31 @@ struct SessionScreen: View {
                     onFollowingChange: { outputFollowing = $0 }
                 )
                 .overlay {
-                    SessionControlsLayer(
-                        model: model,
-                        live: live,
-                        layout: $layout,
-                        controls: $controls,
-                        arranging: $arranging,
-                        device: Self.device,
-                        keyboardUp: keyboard.softwareKeyboardVisible
-                    )
+                    // Not while the player is still at the game's questions:
+                    // none of them does anything yet (#127).
+                    if !model.arrival.isByHand {
+                        SessionControlsLayer(
+                            model: model,
+                            live: live,
+                            layout: $layout,
+                            controls: $controls,
+                            arranging: $arranging,
+                            device: Self.device,
+                            keyboardUp: keyboard.softwareKeyboardVisible
+                        )
+                    }
                 }
                 .overlay(alignment: .bottom) { newestLineButton }
                 LoginQuestionView(live: live, font: MudOutputView.font(ofSize: fontSize))
-                // Just above the input, as on the Mac (D-139).
-                SessionHUD(state: live.connectionState, gmcp: live.gmcp)
-                    .accessibilityIdentifier("session-hud")
+                // Just above the input, as on the Mac (D-139). The vitals sent
+                // while a character is being created mean nothing (#127).
+                if !model.arrival.isByHand {
+                    SessionHUD(state: live.connectionState, gmcp: live.gmcp)
+                        .accessibilityIdentifier("session-hud")
+                }
+                if let answers = model.arrival.answers {
+                    AnswerRow(answers: answers) { model.send($0) }
+                }
                 CommandInputBar(controller: model.commandLine)
             }
             .navigationTitle(worldName)
@@ -86,6 +96,7 @@ struct SessionScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .overlay(alignment: .top) { resumeBanner }
+            .overlay(alignment: .top) { saveLoginCard }
         }
         .task(id: model.worlds.activeProfile?.id) {
             if let world = model.worlds.activeProfile?.id {
@@ -113,6 +124,7 @@ struct SessionScreen: View {
             keyboard: keyboard,
             keepLastCommand: keepLastCommand
         ))
+        .modifier(ArrivalGuide(model: model, live: live))
         .task { wireCommandLine() }
         .sheet(isPresented: $showsWorlds) {
             ConnectionManagerView(model: model.worlds) { profile in
@@ -224,6 +236,22 @@ struct SessionScreen: View {
                 Label("More", systemImage: "ellipsis")
             }
             .accessibilityIdentifier("session-menu")
+        }
+    }
+
+    @ViewBuilder
+    private var saveLoginCard: some View {
+        if let login = model.arrival.offer {
+            SaveLoginCard(character: login.character) {
+                Task {
+                    await model.arrival.acceptOffer(
+                        for: model.worlds.activeProfile, worlds: model.worlds, session: model.session
+                    )
+                }
+            } onDecline: {
+                model.arrival.declineOffer()
+            }
+            .transition(.move(edge: .top).combined(with: .opacity))
         }
     }
 

@@ -111,7 +111,8 @@ public actor ScrollbackStore {
                     id: id,
                     timestamp: line.timestamp,
                     text: line.text,
-                    runs: line.runs
+                    runs: line.runs,
+                    fitsWidth: line.fitsWidth
                 )
             )
             return id
@@ -134,7 +135,8 @@ public actor ScrollbackStore {
                         id: id,
                         timestamp: line.timestamp,
                         text: line.text,
-                        runs: line.runs
+                        runs: line.runs,
+                        fitsWidth: line.fitsWidth
                     )
                 )
             }

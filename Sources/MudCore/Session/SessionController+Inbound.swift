@@ -77,7 +77,9 @@ extension SessionController {
 
         let autologinPhase = autologin?.phase
         await advanceAutologin(newLines: output.lines)
-        updateLoginQuestion(newLines: output.lines, answeredByAutologin: autologin?.phase != autologinPhase)
+        let answered = autologin?.phase != autologinPhase
+        updateLoginQuestion(newLines: output.lines, answeredByAutologin: answered)
+        updateArrival(newLines: output.lines, answeredByAutologin: answered)
         await persistVariablesMeasured()
     }
 
@@ -347,6 +349,7 @@ extension SessionController {
         guard isCharStatus, !seenCharInGame, (Self.charStatusState(message.json) ?? 0) >= 3
         else { return }
         seenCharInGame = true
+        await noteArrivalInGame()
         await measureSessionPhase(
             "session.gmcp.plugin-activate",
             events: 1,

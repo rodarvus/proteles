@@ -61,6 +61,32 @@
             textView.setContentOffset(CGPoint(x: 0, y: offsetY), animated: false)
         }
 
+        // MARK: - The welcome picture (#127)
+
+        @Test("A line marked to fit takes one row on a phone; the same line unmarked wraps")
+        func welcomePictureFits() async throws {
+            let store = ScrollbackStore()
+            let (textView, renderer) = makeView()
+            await renderer.attach(to: store)
+            let picture = Line(id: LineID(0), text: String(repeating: "#", count: 77))
+            await store.append(picture.fittingWidth())
+            await store.append(picture)
+            try await flush(renderer) { renderer.lineCount == 2 }
+            renderer.detach()
+            layOutEverything(textView)
+
+            var rows: [Int] = []
+            let layout = try #require(textView.textLayoutManager)
+            layout.enumerateTextLayoutFragments(
+                from: layout.documentRange.location,
+                options: [.ensuresLayout]
+            ) {
+                rows.append($0.textLineFragments.count)
+                return true
+            }
+            #expect(rows.prefix(2) == [1, 2])
+        }
+
         // MARK: - Keeping the reader's place
 
         @Test("Scrolled up, a trim of old lines leaves the line being read in place")

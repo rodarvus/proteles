@@ -34,6 +34,7 @@ extension SessionController {
         let record = Self.feedSetupStore()?.load(character: character) ?? CharacterFeedSetupRecord()
         if record.accepted { await sendFeedBaselines() }
         guard !record.checksOff else { return }
+        if arrivalState.isGuiding, !record.offered, isNewCharacter { return }
         await beginFeedCheck(.login, character: character)
     }
 

@@ -197,3 +197,38 @@ struct AttributedStringBuilderStyledRunsTests {
         #expect(foreground2 == PlatformColor(RGB(0, 205, 0)))
     }
 }
+
+/// The welcome picture on a phone (#127): lines marked to fit are drawn small
+/// enough for Aardwolf's 80 columns, and no other line changes.
+@Suite("AttributedStringBuilder — fitted lines")
+@MainActor
+struct AttributedStringBuilderFittedTests {
+    private let font = PlatformFont.monospacedSystemFont(ofSize: 11, weight: .regular)
+    private let row = String(repeating: "#", count: Line.fittedColumns)
+
+    private func size(_ line: Line, width: CGFloat?) -> (points: CGFloat, wide: CGFloat) {
+        let built = AttributedStringBuilder(palette: .xtermDefault, font: font, fittedWidth: width)
+            .build(line)
+        let points = (built.attribute(.font, at: 0, effectiveRange: nil) as? PlatformFont)?.pointSize ?? 0
+        return (points, built.size().width)
+    }
+
+    @Test("80 columns fit an iPhone's width, in every style")
+    func fits() {
+        for style in [StyleAttributes(), StyleAttributes(bold: true), StyleAttributes(italic: true)] {
+            let runs = [StyledRun(utf16Range: 0..<Line.fittedColumns, style: style)]
+            let line = Line(id: LineID(0), text: row, runs: runs)
+            #expect(size(line, width: 378).wide > 378)
+            #expect(size(line.fittingWidth(), width: 378).wide <= 378)
+            #expect(size(line.fittingWidth(), width: 378).points > 7)
+        }
+    }
+
+    @Test("Nothing changes for other lines, a wide view, or a view that doesn't fit lines")
+    func unchanged() {
+        let line = Line(id: LineID(0), text: row)
+        #expect(size(line, width: 378).points == 11)
+        #expect(size(line.fittingWidth(), width: 900).points == 11)
+        #expect(size(line.fittingWidth(), width: nil).points == 11)
+    }
+}
