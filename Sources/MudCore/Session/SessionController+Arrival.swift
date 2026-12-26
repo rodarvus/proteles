@@ -186,7 +186,9 @@ extension SessionController {
     /// The connection ended.
     func resetArrival() {
         hideAnswers()
-        arrivalState = ArrivalState(isGuiding: arrivalState.isGuiding)
+        let isGuiding = arrivalState.isGuiding
+        arrivalState = ArrivalState()
+        arrivalState.isGuiding = isGuiding
     }
 
     /// The welcome picture is still arriving: the lines before the game's
