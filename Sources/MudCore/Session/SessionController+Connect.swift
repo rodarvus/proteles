@@ -30,6 +30,7 @@ public extension SessionController {
         reconnectPendingResume = false
         expectsCleanClose = false
         quitSentAt = nil
+        endedByPlayerMirror.withLock { $0 = false }
         lastEndpoint = endpoint
         lastAutologinPlan = plan
 

@@ -35,6 +35,33 @@
             return (textView, renderer)
         }
 
+        /// The view's bottom edge against the last line's, once it settles.
+        private func gapToNewest(_ textView: MudOutputTextView) async throws -> CGFloat {
+            try await Task.sleep(for: .milliseconds(400))
+            return textView.contentSize.height - textView.contentOffset.y - textView.bounds.height
+        }
+
+        @Test("Resized without a layout pass, as on return with the keyboard up: still at the newest line")
+        func resizeKeepsNewestLine() async throws {
+            let (textView, _) = try await filledView()
+            #expect(try await abs(gapToNewest(textView)) < 2)
+            // Not in a window, so nothing lays it out but the view itself.
+            textView.frame.size.height = 300
+            #expect(try await abs(gapToNewest(textView)) < 2)
+            textView.frame.size.height = 600
+            #expect(try await abs(gapToNewest(textView)) < 2)
+        }
+
+        @Test("Resized while reading back: stays where the reader is")
+        func resizeLeavesReaderAlone() async throws {
+            let (textView, _) = try await filledView()
+            textView.scrollViewWillBeginDragging(textView)
+            textView.setContentOffset(CGPoint(x: 0, y: 200), animated: false)
+            textView.frame.size.height = 300
+            _ = try await gapToNewest(textView)
+            #expect(textView.contentOffset.y == 200)
+        }
+
         @Test("A drag stops following as it begins")
         func dragBeginStops() async throws {
             let (textView, _) = try await filledView()

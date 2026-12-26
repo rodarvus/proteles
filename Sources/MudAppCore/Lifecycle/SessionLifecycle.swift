@@ -31,6 +31,8 @@ public struct SessionLifecycle: Sendable {
         case probe
         /// Close a link that is open but dead, so reconnect runs.
         case dropLink(reason: String)
+        /// Go back to the worlds: the player ended the session and left.
+        case showWorlds
         /// Show the "you were away" banner.
         case banner(String)
         /// Write a transcript note.
@@ -65,8 +67,11 @@ public struct SessionLifecycle: Sendable {
 
     // MARK: - Inputs
 
-    /// The app left the screen (scene phase `background`).
-    public mutating func left(at now: Date, connected: Bool) -> [Action] {
+    /// The app left the screen (scene phase `background`; on an iPad that's
+    /// also what ⌘Q does). `endedByPlayer`: the session isn't connected
+    /// because they quit or disconnected, so there's nothing to come back to
+    /// but the worlds. A dropped link keeps its output on screen.
+    public mutating func left(at now: Date, connected: Bool, endedByPlayer: Bool = false) -> [Action] {
         guard awaySince == nil else { return [] }
         awaySince = now
         connectedWhenLeft = connected
@@ -75,6 +80,7 @@ public struct SessionLifecycle: Sendable {
         awaitingReconnect = nil
         guard connected else {
             return [.pauseReconnect, .note("lifecycle: left the app (not connected)")]
+                + (endedByPlayer ? [.showWorlds] : [])
         }
         graceActive = true
         return [
@@ -85,10 +91,17 @@ public struct SessionLifecycle: Sendable {
         ]
     }
 
-    /// The session's link went up or down.
-    public mutating func linkChanged(connected: Bool) -> [Action] {
+    /// The session's link went up or down. `endedByPlayer`: down because a
+    /// `quit` typed just before leaving went through.
+    public mutating func linkChanged(connected: Bool, endedByPlayer: Bool = false) -> [Action] {
         if awaySince != nil {
             guard !connected, connectedWhenLeft, !droppedWhileAway else { return [] }
+            if endedByPlayer {
+                connectedWhenLeft = false
+                defer { graceActive = false }
+                return (graceActive ? [.endGrace] : [])
+                    + [.showWorlds, .note("lifecycle: session ended by the player while away")]
+            }
             droppedWhileAway = true
             var actions: [Action] = [.notifyDisconnected, .note("lifecycle: link dropped while away")]
             if graceActive {

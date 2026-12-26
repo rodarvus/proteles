@@ -29,11 +29,19 @@ extension SessionController {
         return ContinuousClock.now - quitSentAt < Self.cleanQuitWindow
     }
 
+    /// Whether the player ended the last session themselves, with Disconnect
+    /// or a `quit` the game accepted, rather than losing the link. False
+    /// again once they connect.
+    public nonisolated var endedByPlayer: Bool {
+        endedByPlayerMirror.withLock { $0 }
+    }
+
     /// Close the connection. Idempotent. A user-initiated disconnect — it
     /// suppresses autoreconnect and fires the clean-session-end handler (so the
     /// resume breadcrumb is dropped, #42).
     public func disconnect() async {
         userInitiatedDisconnect = true
+        endedByPlayerMirror.withLock { $0 = true }
         reconnectPendingResume = false
         await cleanSessionEndHandler?() // intentional end → flush history + drop breadcrumb
         isReconnecting = false
@@ -57,6 +65,7 @@ extension SessionController {
     func handleByteStreamEnded() async {
         guard let closing = connection else { return }
         let cleanLogout = closedByAcceptedQuit
+        endedByPlayerMirror.withLock { $0 = cleanLogout }
         if let reason = await closing.closeReason {
             logTranscript(.note, "link closed: \(reason)")
         }

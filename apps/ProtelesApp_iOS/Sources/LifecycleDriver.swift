@@ -15,6 +15,9 @@ final class LifecycleDriver {
     /// The "you were away" banner, while it shows.
     private(set) var banner: String?
 
+    /// Go back to the world list.
+    @ObservationIgnored var onShowWorlds: () -> Void = {}
+
     @ObservationIgnored private var machine: SessionLifecycle
     @ObservationIgnored private let model: ClientModel
     @ObservationIgnored private let live: SessionLiveState
@@ -41,7 +44,11 @@ final class LifecycleDriver {
         let connected = live.connectionState == .connected
         switch phase {
         case .background:
-            apply(machine.left(at: Date(), connected: connected))
+            apply(machine.left(
+                at: Date(),
+                connected: connected,
+                endedByPlayer: model.session.endedByPlayer
+            ))
         case .active:
             apply(machine.returned(at: Date(), linkUp: connected))
         default:
@@ -52,7 +59,9 @@ final class LifecycleDriver {
     func connectionChanged(to state: StatusBarView.ConnectionState) {
         switch state {
         case .connected: apply(machine.linkChanged(connected: true))
-        case .disconnected: apply(machine.linkChanged(connected: false))
+        case .disconnected:
+            let ended = model.session.endedByPlayer
+            apply(machine.linkChanged(connected: false, endedByPlayer: ended))
         case .connecting, .reconnecting: break
         }
     }
@@ -71,6 +80,7 @@ final class LifecycleDriver {
                 callSession(call)
                 continue
             }
+            if applyToScreen(action) { continue }
             switch action {
             case .beginGrace: beginGrace()
             case .endGrace: endGrace()
@@ -78,10 +88,19 @@ final class LifecycleDriver {
             case .notifyDisconnected: notifyDisconnected()
             case .requestNotificationPermission: requestNotificationPermission()
             case .probe: probe()
-            case .banner(let text): show(text)
-            case .pauseReconnect, .resumeReconnect, .dropLink, .note: break
+            case .pauseReconnect, .resumeReconnect, .dropLink, .note, .showWorlds, .banner: break
             }
         }
+    }
+
+    /// The actions the player sees in the app itself. False for the others.
+    private func applyToScreen(_ action: SessionLifecycle.Action) -> Bool {
+        switch action {
+        case .showWorlds: onShowWorlds()
+        case .banner(let text): show(text)
+        default: return false
+        }
+        return true
     }
 
     /// The actions that are a call into the session, as that call.

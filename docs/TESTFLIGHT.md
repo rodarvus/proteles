@@ -30,6 +30,10 @@ developer account's owner:
 4. **TestFlight** tab › **+** next to **Internal Testing**. Name the group, keep
    **Enable automatic distribution** ticked, and **Create**. Then **Invite
    Testers**, tick yourself, and **Add**.
+5. In that group's **Settings** tab, make sure **Test iPhone and iPad apps on
+   Apple silicon Macs** is off. This is separate from step 3. With it on,
+   TestFlight on a Mac installs the iPad app in `/Applications` under the same
+   name as the real Mac app, and it opens with none of your worlds.
 
 Apple's labels can change. These are from its help pages in December 2026.
 
@@ -52,14 +56,19 @@ is no API key. If it fails with a sign-in error, sign in again there.
 
 ## Moving a device from a development build
 
-TestFlight installs over the development build, since both have the same bundle
-ID and team, and should keep the app's data. Copy the data off first all the
-same:
+**Don't uninstall the app first: that deletes everything it stored.** TestFlight
+installs over the development build, since both have the same bundle ID and
+team. Copy the data off beforehand all the same, the app's own settings
+(`Library/Preferences`: text size, control positions, notifications) included:
 
 ```sh
-xcrun devicectl device copy from --device <device> \
-  --domain-type appDataContainer --domain-identifier com.proteles.ProtelesApp \
-  --source Documents --destination <folder>
+for folder in Documents Library/Preferences; do
+  xcrun devicectl device copy from --device <device> \
+    --domain-type appDataContainer --domain-identifier com.proteles.ProtelesApp \
+    --source "$folder" --destination "<backup>/$folder"
+done
 ```
 
-Going back to a development build works the same way.
+To put it back, close the app fully (swipe it away; ⌘Q only sends it to the
+background), then `device copy to` each folder inside `Documents`, one at a
+time. This works on a TestFlight build too.

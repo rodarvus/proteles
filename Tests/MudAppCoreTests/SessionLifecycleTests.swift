@@ -36,6 +36,29 @@ struct SessionLifecycleTests {
         #expect(back == [.resumeReconnect])
     }
 
+    @Test("Leaving after ending the session yourself goes back to the worlds; after a drop it doesn't")
+    func leavingAfterQuit() {
+        var life = SessionLifecycle(askedNotificationPermission: true)
+        let ended = life.left(at: start, connected: false, endedByPlayer: true)
+        #expect(withoutNotes(ended) == [.pauseReconnect, .showWorlds])
+        #expect(withoutNotes(life.returned(at: at(60), linkUp: false)) == [.resumeReconnect])
+
+        var dropped = SessionLifecycle(askedNotificationPermission: true)
+        #expect(!dropped.left(at: start, connected: false).contains(.showWorlds))
+    }
+
+    @Test("A quit that goes through just after leaving: the worlds, and no word of a drop")
+    func quitAsLeaving() {
+        var life = SessionLifecycle(askedNotificationPermission: true)
+        _ = life.left(at: start, connected: true)
+        let ended = withoutNotes(life.linkChanged(connected: false, endedByPlayer: true))
+        #expect(ended == [.endGrace, .showWorlds])
+        #expect(life.graceExpired().isEmpty)
+        let back = life.returned(at: at(60), linkUp: false)
+        #expect(withoutNotes(back) == [.resumeReconnect])
+        #expect(banners(back).isEmpty)
+    }
+
     @Test("A quick return with the link up probes, and a held link shows no banner")
     func quickReturnHeld() {
         var life = SessionLifecycle(askedNotificationPermission: true)

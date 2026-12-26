@@ -357,6 +357,9 @@ public actor SessionController {
     /// can reach the UI as no change at all.
     nonisolated let echoMirror = Mutex(false)
 
+    /// ``endedByPlayer``'s value, readable without awaiting the actor.
+    nonisolated let endedByPlayerMirror = Mutex(false)
+
     /// Whether the game has echo off right now (a password prompt).
     public nonisolated var isServerEchoing: Bool {
         echoMirror.withLock { $0 }

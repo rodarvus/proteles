@@ -114,6 +114,24 @@
 
         override public func layoutSubviews() {
             super.layoutSubviews()
+            keepBottomAfterResize()
+        }
+
+        /// UIKit doesn't always lay the view out again after resizing it:
+        /// coming back from another app, the keyboard shrinks it with no
+        /// `layoutSubviews`, which left a quiet session's newest lines hidden
+        /// under the keyboard (seen in the Simulator, 2026-12-26).
+        override public var frame: CGRect {
+            didSet { keepBottomAfterResize() }
+        }
+
+        override public var bounds: CGRect {
+            didSet { keepBottomAfterResize() }
+        }
+
+        /// The view changed size: put the newest line back at its bottom, if
+        /// it's following.
+        private func keepBottomAfterResize() {
             guard bounds.size != lastLayoutSize else { return }
             lastLayoutSize = bounds.size
             if followsBottom {

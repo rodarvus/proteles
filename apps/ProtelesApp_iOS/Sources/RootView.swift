@@ -20,7 +20,8 @@ struct RootView: View {
     private var performanceMode = PerformanceDiagnosticsDefaults.defaultMode
     /// Whether the session screen is up. It comes up when a connection
     /// starts and stays through a dropped link (so the reader keeps the
-    /// output and can reconnect); only Disconnect takes it down.
+    /// output and can reconnect). Disconnect takes it down, and so does
+    /// leaving the app after a `quit` (``SessionLifecycle``).
     @State private var showsSession = Self.uiTestArguments.contains(Self.uiTestSessionScreen)
 
     /// UI-test launch arguments (the accessibility audit, #105): `-ProtelesUITest`
@@ -64,7 +65,9 @@ struct RootView: View {
             lifecycle?.scenePhaseChanged(to: phase)
         }
         .task {
-            lifecycle = LifecycleDriver(model: model, live: live)
+            let driver = LifecycleDriver(model: model, live: live)
+            driver.onShowWorlds = { showsSession = false }
+            lifecycle = driver
             await launch()
         }
         // The performance instruments (I3, #97): in full in builds before 1.0,

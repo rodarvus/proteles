@@ -52,4 +52,29 @@ struct CleanSessionEndTests {
         try? await controller.send("quit")
         #expect(!flag.fired)
     }
+
+    private func ended(after commands: [String], disconnect: Bool = false) async throws -> SessionController {
+        let conn = InMemoryConnection()
+        let session = SessionController(makeConnection: { conn })
+        try await session.connect(to: .init(host: "test.invalid", port: 23))
+        #expect(!session.endedByPlayer)
+        for command in commands {
+            try await session.send(command)
+        }
+        if disconnect { await session.disconnect() } else { await conn.disconnect() }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+        while await session.connection != nil, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        return session
+    }
+
+    @Test("A quit the game accepts, and Disconnect, end the session by the player; a drop doesn't")
+    func endedByPlayer() async throws {
+        #expect(try await ended(after: ["quit"]).endedByPlayer)
+        #expect(try await ended(after: [], disconnect: true).endedByPlayer)
+        #expect(try await !ended(after: []).endedByPlayer)
+        // Refused, and played on: the drop that follows isn't theirs.
+        #expect(try await !ended(after: ["quit", "look"]).endedByPlayer)
+    }
 }
