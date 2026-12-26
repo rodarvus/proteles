@@ -234,6 +234,7 @@ At a regular horizontal size class, with the default placements:
 | History | ↑ on the input bar or accessory row; ↑ on a hardware keyboard | Yes |
 | A panel | Its button on the peek rail; its badge shows news without opening | One tap |
 | Worlds, text size | The ⋯ menu | Yes |
+| Hide tag markers (on unless turned off), omit blank lines | ⋯ › Settings › Output | Yes |
 | Recordings, About, diagnostics | ⋯ › Settings; About is also on the world list | Yes |
 
 ## 7. Touch controls

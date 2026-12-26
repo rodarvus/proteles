@@ -20,6 +20,9 @@ struct ProtelesApp: App {
             ? PerformanceProbe.Mode.full.rawValue
             : PerformanceDiagnosticsDefaults.defaultMode
         UserDefaults.standard.register(defaults: [
+            // Proteles turns these tags on itself, so their markers are
+            // hidden unless the player wants to see them.
+            "gagTagLines": true,
             // iOS ends the connection soon after the app leaves the screen,
             // so notifications mostly come while it's in use.
             "notifyWhenFocused": true,

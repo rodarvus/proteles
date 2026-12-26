@@ -4,12 +4,14 @@ import MudUI
 import SwiftUI
 import UserNotifications
 
-/// ⋯ › Settings (I9, #103; D-149): event sounds and notifications, whose
-/// category list and rules editor are the Mac's, then recordings and About
-/// (I10, D-150).
+/// ⋯ › Settings (I9, #103; D-149): the output's clean-ups, event sounds and
+/// notifications, whose category list and rules editor are the Mac's, then
+/// recordings and About (I10, D-150).
 struct SettingsSheet: View {
     private let model: ClientModel
     @State private var sounds: SoundSettingsModel
+    @AppStorage("gagTagLines") private var hidesTagMarkers = true
+    @AppStorage("omitBlankLines") private var omitsBlankLines = false
     @AppStorage("notificationsEnabled") private var notificationsEnabled = false
     @AppStorage("notifyOnTells") private var notifyOnTells = true
     @AppStorage("notifyOnMention") private var notifyOnMention = true
@@ -29,6 +31,7 @@ struct SettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                outputSection
                 soundsSection
                 notificationsSection
                 RecordingsSection(session: model.session)
@@ -48,6 +51,18 @@ struct SettingsSheet: View {
         .task(id: "\(notificationsEnabled) \(scenePhase)") {
             let settings = await UNUserNotificationCenter.current().notificationSettings()
             isBlockedByiOS = settings.authorizationStatus == .denied
+        }
+    }
+
+    private var outputSection: some View {
+        Section {
+            Toggle("Hide tag markers", isOn: $hidesTagMarkers)
+            Toggle("Omit blank lines", isOn: $omitsBlankLines)
+        } header: {
+            Text("Output")
+        } footer: {
+            Text("Tag markers are lines and labels like {exits} that Aardwolf adds for Proteles to read. "
+                + "Plugins and triggers still get everything.")
         }
     }
 
